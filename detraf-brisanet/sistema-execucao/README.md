@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.4)
+# Sistema de execução DETRAF (v0.5)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -16,6 +16,7 @@ Upload → entrada (CSV / ZIP / XLS) → parser → regras/cálculo → conferê
 | Total da carta CT | `CtTotal.gs` | não |
 | Leitura (um parser por formato) | `Parsers.gs` | não |
 | Regra de negócio | `Calculo.gs` | não |
+| Bill & Keep (K/L) | `BillKeep.gs` | não |
 | Validação (erro × aviso) | `Validacao.gs` | não |
 | Persistência | `Persistencia.gs` | **sim, só na aprovação** |
 | Auditoria | `Log.gs` | aba `Log` |
@@ -34,9 +35,9 @@ PDF de detalhamento não tem parser: só apareceram cartas e logs em PDF, e o te
 
 ## Planilhas e pastas
 Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem identidade visual brisanet nelas).
-- **Controle de DETRAF BRISANET 3.0** (original): só a aba `Controle - DETRAF E DEROAM`, só colunas `I` (Detraf brisanet, a receber, positivo), `J` (Detraf relacionada, a pagar, negativo) e `F` (Data = data da aprovação, só nas linhas gravadas), só em linhas que **já existem**. Nunca cria linha/bloco/aba; E, K, L, Q, S, T e demais colunas não são tocadas. O estorno não altera a coluna F.
+- **Controle de DETRAF BRISANET 3.0** (original): só a aba `Controle - DETRAF E DEROAM`, só colunas `I` (Detraf brisanet, a receber, positivo), `J` (Detraf relacionada, a pagar, negativo), `K`/`L` (Bill & Keep brisanet / relacionada, só nas linhas VIVO, TIM e CLARO SMP→SMP) e `F` (Data = data da aprovação, só nas linhas gravadas), só em linhas que **já existem**. Nunca cria linha/bloco/aba; E, Q, S, T e demais colunas não são tocadas. O estorno não altera a coluna F.
 - **DETRAF Devedor - AAAA** (original): aba `AAAAMM`, blocos de RECEBIMENTO (`OPERADORA TIPO - BRISANET TIPO`). Cada bloco é reescrito a partir do detalhe ativo do sistema (linhas de dados + `=SUM` no total). Bloco que o sistema não toca fica intacto. Bloco inexistente é criado no fim da aba (cores observadas da planilha); aba do mês inexistente é criada em branco. Roaming fora do escopo.
-- **Planilha do sistema** (`ID_PLANILHA_DETALHE`; crie uma vazia): abas `Lancamentos` (histórico versionado), `Log` e `AAAAMM` (detalhe completo com Bloco, Lote, Versão, Status = fonte da verdade, também do que não tem destino original, como EMISSAO).
+- **Planilha do sistema** (`ID_PLANILHA_DETALHE`; crie uma vazia): abas `Lancamentos` (histórico versionado), `Log`, `BillKeep` (um registro por período × operadora, versionado), `ICMS_BK` (alíquota de ICMS por EOT brisanet, criada na 1ª aprovação com a semente da aba ICMS Telecom da planilha da Claro; **a aba manda**, edite lá) e `AAAAMM` (detalhe completo com Bloco, Lote, Versão, Status = fonte da verdade, também do que não tem destino original, como EMISSAO).
 - **Drive**: `Originais/<PROVEDOR>/<AAAAMM>/<hash8>_<nome>` com o arquivo original intacto. PROVEDOR = nome curto da operadora dos grupos do arquivo (CLARO, VIVO, TIM, OI, SURF…); arquivo com mais de uma: `CLARO+TIM`; sem linha válida: `SEM_PROVEDOR`. A Consulta também acha originais antigos em `Originais/AAAAMM`.
 
 ## Convenções
@@ -48,16 +49,26 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Operadora (Anexo 5, coluna B): decidida pela **primeira palavra** do Nome Fantasia (`Oi S.A` → OI, `Tim` → TIM, `Claro SMP - SP1` → CLARO, `Telefônica`/`Vivo` → VIVO, `Surf Telecom` → SURF). Nomes como "Goiás Telecom", "Voicecorp", "Ótima" ou "WGO" ficam com o próprio nome (antes caíam em OI/TIM por busca de trecho).
 - Dinheiro em centavos inteiros no cálculo; fuso `America/Sao_Paulo`.
 
+## Bill & Keep (K/L do Controle)
+Reproduz as fórmulas da aba `Desbalanceamento` das planilhas de cada operadora (regra oficial). Conferido contra as 3 planilhas de 202610: VIVO K 1.296,89 / L −242,53; TIM K 5.893,92 / L −1.903,33; CLARO K 5.252,09 / L −176,64 (iguais às planilhas).
+- Entradas: detalhe SMP→SMP dos dois lados do mês (DETRAF da brisanet = EMISSAO; DETRAF da operadora = RECEBIMENTO). Cada lado vem do lote em conferência ou do detalhe ATIVO já aprovado. **Faltou um lado = PENDENTE**, K/L não mudam.
+- Chave: CN + EOT brisanet + EOT operadora + tarifa. `I = (min brisanet − min operadora) × 0,5`; `N = I × tarifa`; `O = N/(1−3,65%) − N`; `Q = N + O + P`.
+- ICMS (`P`): VIVO e TIM = 0. CLARO: só se N < 0 e a EOT brisanet não é J71/J72: `(N+O)/(1−alíquota) − N` (EOT sem alíquota usa 0, com aviso).
+- Resumo por par de EOT: VIVO e CLARO somam o par e depois olham o sinal; TIM separa positivos e negativos dentro do par. VIVO arredonda cada linha e cada par em 2 casas; TIM e CLARO só no total. K = soma dos positivos; L = soma dos negativos.
+- Parâmetros em `Config.gs` (`BK_FATOR`, `BK_PIS_COFINS`, `BK_REGRAS`). Conferência mostra K/L, saldo, pares e a memória linha a linha.
+- Mesmas travas de I/J: linha SMP→SMP ausente = erro; valor em K/L que não veio do sistema = aviso "li e aceito". Estorno recalcula o B&K a partir do detalhe ATIVO (ou zera K/L se ficou sem um lado), só alterando a célula que ainda vale o que o sistema gravou.
+- Histórico não é recalculado: meses já lançados no Controle ficam como estão (ex.: CLARO 202610 tem 7.762,74 / −2.685,89 lançado à mão, diferente do que a fórmula atual dá).
+
 ## Testes
-- `node tests/run.cjs` — Modelo, Parsers (CSV, Vivo, SURF, OI, XLS), CT, Cálculo, Validação.
-- `node tests/persistencia.cjs` — Persistência, Controle e Devedor contra planilhas simuladas em memória.
+- `node tests/run.cjs` — Modelo, Parsers (CSV, Vivo, SURF, OI, XLS), CT, Cálculo, Validação, Bill & Keep.
+- `node tests/persistencia.cjs` — Persistência, Controle (I/J/K/L), Devedor e B&K (gravação e estorno) contra planilhas simuladas em memória.
 - `node tests/relatorios.cjs` — Dashboard e Consulta.
 Dados de teste são sintéticos (nenhum arquivo de operadora é versionado).
 **Não testado ainda:** Apps Script de verdade (SpreadsheetApp/DriveApp), pdf.js dentro do HtmlService, limite de upload, tela no navegador.
 
 ## Limites conhecidos desta versão
 - Anexo 5: layout não verificado por falta de acesso na época; há trava (<50 EOTs lidas = erro) e `GID_ABA_EOT`.
-- Controle: K/L (B&K) não são escritas (aguardando análise do CSV BK da Vivo). O bloco do mês precisa existir no Controle.
+- Controle: o bloco do mês precisa existir no Controle (inclusive a linha SMP→SMP para o B&K).
 - Devedor: formatação de blocos novos reproduz o observado, ainda não testada na planilha real; rótulos de operadora (linha da coluna I) não são criados.
 
 ## O que ainda falta (e depende de decisão)
