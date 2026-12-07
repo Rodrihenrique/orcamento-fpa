@@ -14,7 +14,7 @@ var CONFIG_PADRAO = {
   LIMITE_VARIACAO_PCT: '30',   // aviso se o valor variar mais que isso contra o mês anterior
   TOLERANCIA_TOTAL_CENTAVOS: '1',
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.3.0'
+  VERSAO_SISTEMA: '0.4.0'
 };
 
 var CONFIG_OBRIGATORIAS = [
@@ -22,7 +22,7 @@ var CONFIG_OBRIGATORIAS = [
   'ID_PLANILHA_DEVEDOR',   // ORIGINAL "DETRAF Devedor - AAAA" (blocos de RECEBIMENTO por mês)
   'ID_PLANILHA_DETALHE',   // planilha do SISTEMA: abas Lancamentos, Log e AAAAMM (fonte da verdade)
   'ID_PLANILHA_EOT',       // Anexo 5 (mapa EOT → operadora/UF/tipo). Opcional: GID_ABA_EOT
-  'ID_PASTA_ORIGINAIS',    // pasta "Originais" no Drive (uma subpasta por período)
+  'ID_PASTA_ORIGINAIS',    // pasta "Originais" no Drive (subpastas <PROVEDOR>/<AAAAMM>)
   'USUARIOS_AUTORIZADOS'   // e-mails separados por vírgula
 ];
 
