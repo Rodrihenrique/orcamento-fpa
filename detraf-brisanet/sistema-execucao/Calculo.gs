@@ -7,15 +7,23 @@
 // e vai junto na chave única; o Auditor atual usa uma direção só para o lote.
 // ==============================================================================
 
+/**
+ * Primeira palavra do nome, sem acento e em maiúsculas ("Oi S.A" → "OI", "Claro SMP - SP1" → "CLARO").
+ * Regra por palavra inteira: evita que "Goiás", "Voicecorp", "Ótima" ou "WGO" virem OI/TIM.
+ */
+function Calculo_primeiraPalavra(txt) {
+  var s = Modelo_removerAcentos(String(txt || '').toUpperCase()).trim();
+  return s.split(/[^A-Z0-9]+/).filter(Boolean)[0] || '';
+}
+
+/** Operadoras principais pela primeira palavra do Nome Fantasia (Anexo 5, coluna B). */
+var CALC_OPERADORAS = { CLARO: 'CLARO', VIVO: 'VIVO', TELEFONICA: 'VIVO', TIM: 'TIM', OI: 'OI',
+  BRISANET: 'BRISANET', ALGAR: 'ALGAR', SURF: 'SURF' };
+
 function Calculo_operadoraDoMapa(txt) {
-  var s = Modelo_removerAcentos(String(txt || '').toUpperCase());
-  if (s.indexOf('CLARO') !== -1) return 'CLARO';
-  if (s.indexOf('VIVO') !== -1 || s.indexOf('TELEFONICA') !== -1) return 'VIVO';
-  if (s.indexOf('TIM') !== -1) return 'TIM';
-  if (s.indexOf('BRISANET') !== -1) return 'BRISANET';
-  if (s.indexOf('OI') !== -1) return 'OI';
-  if (s.indexOf('ALGAR') !== -1) return 'ALGAR';
-  return String(txt || '').toUpperCase();
+  var p = Calculo_primeiraPalavra(txt);
+  if (CALC_OPERADORAS.hasOwnProperty(p)) return CALC_OPERADORAS[p];
+  return String(txt || '').toUpperCase().trim();
 }
 
 /** Dados de uma EOT: do mapa, ou fallback quando não mapeada. */
@@ -43,19 +51,43 @@ function Calculo_operadoraBase(registros, mapa) {
 
 function Calculo_holding(operadora, tipoParceiro) {
   var op = String(operadora || '').toUpperCase().replace(' FIXA', '').replace(' MOVEL', '').trim();
-  var limpa = Modelo_removerAcentos(op);
-  if (limpa.indexOf('CLARO') !== -1) return tipoParceiro === 'STFC' ? 'CLARO_FIXA' : 'CLARO';
-  if (limpa.indexOf('VIVO') !== -1 || limpa.indexOf('TELEFONICA') !== -1) return tipoParceiro === 'STFC' ? 'TELEFONICA_FIXA' : 'TELEFONICA_MOVEL';
-  if (limpa.indexOf('TIM') !== -1) return 'TIM_SA';
-  if (limpa.indexOf('SURF') !== -1) return 'SURF_TELECOM';
-  if (limpa.indexOf('OI') !== -1) return 'OI_SA';
-  return op;
+  switch (Calculo_operadoraDoMapa(op)) {
+    case 'CLARO': return tipoParceiro === 'STFC' ? 'CLARO_FIXA' : 'CLARO';
+    case 'VIVO': return tipoParceiro === 'STFC' ? 'TELEFONICA_FIXA' : 'TELEFONICA_MOVEL';
+    case 'TIM': return 'TIM_SA';
+    case 'SURF': return 'SURF_TELECOM';
+    case 'OI': return 'OI_SA';
+    default: return op;
+  }
 }
 
 /** Nome curto da operadora como aparece na planilha Controle (coluna C). */
 function Calculo_nomeOperadora(holding) {
   return String(holding || '').replace('_FIXA', '').replace('_MOVEL', '').replace('_SA', '')
     .replace('TELEFONICA', 'VIVO').replace('SURF_TELECOM', 'SURF').trim();
+}
+
+/**
+ * Provedor (nome curto, ex.: CLARO) de cada arquivo lógico, a partir dos grupos calculados.
+ * Devolve { nomeDoArquivo: ['CLARO', ...] } em ordem alfabética. Usado para a pasta do original no Drive.
+ */
+function Calculo_provedoresPorArquivo(grupos) {
+  var por = {};
+  (grupos || []).forEach(function (g) {
+    var op = Calculo_nomeOperadora(g.holding);
+    g.registros.forEach(function (r) { (por[r.arquivo] = por[r.arquivo] || {})[op] = true; });
+  });
+  var out = {};
+  Object.keys(por).forEach(function (a) { out[a] = Object.keys(por[a]).sort(); });
+  return out;
+}
+
+/** Nome da pasta do provedor de um upload (todos os arquivos lógicos dele). Vários provedores: "CLARO+TIM". */
+function Calculo_pastaProvedor(nomesLogicos, provedoresPorArquivo) {
+  var ops = {};
+  (nomesLogicos || []).forEach(function (n) { (provedoresPorArquivo[n] || []).forEach(function (o) { ops[o] = true; }); });
+  var lista = Object.keys(ops).sort();
+  return lista.length ? lista.join('+') : 'SEM_PROVEDOR';
 }
 
 /** Título do bloco no detalhe mensal: credora primeiro (EMISSAO = brisanet credora). */

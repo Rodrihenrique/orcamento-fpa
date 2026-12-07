@@ -206,6 +206,44 @@ t('detalhe por EOT: EOT fora do mapa aparece marcada como não mapeada', () => {
   assert.strictEqual(l[0].valorCentavos, 750);
 });
 
+t('operadora do Anexo 5 por palavra inteira (bug OI/TIM): pequenas operadoras não viram OI/TIM', () => {
+  const op = n => run('Calculo_operadoraDoMapa(' + JSON.stringify(n) + ')');
+  assert.strictEqual(op('Oi S.A'), 'OI');
+  assert.strictEqual(op('Tim'), 'TIM');
+  assert.strictEqual(op('Claro SMP - SP1'), 'CLARO');
+  assert.strictEqual(op('Claro NXT'), 'CLARO');
+  assert.strictEqual(op('Telefônica'), 'VIVO');
+  assert.strictEqual(op('Vivo'), 'VIVO');
+  assert.strictEqual(op('Surf Telecom'), 'SURF');
+  assert.strictEqual(op('Brisanet'), 'BRISANET');
+  ['Goiás Telecom', 'Voicecorp Telecom', 'Fiber Voice ', 'MAISVOIP', 'Ótima Telecomunicações', 'WGO Multimidia',
+   'OTIMI TECNOLOGIA LTDA', 'Oni Engenharia', 'OAI ', 'Vivas Telecomunicações LTDA', 'T1 Telecom'].forEach(n => {
+    const o = op(n);
+    assert.ok(['OI', 'TIM', 'VIVO', 'CLARO'].indexOf(o) === -1, n + ' virou ' + o);
+    const h = run('Calculo_holding(' + JSON.stringify(o) + ', "STFC")');
+    assert.ok(['OI_SA', 'TIM_SA', 'CLARO_FIXA', 'TELEFONICA_FIXA'].indexOf(h) === -1, n + ' caiu na holding ' + h);
+  });
+  assert.strictEqual(run('Calculo_holding("OI", "STFC")'), 'OI_SA');
+  assert.strictEqual(run('Calculo_holding("CLARO", "STFC")'), 'CLARO_FIXA');
+  assert.strictEqual(run('Calculo_holding("VIVO", "SMP")'), 'TELEFONICA_MOVEL');
+  assert.strictEqual(run('Calculo_holding("SURF", "SMP")'), 'SURF_TELECOM');
+});
+
+t('pasta do original: provedor por arquivo (Originais/<PROVEDOR>/AAAAMM)', () => {
+  const grupos = [
+    { holding: 'CLARO_FIXA', registros: [{ arquivo: 'claro.xls' }] },
+    { holding: 'CLARO', registros: [{ arquivo: 'claro.xls' }] },
+    { holding: 'TIM_SA', registros: [{ arquivo: 'tim.csv' }, { arquivo: 'misto.csv' }] },
+    { holding: 'OI_SA', registros: [{ arquivo: 'misto.csv' }] }
+  ];
+  ctx.gr = grupos;
+  run('var pp = Calculo_provedoresPorArquivo(gr)');
+  assert.strictEqual(run('Calculo_pastaProvedor(["claro.xls"], pp)'), 'CLARO');
+  assert.strictEqual(run('Calculo_pastaProvedor(["tim.csv"], pp)'), 'TIM');
+  assert.strictEqual(run('Calculo_pastaProvedor(["misto.csv"], pp)'), 'OI+TIM');
+  assert.strictEqual(run('Calculo_pastaProvedor(["vazio.csv"], pp)'), 'SEM_PROVEDOR');
+});
+
 t('entrada com erro vira erro do arquivo, não derruba os demais', () => {
   ctx.e = { nome: 'x.zip', hash: 'e', erroEntrada: 'ZIP sem CSV de bilhetagem.' };
   const r = run('Parsers_ler(e)');
