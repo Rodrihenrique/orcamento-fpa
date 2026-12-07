@@ -92,17 +92,36 @@ function Persist_contextoValidacao(periodo) {
 // ---- Drive: originais ---------------------------------------------------------
 
 /**
- * Guarda o arquivo original, intacto, em Originais/<PROVEDOR>/<AAAAMM>. Idempotente pelo hash no nome.
+ * Guarda o arquivo original, intacto e com o NOME ORIGINAL, em Originais/<PROVEDOR>/<AAAAMM>.
+ * O hash SHA-256 vai na descrição do arquivo no Drive ("sha256:<hash>"): é ele que garante a idempotência
+ * (mesmo arquivo de novo = reaproveita) e que a Consulta usa para achar o original.
+ * Nome igual com conteúdo diferente na mesma pasta: o novo ganha " (2)", " (3)"… antes da extensão.
  * upload.provedor vem de Api_analisar (ex.: CLARO, TIM, "CLARO+TIM"; SEM_PROVEDOR se não houve linha válida).
  */
 function Persist_guardarOriginal(periodo, upload) {
   var raiz = DriveApp.getFolderById(Config_obter('ID_PASTA_ORIGINAIS'));
   var pasta = Persist_pasta(Persist_pasta(raiz, upload.provedor || 'SEM_PROVEDOR'), periodo);
-  var nome = upload.hash.substring(0, 8) + '_' + upload.nome;
-  var existente = pasta.getFilesByName(nome);
-  if (existente.hasNext()) return existente.next().getUrl();
+  var marca = 'sha256:' + upload.hash, nome = upload.nome, n = 1;
+  while (true) {
+    var it = pasta.getFilesByName(nome), ocupado = false;
+    while (it.hasNext()) {
+      var f = it.next();
+      if (f.getDescription() === marca) return f.getUrl();      // mesmo arquivo já guardado
+      ocupado = true;
+    }
+    if (!ocupado) break;
+    n++; nome = Persist_nomeComSufixo(upload.nome, n);
+  }
   var blob = Utilities.newBlob(Utilities.base64Decode(upload.base64), 'application/octet-stream', nome);
-  return pasta.createFile(blob).getUrl();
+  var arq = pasta.createFile(blob);
+  arq.setDescription(marca);
+  return arq.getUrl();
+}
+
+/** "a.csv", 2 → "a (2).csv". */
+function Persist_nomeComSufixo(nome, n) {
+  var i = nome.lastIndexOf('.');
+  return i > 0 ? nome.substring(0, i) + ' (' + n + ')' + nome.substring(i) : nome + ' (' + n + ')';
 }
 
 function Persist_pasta(pai, nome) {

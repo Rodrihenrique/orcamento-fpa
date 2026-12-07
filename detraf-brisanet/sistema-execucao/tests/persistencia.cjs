@@ -267,4 +267,30 @@ t('B&K: estorno de uma 2ª versão recalcula pela versão que volta a valer', ()
   assert.deepStrictEqual(st, ['LB1:ESTORNADO', 'LB2:SUBSTITUIDO', 'LB3:ESTORNADO', 'ESTORNO:LB3:ATIVO']);
 });
 
+t('Drive: original guardado com o nome original; mesmo arquivo não duplica; nome igual e conteúdo diferente ganha (2); Consulta acha os dois', () => {
+  class Arq { constructor(n, d) { this.n = n; this.d = ''; } getName() { return this.n; } getUrl() { return 'url:' + this.n; } getDescription() { return this.d; } setDescription(d) { this.d = d; return this; } }
+  const iter = a => { let i = 0; return { hasNext: () => i < a.length, next: () => a[i++] }; };
+  class Pasta { constructor(n) { this.n = n; this.p = []; this.a = []; } getName() { return this.n; }
+    getFoldersByName(n) { return iter(this.p.filter(x => x.n === n)); } getFolders() { return iter(this.p); }
+    createFolder(n) { const f = new Pasta(n); this.p.push(f); return f; }
+    getFilesByName(n) { return iter(this.a.filter(x => x.n === n)); } getFiles() { return iter(this.a); }
+    createFile(b) { const f = new Arq(b.nome); this.a.push(f); return f; } }
+  const raiz = new Pasta('Originais'); const velha = raiz.createFolder('202609').createFile({ nome: 'abcdef12_antigo.csv' });
+  props.ID_PASTA_ORIGINAIS = 'o';
+  ctx.DriveApp = { getFolderById: () => raiz };
+  ctx.Utilities.base64Decode = x => x; ctx.Utilities.newBlob = (d, m, nome) => ({ nome });
+  const up = h => ({ nome: 'DETRAF_FINAL_202611_BRISANET_CLARO FIXA_ITX_C_1.csv', hash: h, base64: 'x', provedor: 'CLARO' });
+  ctx.u1 = up('a'.repeat(64)); ctx.u2 = up('b'.repeat(64));
+  assert.strictEqual(run('Persist_guardarOriginal("202611", u1)'), 'url:DETRAF_FINAL_202611_BRISANET_CLARO FIXA_ITX_C_1.csv');
+  run('Persist_guardarOriginal("202611", u1)');
+  assert.strictEqual(run('Persist_guardarOriginal("202611", u2)'), 'url:DETRAF_FINAL_202611_BRISANET_CLARO FIXA_ITX_C_1 (2).csv');
+  const mes = raiz.p.find(x => x.n === 'CLARO').p[0];
+  assert.strictEqual(mes.a.length, 2); assert.strictEqual(mes.a[0].d, 'sha256:' + 'a'.repeat(64));
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Relatorios.gs'), 'utf8'), ctx, { filename: 'Relatorios.gs' });
+  const l = run('Rel_linksOriginais("202611", "' + 'b'.repeat(64) + ',' + 'a'.repeat(64) + '")');
+  assert.deepStrictEqual(Array.from(l).map(x => x.nome).sort(), ['DETRAF_FINAL_202611_BRISANET_CLARO FIXA_ITX_C_1 (2).csv', 'DETRAF_FINAL_202611_BRISANET_CLARO FIXA_ITX_C_1.csv']);
+  assert.deepStrictEqual(Array.from(run('Rel_linksOriginais("202609", "abcdef12' + '0'.repeat(56) + '")')).map(x => x.nome), ['antigo.csv']);
+  assert.ok(velha);
+});
+
 console.log('\n' + ok + ' testes de persistência passaram');

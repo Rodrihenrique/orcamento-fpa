@@ -99,11 +99,12 @@ function Rel_lerTodos() {
 }
 
 /**
- * Links dos arquivos originais do lançamento (<hash8>_<nome>). Procura em Originais/<PROVEDOR>/AAAAMM
- * (padrão atual) e em Originais/AAAAMM (cargas antigas).
+ * Links dos arquivos originais do lançamento. Reconhece o arquivo pelo hash na descrição
+ * ("sha256:<hash>", padrão atual, nome original) ou pelo prefixo <hash8>_ no nome (cargas antigas).
+ * Procura em Originais/<PROVEDOR>/AAAAMM e em Originais/AAAAMM (legado).
  */
 function Rel_linksOriginais(periodo, hashes) {
-  var out = [], faltam = String(hashes).split(',').filter(Boolean).map(function (h) { return h.substring(0, 8) + '_'; });
+  var out = [], faltam = String(hashes).split(',').filter(Boolean);
   try {
     var pai = DriveApp.getFolderById(Config_obter('ID_PASTA_ORIGINAIS')), pastas = [];
     var it = pai.getFolders();
@@ -114,11 +115,17 @@ function Rel_linksOriginais(periodo, hashes) {
       if (sub.hasNext()) pastas.push(sub.next());
     }
     pastas.forEach(function (pasta) {
-      if (!faltam.length) return;
       var arqs = pasta.getFiles();
       while (arqs.hasNext() && faltam.length) {
-        var a = arqs.next(), i = faltam.indexOf(a.getName().substring(0, 9));
-        if (i !== -1) { out.push({ nome: a.getName().substring(9), url: a.getUrl() }); faltam.splice(i, 1); }
+        var a = arqs.next(), nome = a.getName(), desc = String(a.getDescription() || '');
+        var i = -1;
+        faltam.forEach(function (h, j) {
+          if (i === -1 && (desc === 'sha256:' + h || nome.substring(0, 9) === h.substring(0, 8) + '_')) i = j;
+        });
+        if (i === -1) continue;
+        var legado = nome.substring(0, 9) === faltam[i].substring(0, 8) + '_';
+        out.push({ nome: legado ? nome.substring(9) : nome, url: a.getUrl() });
+        faltam.splice(i, 1);
       }
     });
   } catch (e) { /* sem acesso ao Drive: a tela mostra só o que tem */ }
