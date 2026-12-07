@@ -6,7 +6,8 @@
 //    colunas I.. com SUM) + 20 linhas fixas de operadora (A=BRISANET, B tipo brisanet, C operadora,
 //    D tipo da relacionada, G=AAAAMM, H=nome do mês).
 //  - I = Detraf Brisanet (a receber, positivo)  ·  J = Detraf Relacionada (a pagar, NEGATIVO).
-//  - Todo o resto (E, Q, R, S, T… fórmulas e status) é da planilha: o sistema NUNCA escreve lá.
+//  - F = Data: o sistema grava a data da aprovação nas linhas em que escreveu I/J.
+//  - Todo o resto (E, K, L, Q, R, S, T… fórmulas e status) é da planilha: o sistema NUNCA escreve lá.
 //
 // Regras:
 //  - o sistema só escreve em I/J de linhas que JÁ existem; nunca cria linha nem bloco;
@@ -18,6 +19,7 @@
 
 var CTRL_PRIM = 3;         // primeira linha lida (1-based)
 var CTRL_COL_I = 9, CTRL_COL_J = 10;
+var CTRL_COL_F = 6;        // "Data" (grupo Informação): data da aprovação nas linhas que o sistema gravar
 
 function Controle_norm(s) {
   return Modelo_removerAcentos(String(s === null || s === undefined ? '' : s).toUpperCase()).replace(/\s+/g, ' ').trim();
@@ -25,12 +27,13 @@ function Controle_norm(s) {
 
 function Controle_a1(linha, col) { return (col === CTRL_COL_I ? 'I' : 'J') + linha; }
 
-/** Lê A:J do Controle (valores) e I:J (fórmulas) de uma vez. */
+/** Lê A:J do Controle (valores) e as fórmulas de I:J e de F, de uma vez. */
 function Controle_ler() {
   var aba = Persist_controle().getSheetByName(Config_obter('ABA_CONTROLE'));
   if (!aba) throw new Error("Aba '" + Config_obter('ABA_CONTROLE') + "' não existe na planilha de Controle.");
   var n = Math.max(aba.getLastRow() - CTRL_PRIM + 1, 1);
-  return { aba: aba, n: n, v: aba.getRange(CTRL_PRIM, 1, n, 10).getValues(), f: aba.getRange(CTRL_PRIM, 9, n, 2).getFormulas() };
+  return { aba: aba, n: n, v: aba.getRange(CTRL_PRIM, 1, n, 10).getValues(), f: aba.getRange(CTRL_PRIM, 9, n, 2).getFormulas(),
+           fF: aba.getRange(CTRL_PRIM, CTRL_COL_F, n, 1).getFormulas() };
 }
 
 /**
@@ -134,8 +137,11 @@ function Controle_planejar(grupos, ativos) {
   return { dados: d, operacoes: operacoes, erros: erros, avisos: avisos };
 }
 
-/** Grava o plano: só I:J, em uma escrita, preservando fórmulas que não mudaram. Devolve linhas de log. */
-function Controle_aplicar(plano) {
+/**
+ * Grava o plano: I:J em uma escrita (preservando fórmulas que não mudaram) e, nas linhas alteradas,
+ * a data da aprovação em F (outra escrita; demais células de F mantêm valor/fórmula). Devolve linhas de log.
+ */
+function Controle_aplicar(plano, dataAprovacao) {
   var d = plano.dados, mudar = plano.operacoes.filter(function (o) { return o.acao !== 'IGUAL'; });
   if (!mudar.length) return ['Controle: nada a alterar (valores já iguais).'];
   var saida = d.v.map(function (r, i) { return [d.f[i][0] || r[8], d.f[i][1] || r[9]]; });
@@ -145,6 +151,11 @@ function Controle_aplicar(plano) {
     logs.push('Controle ' + o.rotulo + ': ' + o.atual.toFixed(2) + ' → ' + o.novo.toFixed(2) + (o.acao === 'SOBRESCREVER' ? ' (valor anterior era manual)' : ''));
   });
   d.aba.getRange(CTRL_PRIM, CTRL_COL_I, d.n, 2).setValues(saida);
+  var data = dataAprovacao || new Date(), linhas = {};
+  mudar.forEach(function (o) { linhas[o.idx] = true; });
+  var colF = d.v.map(function (r, i) { return [linhas[i] ? data : ((d.fF && d.fF[i][0]) || r[CTRL_COL_F - 1])]; });
+  d.aba.getRange(CTRL_PRIM, CTRL_COL_F, d.n, 1).setValues(colF);
+  logs.push('Controle: data da aprovação gravada na coluna F de ' + Object.keys(linhas).length + ' linha(s).');
   return logs;
 }
 

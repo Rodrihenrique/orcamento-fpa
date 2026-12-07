@@ -466,7 +466,7 @@
     var lote = $('loteEstorno').value.trim(), motivo = $('motivoEstorno').value.trim();
     if (!confirm('Estornar o lote ' + lote + '?')) return;
     google.script.run
-      .withSuccessHandler(function (r) { $('msgEstorno').textContent = r.ok ? r.estornados + ' lançamento(s) estornado(s).' : r.erro; })
+      .withSuccessHandler(function (r) { $('msgEstorno').textContent = r.ok ? r.estornados + ' lançamento(s) estornado(s).' + ((r.reativadas || []).length ? ' ' + r.reativadas.length + ' versão(ões) anterior(es) voltou(aram) a valer.' : '') : r.erro; })
       .withFailureHandler(function (e) { $('msgEstorno').textContent = 'Falha: ' + e.message; })
       .api_estornar(lote, motivo);
   });
@@ -765,7 +765,7 @@
       var ul = el('ul', { class: 'pontos' });
       r.originais.forEach(function (o) { ul.appendChild(el('li', {}, [el('a', { href: o.url, target: '_blank', rel: 'noopener', text: o.nome })])); });
       g.appendChild(ul);
-    } else g.appendChild(el('p', { text: 'Nenhum arquivo encontrado na pasta Originais deste período.' }));
+    } else g.appendChild(el('p', { text: 'Nenhum arquivo encontrado na pasta Originais (provedor › período).' }));
 
     g.appendChild(el('h4', { text: 'Versões desta projeção' }));
     var tb = el('tbody');

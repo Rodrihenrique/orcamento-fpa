@@ -98,20 +98,27 @@ function Rel_lerTodos() {
   return Persist_lerLancamentos().dados.map(function (r) { return Rel_linha(r, fmt); });
 }
 
-/** Links dos arquivos originais do lançamento: Originais/AAAAMM/<hash8>_<nome>. */
+/**
+ * Links dos arquivos originais do lançamento (<hash8>_<nome>). Procura em Originais/<PROVEDOR>/AAAAMM
+ * (padrão atual) e em Originais/AAAAMM (cargas antigas).
+ */
 function Rel_linksOriginais(periodo, hashes) {
-  var out = [];
+  var out = [], faltam = String(hashes).split(',').filter(Boolean).map(function (h) { return h.substring(0, 8) + '_'; });
   try {
-    var pai = DriveApp.getFolderById(Config_obter('ID_PASTA_ORIGINAIS'));
-    var it = pai.getFoldersByName(periodo);
-    if (!it.hasNext()) return out;
-    var pasta = it.next();
-    String(hashes).split(',').forEach(function (h) {
-      if (!h) return;
+    var pai = DriveApp.getFolderById(Config_obter('ID_PASTA_ORIGINAIS')), pastas = [];
+    var it = pai.getFolders();
+    while (it.hasNext()) {
+      var f = it.next();
+      if (f.getName() === String(periodo)) { pastas.push(f); continue; }          // legado
+      var sub = f.getFoldersByName(String(periodo));
+      if (sub.hasNext()) pastas.push(sub.next());
+    }
+    pastas.forEach(function (pasta) {
+      if (!faltam.length) return;
       var arqs = pasta.getFiles();
-      while (arqs.hasNext()) {
-        var a = arqs.next();
-        if (a.getName().indexOf(h.substring(0, 8) + '_') === 0) { out.push({ nome: a.getName().substring(9), url: a.getUrl() }); break; }
+      while (arqs.hasNext() && faltam.length) {
+        var a = arqs.next(), i = faltam.indexOf(a.getName().substring(0, 9));
+        if (i !== -1) { out.push({ nome: a.getName().substring(9), url: a.getUrl() }); faltam.splice(i, 1); }
       }
     });
   } catch (e) { /* sem acesso ao Drive: a tela mostra só o que tem */ }

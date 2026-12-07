@@ -7,7 +7,7 @@
 //  2) Controle (original) › "Controle - DETRAF E DEROAM": colunas I/J das linhas já existentes (Controle.gs)
 //  3) Sistema › AAAAMM        : registro completo das linhas (bloco/lote/versão/status) — fonte da verdade
 //  4) DETRAF Devedor (original) › AAAAMM: projeção das versões vigentes no modelo da planilha (Devedor.gs)
-//  5) Drive › Originais/AAAAMM: arquivo original intacto
+//  5) Drive › Originais/<PROVEDOR>/AAAAMM: arquivo original intacto
 // Nunca apagamos linha. Gravação sempre em lote (setValues por faixa).
 // ==============================================================================
 
@@ -90,9 +90,13 @@ function Persist_contextoValidacao(periodo) {
 
 // ---- Drive: originais ---------------------------------------------------------
 
-/** Guarda o arquivo original, intacto, em Originais/AAAAMM. Idempotente pelo hash no nome. */
+/**
+ * Guarda o arquivo original, intacto, em Originais/<PROVEDOR>/<AAAAMM>. Idempotente pelo hash no nome.
+ * upload.provedor vem de Api_analisar (ex.: CLARO, TIM, "CLARO+TIM"; SEM_PROVEDOR se não houve linha válida).
+ */
 function Persist_guardarOriginal(periodo, upload) {
-  var pasta = Persist_pasta(DriveApp.getFolderById(Config_obter('ID_PASTA_ORIGINAIS')), periodo);
+  var raiz = DriveApp.getFolderById(Config_obter('ID_PASTA_ORIGINAIS'));
+  var pasta = Persist_pasta(Persist_pasta(raiz, upload.provedor || 'SEM_PROVEDOR'), periodo);
   var nome = upload.hash.substring(0, 8) + '_' + upload.nome;
   var existente = pasta.getFilesByName(nome);
   if (existente.hasNext()) return existente.next().getUrl();
@@ -200,17 +204,48 @@ function Persist_gravarDetalhe(periodo, grupos, loteId, versaoPorChave, loteAnte
   return linhas.length;
 }
 
-/** Marca as linhas do lote como ESTORNADO no detalhe do período. */
-function Persist_estornarDetalhe(periodo, loteId) {
+/**
+ * Marca as linhas do lote como ESTORNADO no detalhe do período e devolve à situação ATIVO as linhas
+ * das versões anteriores reativadas (reativar = [{ lote, bloco }]). Uma leitura e uma escrita.
+ */
+function Persist_estornarDetalhe(periodo, loteId, reativar) {
   var aba = Persist_detalhe().getSheetByName(periodo);
-  if (!aba || aba.getLastRow() < 2) return 0;
-  var r = aba.getRange(2, DET_COL.BLOCO + 1, aba.getLastRow() - 1, 4), v = r.getValues(), n = 0;
-  v.forEach(function (x) { if (x[1] === loteId && x[3] === 'ATIVO') { x[3] = 'ESTORNADO'; n++; } });
-  if (n) r.setValues(v);
-  return n;
+  if (!aba || aba.getLastRow() < 2) return { estornadas: 0, reativadas: 0 };
+  var r = aba.getRange(2, DET_COL.BLOCO + 1, aba.getLastRow() - 1, 4), v = r.getValues(), n = 0, m = 0;
+  var volta = {}; (reativar || []).forEach(function (x) { volta[x.lote + '|' + x.bloco] = true; });
+  v.forEach(function (x) {
+    if (x[1] === loteId && x[3] === 'ATIVO') { x[3] = 'ESTORNADO'; n++; }
+    else if (x[3] === 'SUBSTITUIDO' && volta[x[1] + '|' + x[0]]) { x[3] = 'ATIVO'; m++; }
+  });
+  if (n || m) r.setValues(v);
+  return { estornadas: n, reativadas: m };
 }
 
-/** Estorna um lote: Lancamentos + detalhe + Controle + Devedor. Não apaga histórico. Devolve resumo. */
+/**
+ * Versão anterior de cada lançamento estornado: a SUBSTITUIDO de maior versão abaixo da estornada,
+ * na mesma chave. Volta a ATIVO, com observação. Altera `dados` no lugar; devolve as linhas reativadas.
+ */
+function Persist_reativarAnteriores(dados, afetadas, loteId) {
+  var reativadas = [];
+  afetadas.forEach(function (a) {
+    var chave = a[LANC_COL.chave], v = Number(a[LANC_COL.versao]) || 1, melhor = null;
+    dados.forEach(function (r) {
+      if (r[LANC_COL.chave] !== chave || r[LANC_COL.status] !== 'SUBSTITUIDO') return;
+      var vr = Number(r[LANC_COL.versao]) || 1;
+      if (vr < v && (!melhor || vr > (Number(melhor[LANC_COL.versao]) || 1))) melhor = r;
+    });
+    if (!melhor) return;
+    melhor[LANC_COL.status] = 'ATIVO';
+    melhor[LANC_COL.obs] = (melhor[LANC_COL.obs] ? melhor[LANC_COL.obs] + ' | ' : '') + 'Reativado pelo estorno do lote ' + loteId;
+    reativadas.push(melhor.slice());
+  });
+  return reativadas;
+}
+
+/**
+ * Estorna um lote: Lancamentos + detalhe + Controle + Devedor. Não apaga histórico.
+ * A versão anterior de cada chave estornada volta a valer (ATIVO), e Controle/Devedor passam a refletir ela.
+ */
 function Persist_estornarLote(loteId, motivo) {
   var l = Persist_lerLancamentos(), dados = l.dados, afetadas = [];
   var antes = dados.filter(function (r) { return r[LANC_COL.status] === 'ATIVO'; }).map(Persist_itemAtivo);
@@ -220,15 +255,28 @@ function Persist_estornarLote(loteId, motivo) {
     }
   });
   if (!afetadas.length) return { n: 0 };
+  var reativadas = Persist_reativarAnteriores(dados, afetadas, loteId);
   l.aba.getRange(2, 1, dados.length, LANC_CAB.length).setValues(dados);
-  var periodos = {}; afetadas.forEach(function (r) { periodos[String(r[LANC_COL.periodo])] = true; });
-  var linhasDetalhe = 0;
-  Object.keys(periodos).forEach(function (p) { linhasDetalhe += Persist_estornarDetalhe(p, loteId); });
+
+  var periodos = {};
+  afetadas.forEach(function (r) { periodos[String(r[LANC_COL.periodo])] = periodos[String(r[LANC_COL.periodo])] || []; });
+  reativadas.forEach(function (r) {
+    var it = Persist_itemAtivo(r);
+    (periodos[it.periodo] = periodos[it.periodo] || []).push({ lote: it.lote, bloco: Calculo_tituloBloco(it) });
+  });
+  var linhasDetalhe = 0, linhasReativadas = 0;
+  Object.keys(periodos).forEach(function (p) {
+    var d = Persist_estornarDetalhe(p, loteId, periodos[p]);
+    linhasDetalhe += d.estornadas; linhasReativadas += d.reativadas;
+  });
   var depois = dados.filter(function (r) { return r[LANC_COL.status] === 'ATIVO'; }).map(Persist_itemAtivo);
   var itens = afetadas.map(Persist_itemAtivo), controle, devedor;
   try { controle = Controle_desfazer(itens, antes, depois); } catch (e) { controle = ['Controle não ajustado: ' + e.message]; }
   try { devedor = Devedor_republicar(itens); } catch (e) { devedor = ['Devedor não ajustado: ' + e.message]; }
-  return { n: afetadas.length, linhasDetalhe: linhasDetalhe, controle: controle, devedor: devedor };
+  var reativ = reativadas.map(function (r) {
+    return 'Versão ' + r[LANC_COL.versao] + ' (lote ' + r[LANC_COL.lote] + ') reativada: ' + r[LANC_COL.chave] + ' = R$ ' + Number(r[LANC_COL.valor]).toFixed(2) + '.';
+  });
+  return { n: afetadas.length, linhasDetalhe: linhasDetalhe, linhasReativadas: linhasReativadas, reativadas: reativ, controle: controle, devedor: devedor };
 }
 
 // ---- Mapa EOT (Anexo 5) -------------------------------------------------------

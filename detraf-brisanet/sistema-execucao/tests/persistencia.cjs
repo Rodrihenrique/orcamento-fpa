@@ -75,12 +75,16 @@ t('plano da 1ª carga: sem erros; CLARO escreve em I, TIM em J; fórmula do usu�
 });
 
 t('aprovação completa: Lancamentos v1, detalhe, Controle (I/J) e Devedor (bloco reescrito, outro bloco intacto)', () => {
+  C.f[5][5] = '=HOJE()';                                               // fórmula do usuário em F de outra linha
   ctx.gx = ctx.gs1; ctx.plano = run('Controle_planejar(gx, [])');
   const l = run('Persist_gravarLote("L1", gx, ["h1"], ["a.csv"], "detraf-csv", "u@x")');
   assert.strictEqual(l.n, 2);
   run('Persist_gravarDetalhe("202610", gx, "L1", { "' + K_CLARO + '": 1, "' + K_TIM + '": 1 }, {})');
-  const lc = run('Controle_aplicar(plano)');
-  assert.strictEqual(lc.length, 2);
+  const lc = run('Controle_aplicar(plano, "07/12/2026")');
+  assert.strictEqual(lc.length, 3);
+  assert.strictEqual(C.g[3][5], '07/12/2026'); assert.strictEqual(C.g[4][5], '07/12/2026');   // F (Data) nas linhas gravadas
+  assert.strictEqual(C.f[5][5], '=HOJE()');                             // F de linha não gravada: fórmula preservada
+  assert.strictEqual(C.g[2][5], '');                                    // linha de totais: F intocada
   assert.strictEqual(C.g[3][8], 1906.72); assert.strictEqual(C.g[3][9], 0); assert.strictEqual(C.f[3][9], '=-100-5');   // J do CLARO intocado
   assert.strictEqual(C.g[4][9], -284.67);
   assert.strictEqual(C.g[2][8], '');                                    // linha de totais do bloco não é tocada
@@ -128,13 +132,29 @@ t('reaprovação de valor diferente: v2, v1 SUBSTITUIDO; Controle muda de 1906,7
   assert.deepStrictEqual([lanc.g[1][3], lanc.g[2][3], lanc.g[3][3]], ['SUBSTITUIDO', 'ATIVO', 'ATIVO']);
 });
 
-t('estorno do L2: Controle zera (a v1 já estava SUBSTITUIDA e não é reativada) e Lancamentos/detalhe marcados ESTORNADO', () => {
+t('estorno do L2: a v1 (L1) volta a valer em Lancamentos, detalhe e Controle (1906,72); L2 fica ESTORNADO', () => {
   const r = run('Persist_estornarLote("L2", "carga aprovada por engano")');
-  assert.strictEqual(r.n, 1); assert.strictEqual(r.linhasDetalhe, 1);
-  assert.strictEqual(C.g[3][8], 0);                                     // L1 foi SUBSTITUIDO: sem lançamento ativo → zero (histórico preservado)
-  assert.strictEqual(sistema.getSheetByName('202610').g[3][19], 'ESTORNADO');
-  assert.strictEqual(sistema.getSheetByName('Lancamentos').g[3][19], 'carga aprovada por engano');
+  assert.strictEqual(r.n, 1); assert.strictEqual(r.linhasDetalhe, 1); assert.strictEqual(r.linhasReativadas, 1);
+  assert.strictEqual(r.reativadas.length, 1); assert.ok(/Versão 1 \(lote L1\) reativada/.test(r.reativadas[0]), r.reativadas[0]);
+  assert.strictEqual(C.g[3][8], 1906.72);                               // Controle volta ao valor da v1
+  const lanc = sistema.getSheetByName('Lancamentos');
+  assert.deepStrictEqual([lanc.g[1][3], lanc.g[2][3], lanc.g[3][3]], ['ATIVO', 'ATIVO', 'ESTORNADO']);
+  assert.ok(/Reativado pelo estorno do lote L2/.test(lanc.g[1][19]));
+  assert.strictEqual(lanc.g[3][19], 'carga aprovada por engano');
+  const det = sistema.getSheetByName('202610');
+  const st = det.g.slice(1).filter(l => l[0] !== '').map(l => l[17] + ':' + l[19]);
+  assert.ok(st.includes('L2:ESTORNADO') && st.filter(x => x === 'L1:ATIVO').length === 2, st.join(','));
   assert.strictEqual(run('Persist_estornarLote("L2", "de novo")').n, 0);
+});
+
+t('estorno sem versão anterior: nada é reativado e o Controle zera', () => {
+  ctx.gs9 = [grupo('202610|STFC|SMP|TIM_SA|EMISSAO', 'EMISSAO', 'STFC', 'SMP', 'TIM_SA', 5000)];
+  ctx.at9 = ativos(); ctx.p9 = run('Controle_planejar(gs9, at9)');
+  const l = run('Persist_gravarLote("L9X", gs9, ["h9"], ["z.csv"], "detraf-csv", "u@x")');
+  run('Persist_gravarDetalhe("202610", gs9, "L9X", { "202610|STFC|SMP|TIM_SA|EMISSAO": 1 }, {})');
+  run('Controle_aplicar(p9)'); assert.strictEqual(C.g[4][8], 50);
+  const r = run('Persist_estornarLote("L9X", "teste sem anterior")');
+  assert.strictEqual(r.reativadas.length, 0); assert.strictEqual(C.g[4][8], 0);
 });
 
 t('estorno do L1 (TIM): Devedor fica com bloco vazio (1 linha em branco), SUM não aponta para o total', () => {

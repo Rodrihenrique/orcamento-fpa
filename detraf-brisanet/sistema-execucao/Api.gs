@@ -36,6 +36,11 @@ function Api_analisar(payload) {
   leituras.forEach(function (l) { if (l.ok) registros = registros.concat(l.registros); });
 
   var agrupado = Calculo_agrupar(registros, Eot_carregarMapa());
+  // Pasta do original no Drive: Originais/<PROVEDOR>/<AAAAMM>.
+  var provPorArquivo = Calculo_provedoresPorArquivo(agrupado.grupos);
+  expandidos.forEach(function (e) {
+    e.upload.provedor = Calculo_pastaProvedor(e.logicos.map(function (x) { return x.nome; }), provPorArquivo);
+  });
   var periodo = registros.length ? registros[0].periodo : '';
   var contexto = Persist_contextoValidacao(periodo);
   contexto.periodoEsperado = payload.periodoEsperado || '';
@@ -161,8 +166,9 @@ function api_estornar(loteId, motivo) {
     temLock = true;
     var res = Persist_estornarLote(String(loteId).trim(), String(motivo).trim());
     Log_registrar('ESTORNAR', loteId, [], [], res.n ? 'ESTORNADO' : 'NADA_A_ESTORNAR',
-      res.n ? res.n + ' lançamento(s); ' + res.controle.concat(res.devedor || []).join(' ') : String(motivo));
-    return res.n ? { ok: true, estornados: res.n, linhasDetalhe: res.linhasDetalhe, controle: res.controle, devedor: res.devedor }
+      res.n ? res.n + ' lançamento(s); ' + (res.reativadas || []).concat(res.controle, res.devedor || []).join(' ') : String(motivo));
+    return res.n ? { ok: true, estornados: res.n, linhasDetalhe: res.linhasDetalhe, reativadas: res.reativadas || [],
+                     controle: res.controle, devedor: res.devedor }
                  : { ok: false, erro: 'Nenhum lançamento ATIVO no lote ' + loteId + '.' };
   } catch (e) {
     return { ok: false, erro: e.message };
