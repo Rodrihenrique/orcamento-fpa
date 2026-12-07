@@ -189,6 +189,12 @@
     <h2>Projeções</h2>
     <div id="projecoes"></div>
 
+    <div id="bkSecao" hidden>
+      <h2>Bill &amp; Keep (SMP × SMP)</h2>
+      <p class="sub">Mesma conta da aba Desbalanceamento: minutos da brisanet × minutos da operadora, por CN, EOT e tarifa. Na aprovação, K e L do Controle recebem os totais.</p>
+      <div id="bk"></div>
+    </div>
+
     <h2>Erros e avisos</h2>
     <div id="checagens"></div>
 
@@ -404,6 +410,8 @@
       pj.appendChild(c);
     });
 
+    desenharBK(r.bk || []);
+
     var arq = $('arquivos'); arq.textContent = '';
     r.arquivos.forEach(function (a) {
       var conf = a.totalDeclarado === null ? 'sem total para conferir'
@@ -432,6 +440,41 @@
     if (!r.erros.length && !r.avisos.length) ch.appendChild(el('div', { class: 'bloco ok', text: 'Nenhum erro ou aviso.' }));
     atualizarAprovacao();
     $('resultado').scrollIntoView({ behavior: 'auto' });
+  }
+
+  function desenharBK(lista) {
+    var box = $('bk'); box.textContent = '';
+    $('bkSecao').hidden = !lista.length;
+    lista.forEach(function (b) {
+      var cab = el('div', { class: 'cartao-cab' }, [el('h3', { text: 'B&K ' + b.operadora + ' (SMP → SMP)' }),
+        el('span', { class: 'direcao', text: b.status === 'CALCULADO' ? 'Calculado' : 'Pendente' })]);
+      var c = el('div', { class: 'cartao proj' }, [cab]);
+      if (b.status !== 'CALCULADO') {
+        c.appendChild(el('p', { text: 'Ainda falta ' + b.falta + ' deste período. Quando os dois lados estiverem aprovados, o B&K é calculado e K/L do Controle são preenchidos. Nada muda em K/L agora.' }));
+        box.appendChild(c); return;
+      }
+      c.appendChild(el('div', { class: 'meta' }, [el('span', { text: 'Lado brisanet: ' + b.origem.brisa + ' · Lado ' + b.operadora + ': ' + b.origem.operadora })]));
+      c.appendChild(el('div', { class: 'kpis' }, [
+        el('div', { class: 'kpi' }, [el('span', { class: 'rot', text: 'K · B&K brisanet' }), el('span', { class: 'val', text: brl(b.k) })]),
+        el('div', { class: 'kpi' }, [el('span', { class: 'rot', text: 'L · B&K relacionada' }), el('span', { class: 'val', text: brl(b.l) })]),
+        el('div', { class: 'kpi' }, [el('span', { class: 'rot', text: 'Saldo' }), el('span', { class: 'val', text: brl(b.total) })])]));
+      var corpo = el('tbody');
+      b.resumo.forEach(function (x) {
+        corpo.appendChild(el('tr', {}, [el('td', { text: x.credora }), el('td', { text: x.devedora }), el('td', { text: x.lado }), el('td', { class: 'num', text: fmt2(x.valor) })]));
+      });
+      c.appendChild(el('h4', { text: 'Faturamento por par de EOT' }));
+      c.appendChild(el('div', { class: 'rolagem' }, [el('table', {}, [el('thead', {}, [el('tr', {}, ['Credora', 'Devedora', 'Lado', 'Valor (R$)'].map(function (h, i) { return el('th', { class: i === 3 ? 'num' : '', text: h }); }))]), corpo])]));
+      var cm = el('tbody');
+      b.linhas.forEach(function (x) {
+        cm.appendChild(el('tr', {}, [x.cn, x.eotBrisa, x.eotOp, String(x.tarifa).replace('.', ','),
+          x.minBrisa.toLocaleString('pt-BR'), x.minOp.toLocaleString('pt-BR'), x.minBalanceados.toLocaleString('pt-BR'),
+          fmt2(x.liquido), fmt2(x.pisCofins), fmt2(x.icms), fmt2(x.total)].map(function (v, i) { return el('td', { class: i > 2 ? 'num' : '', text: v }); })));
+      });
+      var mem = el('table', {}, [el('thead', {}, [el('tr', {}, ['CN', 'EOT brisanet', 'EOT ' + b.operadora, 'Tarifa', 'Min. brisanet', 'Min. ' + b.operadora,
+        'Min. balanceados', 'Líquido', 'PIS/COFINS', 'ICMS', 'Total'].map(function (h, i) { return el('th', { class: i > 2 ? 'num' : '', text: h }); }))]), cm]);
+      c.appendChild(el('details', {}, [el('summary', { text: 'Memória de cálculo (' + b.linhas.length + ' linhas)' }), el('div', { class: 'rolagem' }, [mem])]));
+      box.appendChild(c);
+    });
   }
 
   function atualizarAprovacao() {

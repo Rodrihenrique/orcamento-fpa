@@ -6,8 +6,10 @@
 //    colunas I.. com SUM) + 20 linhas fixas de operadora (A=BRISANET, B tipo brisanet, C operadora,
 //    D tipo da relacionada, G=AAAAMM, H=nome do mês).
 //  - I = Detraf Brisanet (a receber, positivo)  ·  J = Detraf Relacionada (a pagar, NEGATIVO).
-//  - F = Data: o sistema grava a data da aprovação nas linhas em que escreveu I/J.
-//  - Todo o resto (E, K, L, Q, R, S, T… fórmulas e status) é da planilha: o sistema NUNCA escreve lá.
+//  - K = Bill & Keep Brisanet (positivo) · L = Bill & Keep Relacionada (negativo), só na linha SMP × SMP
+//    de VIVO, TIM e CLARO, calculados por BillKeep.gs quando os dois lados do mês estão no sistema.
+//  - F = Data: o sistema grava a data da aprovação nas linhas em que escreveu I/J/K/L.
+//  - Todo o resto (E, Q, R, S, T… fórmulas e status) é da planilha: o sistema NUNCA escreve lá.
 //
 // Regras:
 //  - o sistema só escreve em I/J de linhas que JÁ existem; nunca cria linha nem bloco;
@@ -18,21 +20,21 @@
 // ==============================================================================
 
 var CTRL_PRIM = 3;         // primeira linha lida (1-based)
-var CTRL_COL_I = 9, CTRL_COL_J = 10;
+var CTRL_COL_I = 9, CTRL_COL_J = 10, CTRL_COL_K = 11, CTRL_COL_L = 12;
 var CTRL_COL_F = 6;        // "Data" (grupo Informação): data da aprovação nas linhas que o sistema gravar
 
 function Controle_norm(s) {
   return Modelo_removerAcentos(String(s === null || s === undefined ? '' : s).toUpperCase()).replace(/\s+/g, ' ').trim();
 }
 
-function Controle_a1(linha, col) { return (col === CTRL_COL_I ? 'I' : 'J') + linha; }
+function Controle_a1(linha, col) { return String.fromCharCode(64 + col) + linha; }
 
-/** Lê A:J do Controle (valores) e as fórmulas de I:J e de F, de uma vez. */
+/** Lê A:L do Controle (valores) e as fórmulas de I:L e de F, de uma vez. */
 function Controle_ler() {
   var aba = Persist_controle().getSheetByName(Config_obter('ABA_CONTROLE'));
   if (!aba) throw new Error("Aba '" + Config_obter('ABA_CONTROLE') + "' não existe na planilha de Controle.");
   var n = Math.max(aba.getLastRow() - CTRL_PRIM + 1, 1);
-  return { aba: aba, n: n, v: aba.getRange(CTRL_PRIM, 1, n, 10).getValues(), f: aba.getRange(CTRL_PRIM, 9, n, 2).getFormulas(),
+  return { aba: aba, n: n, v: aba.getRange(CTRL_PRIM, 1, n, 12).getValues(), f: aba.getRange(CTRL_PRIM, CTRL_COL_I, n, 4).getFormulas(),
            fF: aba.getRange(CTRL_PRIM, CTRL_COL_F, n, 1).getFormulas() };
 }
 
@@ -137,20 +139,25 @@ function Controle_planejar(grupos, ativos) {
   return { dados: d, operacoes: operacoes, erros: erros, avisos: avisos };
 }
 
+/** Conteúdo atual de I:L para regravar: fórmula quando houver, senão o valor. */
+function Controle_saidaIL(d) {
+  return d.v.map(function (r, i) { return [0, 1, 2, 3].map(function (j) { return d.f[i][j] || r[CTRL_COL_I - 1 + j]; }); });
+}
+
 /**
- * Grava o plano: I:J em uma escrita (preservando fórmulas que não mudaram) e, nas linhas alteradas,
+ * Grava o plano: I:L em uma escrita (preservando fórmulas que não mudaram) e, nas linhas alteradas,
  * a data da aprovação em F (outra escrita; demais células de F mantêm valor/fórmula). Devolve linhas de log.
  */
 function Controle_aplicar(plano, dataAprovacao) {
   var d = plano.dados, mudar = plano.operacoes.filter(function (o) { return o.acao !== 'IGUAL'; });
   if (!mudar.length) return ['Controle: nada a alterar (valores já iguais).'];
-  var saida = d.v.map(function (r, i) { return [d.f[i][0] || r[8], d.f[i][1] || r[9]]; });
+  var saida = Controle_saidaIL(d);
   var logs = [];
   mudar.forEach(function (o) {
     saida[o.idx][o.col - CTRL_COL_I] = o.novo;
     logs.push('Controle ' + o.rotulo + ': ' + o.atual.toFixed(2) + ' → ' + o.novo.toFixed(2) + (o.acao === 'SOBRESCREVER' ? ' (valor anterior era manual)' : ''));
   });
-  d.aba.getRange(CTRL_PRIM, CTRL_COL_I, d.n, 2).setValues(saida);
+  d.aba.getRange(CTRL_PRIM, CTRL_COL_I, d.n, 4).setValues(saida);
   var data = dataAprovacao || new Date(), linhas = {};
   mudar.forEach(function (o) { linhas[o.idx] = true; });
   var colF = d.v.map(function (r, i) { return [linhas[i] ? data : ((d.fF && d.fF[i][0]) || r[CTRL_COL_F - 1])]; });
@@ -168,7 +175,7 @@ function Controle_desfazer(itens, antes, depois) {
   itens.forEach(function (i) { periodos[i.periodo] = true; });
   var daqui = function (lista) { return lista.filter(function (a) { return periodos[a.periodo]; }); };
   var A = Controle_somarCelulas(d, daqui(antes)).celulas, D = Controle_somarCelulas(d, daqui(depois)).celulas;
-  var saida = d.v.map(function (r, i) { return [d.f[i][0] || r[8], d.f[i][1] || r[9]]; });
+  var saida = Controle_saidaIL(d);
   var logs = [], mudou = false;
   Object.keys(A).forEach(function (k) {
     var c = A[k], alvo = D[k] ? D[k].valor : 0;
@@ -178,6 +185,66 @@ function Controle_desfazer(itens, antes, depois) {
     if (Math.abs(atual - c.valor) < 0.005) { saida[c.idx][c.col - CTRL_COL_I] = alvo; mudou = true; logs.push('Controle ' + rot + ': ' + atual.toFixed(2) + ' → ' + alvo.toFixed(2) + '.'); }
     else logs.push('Controle ' + rot + ' mudou depois da carga: não alterada.');
   });
-  if (mudou) d.aba.getRange(CTRL_PRIM, CTRL_COL_I, d.n, 2).setValues(saida);
+  if (mudou) d.aba.getRange(CTRL_PRIM, CTRL_COL_I, d.n, 4).setValues(saida);
+  return logs;
+}
+
+// ---- Bill & Keep (K/L) ---------------------------------------------------------
+
+/** Item de Controle da linha SMP × SMP de uma operadora com B&K. */
+function Controle_itemBK(periodo, op) {
+  return { periodo: periodo, holding: BK_holdingDaOperadora(op), tipoBrisa: 'SMP', tipoParceiro: 'SMP' };
+}
+
+/**
+ * Plano de K/L (NÃO grava). bks = [{ periodo, operadora, status:'CALCULADO', calc:{k,l} }];
+ * anteriores = { 'AAAAMM|OP': {k,l} } do último B&K ATIVO gravado pelo sistema (o "esperado").
+ * Mesmas travas de I/J: linha ausente = erro; valor diferente do que o sistema gravou = aviso de sobrescrita.
+ */
+function Controle_planejarBK(d, bks, anteriores) {
+  var operacoes = [], erros = [], avisos = [];
+  (bks || []).forEach(function (b) {
+    if (b.status !== 'CALCULADO') return;
+    var a = Controle_acharLinha(d, Controle_itemBK(b.periodo, b.operadora));
+    if (a.idx === -1) {
+      erros.push({ codigo: 'CONTROLE_LINHA_BK_AUSENTE', detalhe: null, mensagem: 'O Controle não tem a linha ' + b.operadora +
+        ' SMP → SMP do período ' + b.periodo + ' para gravar o Bill & Keep (K/L). Adicione a linha e confira de novo.' });
+      return;
+    }
+    var ant = (anteriores || {})[b.periodo + '|' + b.operadora] || { k: 0, l: 0 };
+    [[CTRL_COL_K, b.calc.k, ant.k], [CTRL_COL_L, b.calc.l, ant.l]].forEach(function (x) {
+      var col = x[0], novo = x[1], esperado = Number(x[2]) || 0;
+      var bruto = d.v[a.idx][col - 1], atual = bruto === '' || bruto === null ? 0 : Number(bruto), f = d.f[a.idx][col - CTRL_COL_I];
+      var rot = Controle_a1(CTRL_PRIM + a.idx, col) + ' (B&K ' + b.operadora + ' SMP→SMP)';
+      var op = { idx: a.idx, col: col, atual: atual, esperado: esperado, novo: novo, rotulo: rot, formula: f || '' };
+      if (!isNaN(atual) && Math.abs(atual - novo) < 0.005) op.acao = 'IGUAL';
+      else if (!isNaN(atual) && (Math.abs(atual) < 0.005 || Math.abs(atual - esperado) < 0.005)) op.acao = 'ESCREVER';
+      else {
+        op.acao = 'SOBRESCREVER';
+        avisos.push({ id: 'CONTROLE_SOBRESCREVE:' + Controle_a1(CTRL_PRIM + a.idx, col), detalhe: null,
+          mensagem: 'Controle ' + rot + ' já tem ' + (isNaN(atual) ? '"' + bruto + '"' : 'R$ ' + atual.toFixed(2)) + (f ? ' (fórmula ' + f + ')' : '') +
+            ', que não veio deste sistema. Aprovar vai trocar pelo B&K calculado: R$ ' + novo.toFixed(2) + '.' });
+      }
+      operacoes.push(op);
+    });
+  });
+  return { operacoes: operacoes, erros: erros, avisos: avisos };
+}
+
+/**
+ * Estorno: K/L de uma operadora passam de `antes` ({k,l} gravado pelo sistema) para `depois` ({k,l};
+ * zero se o B&K deixou de ter os dois lados). Só altera a célula que ainda vale o que o sistema gravou.
+ */
+function Controle_ajustarBK(periodo, op, antes, depois) {
+  var d = Controle_ler(), a = Controle_acharLinha(d, Controle_itemBK(periodo, op)), logs = [];
+  if (a.idx === -1) return ['Controle: linha ' + op + ' SMP→SMP de ' + periodo + ' não encontrada; K/L não ajustados.'];
+  var saida = Controle_saidaIL(d), mudou = false;
+  [[CTRL_COL_K, antes.k, depois.k], [CTRL_COL_L, antes.l, depois.l]].forEach(function (x) {
+    var col = x[0], atual = Number(d.v[a.idx][col - 1]) || 0, rot = Controle_a1(CTRL_PRIM + a.idx, col) + ' (B&K ' + op + ')';
+    if (Math.abs(atual - x[2]) < 0.005) { logs.push('Controle ' + rot + ': já vale ' + x[2].toFixed(2) + '.'); return; }
+    if (Math.abs(atual - x[1]) < 0.005) { saida[a.idx][col - CTRL_COL_I] = x[2]; mudou = true; logs.push('Controle ' + rot + ': ' + atual.toFixed(2) + ' → ' + x[2].toFixed(2) + '.'); }
+    else logs.push('Controle ' + rot + ' mudou depois da carga: não alterada.');
+  });
+  if (mudou) d.aba.getRange(CTRL_PRIM, CTRL_COL_I, d.n, 4).setValues(saida);
   return logs;
 }

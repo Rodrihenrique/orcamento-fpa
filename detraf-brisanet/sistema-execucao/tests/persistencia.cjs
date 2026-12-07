@@ -53,7 +53,7 @@ const props = { ID_PLANILHA_CONTROLE: 'c', ID_PLANILHA_DETALHE: 's', ID_PLANILHA
 const ctx = vm.createContext({ console, Utilities: { formatDate: () => 'x' },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null }) },
   SpreadsheetApp: { openById: id => id === 'c' ? controle : id === 'd' ? devedor : sistema } });
-['Modelo.gs', 'Config.gs', 'Calculo.gs', 'Persistencia.gs', 'Controle.gs', 'Devedor.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
+['Modelo.gs', 'Config.gs', 'Calculo.gs', 'Persistencia.gs', 'Controle.gs', 'Devedor.gs', 'BillKeep.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
 const run = c => vm.runInContext(c, ctx);
 
 const reg = (v) => ({ colunas: ['001', 'J71', '202610', '202609', 'P', '00', 'LENV', 'N', '10', '5,0', '0,01', '1,00', '0,10', '0,20', '1,30', '81'],
@@ -193,6 +193,78 @@ t('Devedor: títulos digitados à mão são reconhecidos (variações de espaço
   assert.strictEqual(p('TIM SA - BRISANET SMP '), '{"op":"TIM","tp":"","tb":"SMP"}');
   assert.strictEqual(p('CLARO SMP -  BRISANET SMP'), '{"op":"CLARO","tp":"SMP","tb":"SMP"}');
   assert.strictEqual(p('EOT Credora'), 'null');
+});
+
+// ---- Bill & Keep (K/L) — dados sintéticos
+const regBK = (cred, dev, min, tarifa) => ({ colunas: [cred, dev, '202610', '202609', 'P', '00', 'LENV', 'N', '1', String(min), String(tarifa), '0', '0', '0', '0', '85'],
+  eotBilhetagem: cred, eotRelacionada: dev, chamadas: 1, minutos: min, valorCentavos: 100, arquivo: 'bk.csv',
+  detalhe: { periodoTrafego: '202609', poi: 'P', descritor: 'LENV', tarifa: tarifa, liquido: 1, piscofins: 0, icms: 0, cn: '85' } });
+const K_VB = '202610|SMP|SMP|TELEFONICA_MOVEL|EMISSAO', K_VO = '202610|SMP|SMP|TELEFONICA_MOVEL|RECEBIMENTO';
+const grupoBK = (chave, dir, regs) => ({ chave, periodo: '202610', tipoBrisa: 'SMP', tipoParceiro: 'SMP', holding: 'TELEFONICA_MOVEL', direcao: dir,
+  totalCentavos: 100 * regs.length, chamadas: regs.length, minutos: 1, linhas: regs.length, registros: regs });
+const calcularBK = () => run('(function () { var b = BK_blocos("VIVO"), d = Persist_linhasDetalheBK("202610", [b.brisa, b.op]);' +
+  ' return BK_calcular(d[b.brisa], d[b.op], Config_regrasBK().VIVO, Persist_paramsBK()); })()');
+const aprovarBK = (lote, grupos) => {
+  ctx.gbk = grupos; ctx.atbk = ativos();
+  const l = run('Persist_gravarLote("' + lote + '", gbk, ["h' + lote + '"], ["' + lote + '.csv"], "detraf-csv", "u@x")');
+  ctx.vbk = l.versaoPorChave; ctx.abk = l.loteAnteriorPorChave;
+  run('Persist_gravarDetalhe("202610", gbk, "' + lote + '", vbk, abk)');
+  ctx.calcbk = calcularBK();
+  ctx.pbk = run('(function () { var p = Controle_planejar(gbk, atbk), q = Controle_planejarBK(p.dados, [{ periodo: "202610", operadora: "VIVO", status: "CALCULADO", calc: calcbk }], Persist_bkAtivos());' +
+    ' p.operacoes = p.operacoes.concat(q.operacoes); p.erros = p.erros.concat(q.erros); p.avisos = p.avisos.concat(q.avisos); return p; })()');
+  run('Controle_aplicar(pbk, "07/12/2026")');
+  run('Persist_garantirAbaIcms(); Persist_gravarBK("202610", "VIVO", calcbk, "' + lote + '", "")');
+  return ctx.pbk;
+};
+linhaC(6, 'SMP', 'VIVO', 'SMP');
+
+t('B&K: linha SMP→SMP ausente no Controle vira ERRO', () => {
+  ctx.bkx = [{ periodo: '202611', operadora: 'VIVO', status: 'CALCULADO', calc: { k: 1, l: -1 } }];
+  const p = run('Controle_planejarBK(Controle_ler(), bkx, {})');
+  assert.strictEqual(p.erros[0].codigo, 'CONTROLE_LINHA_BK_AUSENTE'); assert.strictEqual(p.operacoes.length, 0);
+});
+
+t('B&K: com os dois lados aprovados, K/L vão para o Controle e o registro fica ATIVO; aba ICMS_BK é criada', () => {
+  // lado brisanet (EMISSAO) e lado VIVO (RECEBIMENTO) no mesmo lote, como quando os dois DETRAFs sobem juntos
+  aprovarBK('LB1', [grupoBK(K_VB, 'EMISSAO', [regBK('001', 'V01', 100, 0.01), regBK('001', 'V02', 10, 0.02)]),
+                    grupoBK(K_VO, 'RECEBIMENTO', [regBK('V01', '001', 40, 0.01), regBK('V02', '001', 50, 0.02)])]);
+  // par 001×V01: 0,30/0,9635 = 0,31 (K); par 001×V02: −0,40/0,9635 = −0,42 (L)
+  assert.strictEqual(ctx.calcbk.k, 0.31); assert.strictEqual(ctx.calcbk.l, -0.42);
+  assert.strictEqual(C.g[6][10], 0.31); assert.strictEqual(C.g[6][11], -0.42);
+  assert.strictEqual(C.g[6][5], '07/12/2026');
+  const bk = sistema.getSheetByName('BillKeep');
+  assert.deepStrictEqual([bk.g[1][0], bk.g[1][1], bk.g[1][2], bk.g[1][3], bk.g[1][7]], ['202610', 'VIVO', 0.31, -0.42, 'ATIVO']);
+  assert.ok(sistema.getSheetByName('ICMS_BK').g.length > 5);
+});
+
+t('B&K: K digitado à mão vira AVISO de sobrescrita; recálculo igual não gera aviso', () => {
+  ctx.bk1 = [{ periodo: '202610', operadora: 'VIVO', status: 'CALCULADO', calc: { k: 0.31, l: -0.42 } }];
+  let p = run('Controle_planejarBK(Controle_ler(), bk1, Persist_bkAtivos())');
+  assert.strictEqual(p.avisos.length, 0); assert.ok(p.operacoes.every(o => o.acao === 'IGUAL'));
+  C.g[6][10] = 50;
+  p = run('Controle_planejarBK(Controle_ler(), bk1, Persist_bkAtivos())');
+  assert.ok(p.avisos.some(a => /^CONTROLE_SOBRESCREVE:K7/.test(a.id)), JSON.stringify(p.avisos));
+  C.g[6][10] = 0.31;
+});
+
+t('B&K: estorno do lote com os dois lados → registro ESTORNADO e K/L voltam a zero', () => {
+  const r = run('Persist_estornarLote("LB1", "teste B&K")');
+  assert.ok(r.controle.some(x => /B&K VIVO 202610: sem os dois lados/.test(x)), r.controle.join('|'));
+  assert.strictEqual(C.g[6][10], 0); assert.strictEqual(C.g[6][11], 0);
+  const bk = sistema.getSheetByName('BillKeep');
+  assert.strictEqual(bk.g[1][7], 'ESTORNADO');
+});
+
+t('B&K: estorno de uma 2ª versão recalcula pela versão que volta a valer', () => {
+  aprovarBK('LB2', [grupoBK(K_VB, 'EMISSAO', [regBK('001', 'V01', 100, 0.01)]), grupoBK(K_VO, 'RECEBIMENTO', [regBK('V01', '001', 40, 0.01)])]);
+  assert.strictEqual(C.g[6][10], 0.31); assert.strictEqual(C.g[6][11], 0);
+  aprovarBK('LB3', [grupoBK(K_VO, 'RECEBIMENTO', [regBK('V01', '001', 80, 0.01)])]);     // VIVO reenviou: I = (100−80)/2 = 10
+  assert.strictEqual(C.g[6][10], 0.1);                                  // 0,10/0,9635 = 0,1038 → 0,10
+  const r = run('Persist_estornarLote("LB3", "reenvio errado")');
+  assert.ok(r.controle.some(x => /B&K VIVO 202610 recalculado: K 0\.31/.test(x)), r.controle.join('|'));
+  assert.strictEqual(C.g[6][10], 0.31);
+  const st = sistema.getSheetByName('BillKeep').g.slice(1).filter(l => l[0] !== '').map(l => l[5] + ':' + l[7]);
+  assert.deepStrictEqual(st, ['LB1:ESTORNADO', 'LB2:SUBSTITUIDO', 'LB3:ESTORNADO', 'ESTORNO:LB3:ATIVO']);
 });
 
 console.log('\n' + ok + ' testes de persistência passaram');

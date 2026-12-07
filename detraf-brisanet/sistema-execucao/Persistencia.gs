@@ -8,6 +8,7 @@
 //  3) Sistema › AAAAMM        : registro completo das linhas (bloco/lote/versão/status) — fonte da verdade
 //  4) DETRAF Devedor (original) › AAAAMM: projeção das versões vigentes no modelo da planilha (Devedor.gs)
 //  5) Drive › Originais/<PROVEDOR>/AAAAMM: arquivo original intacto
+//  6) Sistema › BillKeep       : B&K por período × operadora (ATIVO / SUBSTITUIDO / ESTORNADO); K/L no Controle
 // Nunca apagamos linha. Gravação sempre em lote (setValues por faixa).
 // ==============================================================================
 
@@ -273,10 +274,134 @@ function Persist_estornarLote(loteId, motivo) {
   var itens = afetadas.map(Persist_itemAtivo), controle, devedor;
   try { controle = Controle_desfazer(itens, antes, depois); } catch (e) { controle = ['Controle não ajustado: ' + e.message]; }
   try { devedor = Devedor_republicar(itens); } catch (e) { devedor = ['Devedor não ajustado: ' + e.message]; }
+  var bk;
+  try { bk = Persist_bkAposEstorno(itens, loteId, motivo); } catch (e) { bk = ['Bill & Keep não ajustado: ' + e.message]; }
   var reativ = reativadas.map(function (r) {
     return 'Versão ' + r[LANC_COL.versao] + ' (lote ' + r[LANC_COL.lote] + ') reativada: ' + r[LANC_COL.chave] + ' = R$ ' + Number(r[LANC_COL.valor]).toFixed(2) + '.';
   });
-  return { n: afetadas.length, linhasDetalhe: linhasDetalhe, linhasReativadas: linhasReativadas, reativadas: reativ, controle: controle, devedor: devedor };
+  return { n: afetadas.length, linhasDetalhe: linhasDetalhe, linhasReativadas: linhasReativadas, reativadas: reativ,
+           controle: controle.concat(bk), devedor: devedor };
+}
+
+// ---- Bill & Keep ----------------------------------------------------------------
+
+var BK_CAB = ['periodo', 'operadora', 'k', 'l', 'total', 'lote', 'data', 'status', 'resumo', 'obs'];
+var BK_COL = {}; BK_CAB.forEach(function (n, i) { BK_COL[n] = i; });
+
+function Persist_lerBK() {
+  var ss = Persist_sistema(), aba = ss.getSheetByName(Config_obter('ABA_BK'));
+  if (!aba || aba.getLastRow() < 2) return { aba: aba, dados: [] };
+  return { aba: aba, dados: aba.getRange(2, 1, aba.getLastRow() - 1, BK_CAB.length).getValues() };
+}
+
+/** { 'AAAAMM|OP': {k, l} } dos B&K ATIVOS (o que o sistema gravou por último em K/L). */
+function Persist_bkAtivos() {
+  var out = {};
+  Persist_lerBK().dados.forEach(function (r) {
+    if (r[BK_COL.status] === 'ATIVO') out[String(r[BK_COL.periodo]) + '|' + r[BK_COL.operadora]] = { k: Number(r[BK_COL.k]) || 0, l: Number(r[BK_COL.l]) || 0 };
+  });
+  return out;
+}
+
+/** Registra um B&K calculado (o ATIVO anterior do mesmo período × operadora vira SUBSTITUIDO). Chamar no lock. */
+function Persist_gravarBK(periodo, op, calc, loteId, obs) {
+  var aba = Persist_aba(Config_obter('ABA_BK'), BK_CAB), l = Persist_lerBK(), mudou = false;
+  l.dados.forEach(function (r) {
+    if (String(r[BK_COL.periodo]) === String(periodo) && r[BK_COL.operadora] === op && r[BK_COL.status] === 'ATIVO') { r[BK_COL.status] = 'SUBSTITUIDO'; mudou = true; }
+  });
+  if (mudou) aba.getRange(2, 1, l.dados.length, BK_CAB.length).setValues(l.dados);
+  var resumo = calc.resumo.map(function (x) { return x.credora + '>' + x.devedora + ' ' + x.valor.toFixed(2); }).join('; ');
+  aba.getRange(aba.getLastRow() + 1, 1, 1, BK_CAB.length).setValues([[String(periodo), op, calc.k, calc.l, calc.total, loteId, new Date(), 'ATIVO',
+    resumo.substring(0, 45000), obs || '']]);
+}
+
+/** Marca o B&K ATIVO do período × operadora como ESTORNADO. Devolve o {k,l} que estava valendo (ou zeros). */
+function Persist_estornarBK(periodo, op, motivo) {
+  var l = Persist_lerBK(), antes = { k: 0, l: 0 }, mudou = false;
+  l.dados.forEach(function (r) {
+    if (String(r[BK_COL.periodo]) === String(periodo) && r[BK_COL.operadora] === op && r[BK_COL.status] === 'ATIVO') {
+      antes = { k: Number(r[BK_COL.k]) || 0, l: Number(r[BK_COL.l]) || 0 };
+      r[BK_COL.status] = 'ESTORNADO'; r[BK_COL.obs] = motivo; mudou = true;
+    }
+  });
+  if (mudou) l.aba.getRange(2, 1, l.dados.length, BK_CAB.length).setValues(l.dados);
+  return antes;
+}
+
+/** Linha do detalhe/registro → linha do B&K. */
+function Persist_linhaBK(credora, devedora, cn, tarifa, minutos) {
+  return { credora: Modelo_normalizarEot(credora), devedora: Modelo_normalizarEot(devedora), cn: String(cn || '').trim(),
+           tarifa: Modelo_numeroBR(tarifa) || 0, minutos: Modelo_numeroBR(minutos) || 0 };
+}
+
+/** Linhas ATIVAS do detalhe do período, por título de bloco (só os títulos pedidos). Uma leitura. */
+function Persist_linhasDetalheBK(periodo, titulos) {
+  var out = {}, quer = {}; (titulos || []).forEach(function (t) { quer[t] = true; out[t] = []; });
+  var aba = Persist_detalhe().getSheetByName(String(periodo));
+  if (!aba || aba.getLastRow() < 2) return out;
+  aba.getRange(2, 1, aba.getLastRow() - 1, DET_CAB.length).getValues().forEach(function (r) {
+    if (r[DET_COL.STATUS] === 'ATIVO' && quer[r[DET_COL.BLOCO]]) out[r[DET_COL.BLOCO]].push(Persist_linhaBK(r[0], r[1], r[15], r[10], r[9]));
+  });
+  return out;
+}
+
+/** Alíquotas de ICMS por EOT Brisanet: aba ICMS_BK se existir; senão a semente da configuração. */
+function Persist_aliquotasIcms() {
+  var aba = Persist_sistema().getSheetByName(Config_obter('ABA_ICMS_BK')), out = {};
+  if (aba && aba.getLastRow() > 1) {
+    aba.getRange(2, 1, aba.getLastRow() - 1, 3).getValues().forEach(function (r) {
+      var eot = Modelo_normalizarEot(r[0]); if (!eot) return;
+      var a = typeof r[2] === 'number' ? r[2] : Modelo_numeroBR(String(r[2]).replace('%', ''));
+      if (a > 1) a = a / 100;
+      out[eot] = a;
+    });
+    return out;
+  }
+  JSON.parse(Config_obter('BK_ALIQUOTAS_PADRAO')).forEach(function (x) { out[x[0]] = x[2]; });
+  return out;
+}
+
+/** Cria a aba ICMS_BK com a semente, se não existir (só na aprovação). */
+function Persist_garantirAbaIcms() {
+  var ss = Persist_sistema(), nome = Config_obter('ABA_ICMS_BK');
+  if (ss.getSheetByName(nome)) return;
+  var aba = Persist_aba(nome, ['EOT Brisanet', 'UF', 'Alíquota ICMS praticada']);
+  var linhas = JSON.parse(Config_obter('BK_ALIQUOTAS_PADRAO'));
+  aba.getRange(2, 1, linhas.length, 3).setValues(linhas);
+}
+
+/** Parâmetros do cálculo (fator, PIS/COFINS, alíquotas). */
+function Persist_paramsBK() {
+  return { fator: Number(Config_obter('BK_FATOR')), pisCofins: Number(Config_obter('BK_PIS_COFINS')), aliquotas: Persist_aliquotasIcms() };
+}
+
+/**
+ * Depois de um estorno: recalcula o B&K das operadoras afetadas a partir do detalhe ATIVO.
+ * Dois lados presentes → novo B&K ATIVO e K/L ajustados; senão → B&K ESTORNADO e K/L voltam a zero.
+ * K/L só mudam se ainda valem o que o sistema gravou. Devolve linhas de log.
+ */
+function Persist_bkAposEstorno(itens, loteId, motivo) {
+  var regras = Config_regrasBK(), alvos = {};
+  (itens || []).forEach(function (i) {
+    var op = BK_operadoraDaHolding(i.holding);
+    if (op && regras[op] && i.tipoBrisa === 'SMP' && i.tipoParceiro === 'SMP') alvos[i.periodo + '|' + op] = { periodo: i.periodo, op: op };
+  });
+  var chaves = Object.keys(alvos);
+  if (!chaves.length) return [];
+  var logs = [], params = Persist_paramsBK();
+  chaves.forEach(function (k) {
+    var a = alvos[k], bl = BK_blocos(a.op);
+    var det = Persist_linhasDetalheBK(a.periodo, [bl.brisa, bl.op]);
+    var antes = Persist_estornarBK(a.periodo, a.op, 'Estorno do lote ' + loteId + ': ' + motivo), depois = { k: 0, l: 0 };
+    if (det[bl.brisa].length && det[bl.op].length) {
+      var calc = BK_calcular(det[bl.brisa], det[bl.op], regras[a.op], params);
+      Persist_gravarBK(a.periodo, a.op, calc, 'ESTORNO:' + loteId, 'Recalculado após estorno do lote ' + loteId);
+      depois = { k: calc.k, l: calc.l };
+      logs.push('B&K ' + a.op + ' ' + a.periodo + ' recalculado: K ' + calc.k.toFixed(2) + ' / L ' + calc.l.toFixed(2) + '.');
+    } else logs.push('B&K ' + a.op + ' ' + a.periodo + ': sem os dois lados após o estorno; K/L voltam a zero.');
+    logs = logs.concat(Controle_ajustarBK(a.periodo, a.op, antes, depois));
+  });
+  return logs;
 }
 
 // ---- Mapa EOT (Anexo 5) -------------------------------------------------------

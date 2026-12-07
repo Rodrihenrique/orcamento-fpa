@@ -51,6 +51,20 @@ function Api_analisar(payload) {
   if (agrupado.grupos.length) {
     try { plano = Controle_planejar(agrupado.grupos, contexto.ativos); }
     catch (e) { validacao.erros.push({ codigo: 'CONTROLE_ILEGIVEL', detalhe: null, mensagem: 'Não consegui ler o Controle: ' + e.message }); }
+    var bk = [];
+    try { bk = Api_calcularBK(agrupado, periodo); }
+    catch (e) { validacao.avisos.push({ id: 'BK_FALHA', detalhe: null, mensagem: 'Bill & Keep não calculado: ' + e.message + '. K/L do Controle não serão alterados.' }); }
+    if (plano && bk.length) {
+      var pbk = Controle_planejarBK(plano.dados, bk, Persist_bkAtivos());
+      plano.operacoes = plano.operacoes.concat(pbk.operacoes);
+      plano.erros = plano.erros.concat(pbk.erros);
+      plano.avisos = plano.avisos.concat(pbk.avisos);
+    }
+    bk.forEach(function (b) {
+      if (b.calc && b.calc.eotsSemAliquota.length) validacao.avisos.push({ id: 'BK_SEM_ALIQUOTA:' + b.operadora, detalhe: null,
+        mensagem: 'B&K ' + b.operadora + ': EOT(s) ' + b.calc.eotsSemAliquota.join(', ') + ' sem alíquota de ICMS na aba ' + Config_obter('ABA_ICMS_BK') +
+          '. O ICMS dessas linhas foi calculado com alíquota 0, como faz a planilha.' });
+    });
     if (plano) {
       plano.erros.forEach(function (x) { validacao.erros.push(x); });
       plano.avisos.forEach(function (x) { validacao.avisos.push(x); });
@@ -61,7 +75,53 @@ function Api_analisar(payload) {
     }
     validacao.podeAprovar = validacao.erros.length === 0;
   }
-  return { uploads: uploads, leituras: leituras, agrupado: agrupado, validacao: validacao, periodo: periodo, plano: plano };
+  return { uploads: uploads, leituras: leituras, agrupado: agrupado, validacao: validacao, periodo: periodo, plano: plano, bk: bk || [] };
+}
+
+/**
+ * Bill & Keep das operadoras com par SMP × SMP neste lote. Cada lado vem do lote (se o lote o traz)
+ * ou do detalhe ATIVO do sistema. Sem os dois lados → PENDENTE (K/L não mudam). Não grava nada.
+ * Devolve [{ periodo, operadora, status:'CALCULADO'|'PENDENTE', falta, calc }].
+ */
+function Api_calcularBK(agrupado, periodo) {
+  var regras = Config_regrasBK(), porOp = {};
+  agrupado.grupos.forEach(function (g) {
+    if (g.tipoBrisa !== 'SMP' || g.tipoParceiro !== 'SMP') return;
+    var op = BK_operadoraDaHolding(g.holding);
+    if (op && regras[op]) (porOp[op] = porOp[op] || {})[g.direcao] = g;
+  });
+  var ops = Object.keys(porOp);
+  if (!ops.length) return [];
+  var titulos = [];
+  ops.forEach(function (op) { var b = BK_blocos(op); titulos.push(b.brisa, b.op); });
+  var det = Persist_linhasDetalheBK(periodo, titulos), params = Persist_paramsBK();
+  var doLote = function (g) {
+    return g.registros.map(function (r) { return Persist_linhaBK(r.eotBilhetagem, r.eotRelacionada, r.detalhe.cn, r.detalhe.tarifa, r.minutos); });
+  };
+  return ops.map(function (op) {
+    var b = BK_blocos(op), gs = porOp[op];
+    var brisa = gs.EMISSAO ? doLote(gs.EMISSAO) : det[b.brisa];
+    var outro = gs.RECEBIMENTO ? doLote(gs.RECEBIMENTO) : det[b.op];
+    if (!brisa.length || !outro.length) {
+      return { periodo: periodo, operadora: op, status: 'PENDENTE', calc: null,
+        falta: !brisa.length ? 'o DETRAF da brisanet (' + b.brisa + ')' : 'o DETRAF da ' + op + ' (' + b.op + ')' };
+    }
+    return { periodo: periodo, operadora: op, status: 'CALCULADO', falta: '', calc: BK_calcular(brisa, outro, regras[op], params),
+      origem: { brisa: gs.EMISSAO ? 'este lote' : 'já aprovado', operadora: gs.RECEBIMENTO ? 'este lote' : 'já aprovado' } };
+  });
+}
+
+/** B&K para a tela (números arredondados, memória linha a linha). */
+function Api_bkTela(b) {
+  var r2 = function (x) { return Math.round(x * 100) / 100; };
+  if (!b.calc) return { operadora: b.operadora, status: b.status, falta: b.falta };
+  return { operadora: b.operadora, status: b.status, origem: b.origem, k: b.calc.k, l: b.calc.l, total: b.calc.total,
+    resumo: b.calc.resumo.map(function (x) { return { credora: x.credora, devedora: x.devedora, valor: r2(x.valor), lado: x.lado }; }),
+    linhas: b.calc.linhas.map(function (x) {
+      return { cn: x.cn, eotBrisa: x.eotBrisa, eotOp: x.eotOp, tarifa: x.tarifa, minBrisa: x.minBrisa, minOp: x.minOp,
+        pctBrisa: Math.round(x.pctBrisa * 100) / 100, minBalanceados: Math.round(x.minBalanceados * 100) / 100,
+        liquido: r2(x.liquido), pisCofins: r2(x.pisCofins), icms: r2(x.icms), total: r2(x.total) };
+    }) };
 }
 
 /** Linha de EOT para a tela (valor em reais). */
@@ -97,6 +157,7 @@ function api_conferir(payload) {
       minutosGeral: Math.round(r.agrupado.grupos.reduce(function (s, g) { return s + g.minutos; }, 0) * 10) / 10,
       totalGeral: Modelo_centavosParaReais(r.agrupado.totalCentavos),
       eotsNaoMapeadas: r.agrupado.eotsNaoMapeadas,
+      bk: (r.bk || []).map(Api_bkTela),
       erros: r.validacao.erros, avisos: r.validacao.avisos, podeAprovar: r.validacao.podeAprovar
     };
   } catch (e) {
@@ -142,12 +203,21 @@ function api_aprovar(payload) {
       var itensNovos = r.agrupado.grupos.map(function (g) { return { chave: g.chave, periodo: g.periodo, tipoBrisa: g.tipoBrisa, tipoParceiro: g.tipoParceiro, holding: g.holding, direcao: g.direcao }; });
       logsDevedor = Devedor_republicar(itensNovos);
     } catch (e) { logsDevedor = ['Devedor NÃO atualizado: ' + e.message]; }
+    var logsBK = [];
+    (r.bk || []).forEach(function (b) {
+      if (b.status !== 'CALCULADO') { logsBK.push('B&K ' + b.operadora + ' pendente: falta ' + b.falta + '.'); return; }
+      try {
+        Persist_garantirAbaIcms();
+        Persist_gravarBK(b.periodo, b.operadora, b.calc, loteId, '');
+        logsBK.push('B&K ' + b.operadora + ' ' + b.periodo + ': K ' + b.calc.k.toFixed(2) + ' / L ' + b.calc.l.toFixed(2) + '.');
+      } catch (e) { logsBK.push('B&K ' + b.operadora + ' NÃO registrado: ' + e.message); }
+    });
     r.uploads.forEach(function (u) { Persist_guardarOriginal(r.periodo, u); });
 
     Log_registrar('APROVAR', loteId, nomes, hashes, 'GRAVADO',
       lanc.n + ' lançamento(s), ' + nDet + ' linha(s) de detalhe, total ' + Modelo_centavosParaReais(somaGrupos).toFixed(2));
     return { ok: true, lote: loteId, lancamentos: lanc.n, linhasDetalhe: nDet, total: Modelo_centavosParaReais(somaGrupos),
-             controle: logsControle, devedor: logsDevedor };
+             controle: logsControle.concat(logsBK), devedor: logsDevedor };
   } catch (e) {
     Log_registrar('APROVAR', '', [], [], 'ERRO', e.message);
     return { ok: false, erro: e.message };
