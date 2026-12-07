@@ -3,7 +3,7 @@
 // Os dados abaixo são sintéticos; layout das colunas segue o Auditor (0,1,2,5,7,8,9,14).
 const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
 const ctx = vm.createContext({ console });
-['Modelo.gs', 'CtTotal.gs', 'Parsers.gs', 'Calculo.gs', 'Validacao.gs'].forEach(f =>
+['Modelo.gs', 'CtTotal.gs', 'Parsers.gs', 'Calculo.gs', 'Validacao.gs', 'BillKeep.gs'].forEach(f =>
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
 const run = code => vm.runInContext(code, ctx);
 
@@ -249,6 +249,54 @@ t('entrada com erro vira erro do arquivo, não derruba os demais', () => {
   const r = run('Parsers_ler(e)');
   assert.strictEqual(r.ok, false);
   assert.ok(/ZIP sem CSV/.test(r.erro));
+});
+
+// ---- Bill & Keep (dados sintéticos; a conferência com as planilhas reais é feita fora do repositório)
+const bkB = [ { credora: '001', devedora: 'V01', cn: '85', tarifa: 0.01, minutos: 100 },
+              { credora: '001', devedora: 'V01', cn: '85', tarifa: 0.02, minutos: 10 } ];
+const bkO = [ { credora: 'V01', devedora: '001', cn: '85', tarifa: 0.01, minutos: 40 },
+              { credora: 'V01', devedora: '001', cn: '85', tarifa: 0.02, minutos: 50 } ];
+const bkP = { fator: 0.5, pisCofins: 0.0365, aliquotas: { J72: 0.2 } };
+ctx.bkB = bkB; ctx.bkO = bkO; ctx.bkP = bkP;
+// linha 1: I = (100-40)/2 = 30 → N = 0,30 → O = 0,30/0,9635 − 0,30 → Q ≈ 0,3114
+// linha 2: I = (10-50)/2 = −20 → N = −0,40 → Q ≈ −0,4152
+const q1 = 0.30 / (1 - 0.0365), q2 = -0.40 / (1 - 0.0365);
+
+t('B&K PAR com arredondamento (VIVO): soma o par e decide o sinal', () => {
+  const r = run('BK_calcular(bkB, bkO, { agrupar: "PAR", icms: "NENHUM", arredondarLinha: true }, bkP)');
+  assert.strictEqual(r.linhas.length, 2);
+  assert.strictEqual(r.linhas[0].total, 0.31); assert.strictEqual(r.linhas[1].total, -0.42);
+  assert.strictEqual(r.resumo.length, 1);
+  assert.strictEqual(r.resumo[0].credora, 'V01'); assert.strictEqual(r.resumo[0].lado, 'Relacionada');
+  assert.strictEqual(r.k, 0); assert.strictEqual(r.l, -0.11);
+});
+
+t('B&K PAR_SINAL (TIM): positivos e negativos do mesmo par ficam separados', () => {
+  const r = run('BK_calcular(bkB, bkO, { agrupar: "PAR_SINAL", icms: "NENHUM" }, bkP)');
+  assert.strictEqual(r.resumo.length, 2);
+  assert.ok(Math.abs(r.linhas[0].total - q1) < 1e-9);
+  assert.strictEqual(r.k, Math.round(q1 * 100) / 100); assert.strictEqual(r.l, Math.round(q2 * 100) / 100);
+});
+
+t('B&K ICMS CLARO: só N<0, EOT isenta fica sem ICMS, EOT sem alíquota usa 0 e é avisada', () => {
+  const regra = '{ agrupar: "PAR", icms: "CLARO", icmsIsentas: ["J71"] }';
+  const comEot = e => JSON.stringify(bkB.map(x => Object.assign({}, x, { credora: e }))) + ',' + JSON.stringify(bkO.map(x => Object.assign({}, x, { devedora: e })));
+  const a = run('BK_calcular(' + comEot('J72') + ',' + regra + ', bkP)');
+  assert.strictEqual(a.linhas[0].icms, 0);                             // N > 0: sem ICMS
+  assert.ok(Math.abs(a.linhas[1].icms - (q2 / 0.8 + 0.40)) < 1e-9);     // (N+O)/(1−20%) − N
+  assert.strictEqual(a.eotsSemAliquota.length, 0);
+  const b = run('BK_calcular(' + comEot('J71') + ',' + regra + ', bkP)');
+  assert.strictEqual(b.linhas[1].icms, 0);                             // J71 isenta
+  const c = run('BK_calcular(' + comEot('X99') + ',' + regra + ', bkP)');
+  assert.ok(Math.abs(c.linhas[1].icms - (q2 + 0.40)) < 1e-9);           // alíquota 0 → ICMS = O
+  assert.deepStrictEqual(Array.from(c.eotsSemAliquota), ['X99']);
+});
+
+t('B&K: só um lado com minutos vira linha 100%/0% sem quebrar; chave usa a tarifa sem ruído', () => {
+  ctx.bkS = [{ credora: '001', devedora: 'V01', cn: '85', tarifa: 0.1 + 0.2, minutos: 10 }, { credora: '001', devedora: 'V01', cn: '85', tarifa: 0.3, minutos: 10 }];
+  const r = run('BK_calcular(bkS, [], { agrupar: "PAR", icms: "NENHUM" }, bkP)');
+  assert.strictEqual(r.linhas.length, 1); assert.strictEqual(r.linhas[0].minBrisa, 20);
+  assert.ok(Math.abs(r.linhas[0].liquido - 3) < 1e-9);                 // I = 20 × (1 − 0,5) = 10 → 10 × 0,30
 });
 
 console.log('\n' + ok + ' testes passaram');

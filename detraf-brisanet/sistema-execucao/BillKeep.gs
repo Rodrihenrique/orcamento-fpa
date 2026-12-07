@@ -1,0 +1,107 @@
+// ==============================================================================
+// BILL & KEEP (desbalanceamento SMP × SMP) — função pura, sem planilha nem Drive.
+//
+// Reproduz a aba "Desbalanceamento" das planilhas por operadora (VIVO, TIM, CLARO),
+// cujas fórmulas são a regra oficial:
+//   chave  = CN + EOT Brisanet + EOT da operadora + tarifa
+//   F      = minutos do DETRAF da Brisanet (Brisanet credora → operadora devedora)
+//   G      = minutos do DETRAF da operadora (operadora credora → Brisanet devedora)
+//   I      = H × (F/H − fator)            (H = F + G; fator = 0,5 → I = (F − G) / 2)
+//   N      = I × tarifa                    (valor líquido)
+//   O      = N / (1 − PIS/COFINS) − N      (gross-up 3,65%)
+//   P      = ICMS conforme a regra da operadora (ver BK_icms)
+//   Q      = N + O + P                     (arredonda por linha só se a regra mandar)
+// Resumo (colunas T:W): por par EOT Brisanet × EOT operadora.
+//   'PAR'       → soma o par e decide o sinal (VIVO, CLARO)
+//   'PAR_SINAL' → separa positivos e negativos dentro do par (TIM, QUERY ... GROUP BY)
+// K (Bill & Keep Brisanet) = soma dos positivos; L (Relacionada) = soma dos negativos.
+// ==============================================================================
+
+function BK_round2(x) { return Math.round((x + (x >= 0 ? 1e-9 : -1e-9)) * 100) / 100; }
+
+/** Chave da tarifa sem ruído de ponto flutuante (0,01499 → "14990"). */
+function BK_chaveTarifa(t) { return String(Math.round(Number(t) * 1e6)); }
+
+/**
+ * ICMS da linha. regra.icms:
+ *  'NENHUM' → 0 (VIVO; TIM: "A TIM não cobra o ICMS em nenhum estado da brisanet")
+ *  'CLARO'  → se N < 0 e a EOT Brisanet não está em regra.icmsIsentas:
+ *             (N + O) / (1 − alíquota da EOT Brisanet) − N; EOT sem alíquota usa 0 (como o XLOOKUP).
+ */
+function BK_icms(regra, n, o, eotBrisa, aliquotas) {
+  if (regra.icms !== 'CLARO') return 0;
+  if (!(n < 0) || (regra.icmsIsentas || []).indexOf(eotBrisa) !== -1) return 0;
+  var a = aliquotas && aliquotas.hasOwnProperty(eotBrisa) ? Number(aliquotas[eotBrisa]) : 0;
+  return (n + o) / (1 - a) - n;
+}
+
+/**
+ * Calcula o B&K de uma operadora num período.
+ *  brisa / op : [{ credora, devedora, cn, tarifa, minutos }] (linhas dos dois DETRAFs)
+ *  regra      : { agrupar:'PAR'|'PAR_SINAL', icms:'NENHUM'|'CLARO', arredondarLinha:bool, icmsIsentas:[...] }
+ *  params     : { fator:0.5, pisCofins:0.0365, aliquotas:{EOT: 0.2} }
+ * Devolve { linhas:[...], resumo:[...], k, l, total, eotsSemAliquota:[...] }.
+ */
+function BK_calcular(brisa, op, regra, params) {
+  var fator = Number(params.fator), pis = Number(params.pisCofins), aliq = params.aliquotas || {};
+  var chaves = {}, ordem = [];
+  var addChave = function (cn, eB, eO, t) {
+    cn = String(cn || '').trim(); eB = String(eB || '').trim(); eO = String(eO || '').trim();
+    if (!cn || !eB || !eO) return null;
+    var k = [cn, eB, eO, BK_chaveTarifa(t)].join('|');
+    if (!chaves[k]) { chaves[k] = { cn: cn, eotBrisa: eB, eotOp: eO, tarifa: Number(t), f: 0, g: 0 }; ordem.push(k); }
+    return chaves[k];
+  };
+  (brisa || []).forEach(function (r) { var c = addChave(r.cn, r.credora, r.devedora, r.tarifa); if (c) c.f += Number(r.minutos) || 0; });
+  (op || []).forEach(function (r) { var c = addChave(r.cn, r.devedora, r.credora, r.tarifa); if (c) c.g += Number(r.minutos) || 0; });
+
+  var semAliquota = {};
+  var linhas = ordem.map(function (k) {
+    var c = chaves[k], h = c.f + c.g;
+    var i = h ? h * (c.f / h - fator) : 0;
+    var n = i * c.tarifa, o = n / (1 - pis) - n;
+    if (regra.icms === 'CLARO' && n < 0 && (regra.icmsIsentas || []).indexOf(c.eotBrisa) === -1 && !aliq.hasOwnProperty(c.eotBrisa)) semAliquota[c.eotBrisa] = true;
+    var p = BK_icms(regra, n, o, c.eotBrisa, aliq), q = n + o + p;
+    if (regra.arredondarLinha) q = BK_round2(q);
+    return { cn: c.cn, eotBrisa: c.eotBrisa, eotOp: c.eotOp, tarifa: c.tarifa,
+      minBrisa: Math.round(c.f * 10) / 10, minOp: Math.round(c.g * 10) / 10, minTotal: Math.round(h * 10) / 10,
+      minBalanceados: i, pctBrisa: h ? c.f / h * 100 : 0, liquido: n, pisCofins: o, icms: p, total: q };
+  }).sort(function (a, b) { return a.eotBrisa === b.eotBrisa ? 0 : (a.eotBrisa < b.eotBrisa ? -1 : 1); });
+
+  var grupos = {}, ordemG = [];
+  linhas.forEach(function (l) {
+    var sinal = regra.agrupar === 'PAR_SINAL' ? (l.total < 0 ? '-' : '+') : '';
+    var k = l.eotBrisa + '|' + l.eotOp + '|' + sinal;
+    if (!grupos[k]) { grupos[k] = { eotBrisa: l.eotBrisa, eotOp: l.eotOp, valor: 0 }; ordemG.push(k); }
+    grupos[k].valor += l.total;
+  });
+  var resumo = ordemG.map(function (k) {
+    var g = grupos[k], v = regra.arredondarLinha ? BK_round2(g.valor) : g.valor;
+    return { credora: v < 0 ? g.eotOp : g.eotBrisa, devedora: v < 0 ? g.eotBrisa : g.eotOp, valor: v,
+             lado: v < 0 ? 'Relacionada' : 'Brisanet' };
+  });
+  var k = 0, l = 0;
+  resumo.forEach(function (r) { if (r.valor < 0) l += r.valor; else k += r.valor; });
+  return { linhas: linhas, resumo: resumo, k: BK_round2(k), l: BK_round2(l), total: BK_round2(k + l),
+           eotsSemAliquota: Object.keys(semAliquota) };
+}
+
+/** Holding (como em Calculo_holding) do par SMP × SMP de cada operadora com B&K. */
+function BK_holdingDaOperadora(op) {
+  return { VIVO: 'TELEFONICA_MOVEL', TIM: 'TIM_SA', CLARO: 'CLARO' }[op] || '';
+}
+
+/** Operadora com B&K a partir da holding (ou '' se não tem B&K). */
+function BK_operadoraDaHolding(holding) {
+  var n = Calculo_nomeOperadora(holding);
+  return (holding === BK_holdingDaOperadora(n)) ? n : '';
+}
+
+/** Títulos de bloco (detalhe do sistema) dos dois lados do B&K de uma operadora. */
+function BK_blocos(op) {
+  var h = BK_holdingDaOperadora(op);
+  return {
+    brisa: Calculo_tituloBloco({ holding: h, direcao: 'EMISSAO', tipoBrisa: 'SMP', tipoParceiro: 'SMP' }),
+    op: Calculo_tituloBloco({ holding: h, direcao: 'RECEBIMENTO', tipoBrisa: 'SMP', tipoParceiro: 'SMP' })
+  };
+}

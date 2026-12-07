@@ -13,8 +13,26 @@ var CONFIG_PADRAO = {
   // Regras de validação
   LIMITE_VARIACAO_PCT: '30',   // aviso se o valor variar mais que isso contra o mês anterior
   TOLERANCIA_TOTAL_CENTAVOS: '1',
+  // Bill & Keep (desbalanceamento SMP × SMP) — regra das abas "Desbalanceamento" por operadora
+  ABA_BK: 'BillKeep',              // planilha do sistema: um registro por período × operadora (versionado)
+  ABA_ICMS_BK: 'ICMS_BK',          // planilha do sistema: alíquota de ICMS por EOT Brisanet (criada na 1ª aprovação)
+  BK_FATOR: '0.5',                 // nu_fator_desb
+  BK_PIS_COFINS: '0.0365',         // gross-up de PIS/COFINS
+  // agrupar: 'PAR' = soma o par de EOTs e decide o sinal; 'PAR_SINAL' = separa + e − dentro do par.
+  // icms: 'NENHUM' | 'CLARO' (ver BK_icms). arredondarLinha: ROUND(…; 2) por linha e por par.
+  BK_REGRAS: JSON.stringify({
+    VIVO:  { agrupar: 'PAR',       icms: 'NENHUM', arredondarLinha: true },
+    TIM:   { agrupar: 'PAR_SINAL', icms: 'NENHUM', arredondarLinha: false },
+    CLARO: { agrupar: 'PAR',       icms: 'CLARO',  arredondarLinha: false, icmsIsentas: ['J71', 'J72'] }
+  }),
+  // Semente da aba ICMS_BK ("Praticada Brisanet" da aba ICMS Telecom da planilha da Claro). A aba manda.
+  BK_ALIQUOTAS_PADRAO: JSON.stringify([
+    ['J76', 'AL', 0.215], ['J75', 'BA', 0.205], ['J72', 'CE', 0.20], ['K12', 'GO', 0.19], ['J77', 'MA', 0.23],
+    ['R59', 'MT', 0.19], ['Q39', 'MS', 0.17], ['J73', 'PB', 0.20], ['J74', 'PE', 0.205], ['J79', 'PI', 0.225],
+    ['J71', 'RN', 0.20], ['J78', 'SE', 0.19], ['K13', 'DF', 0.20]
+  ]),
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.4.0'
+  VERSAO_SISTEMA: '0.5.0'
 };
 
 var CONFIG_OBRIGATORIAS = [
@@ -53,4 +71,9 @@ function Config_usuarioAutorizado(email) {
   var lista = Config_obter('USUARIOS_AUTORIZADOS').toLowerCase().split(',')
     .map(function (s) { return s.trim(); }).filter(Boolean);
   return lista.indexOf(String(email).toLowerCase()) !== -1;
+}
+
+/** Regras do Bill & Keep por operadora ({VIVO:{...}, TIM:{...}, CLARO:{...}}). */
+function Config_regrasBK() {
+  try { return JSON.parse(Config_obter('BK_REGRAS')); } catch (e) { throw new Error('BK_REGRAS inválido nas Propriedades do Script: ' + e.message); }
 }
