@@ -412,7 +412,9 @@
       <label class="campo"><span>Ano</span><select id="dashAno"></select></label>
       <div class="campo"><span>Meses</span><div class="chips" id="dashMeses"></div></div>
       <button type="button" id="dashTodos" class="btn btn-fant btn-sm" style="align-self:flex-end">Todos</button><button type="button" id="dashNenhum" class="btn btn-fant btn-sm" style="align-self:flex-end">Limpar</button>
-      <label class="chip off" style="align-self:flex-end" id="dashRoamingChip"><input type="checkbox" id="dashRoaming">Incluir Roaming</label>
+      <div class="abas pilulas" id="dashRoamModo" role="group" aria-label="Roaming" style="align-self:flex-end;margin:0">
+        <button type="button" data-modo="sem" class="ativo">Sem Roaming</button><button type="button" data-modo="so">Só Roaming</button><button type="button" data-modo="tudo">Tudo</button>
+      </div>
     </div>
     <div class="grade g4 mb" id="dashKpis"></div>
   </div>
@@ -559,7 +561,7 @@
       <span id="consMsg" class="contador" role="status"></span>
   </div>
   <div class="plano tabela-wrap"><table>
-      <thead><tr><th>Período</th><th>Operadora</th><th>Tipo</th><th>Direção</th><th class="num">Chamadas</th><th class="num">Minutos</th><th class="num">Valor (R$)</th><th class="num">Versão</th><th>Situação</th><th>Lote</th><th>Data</th></tr></thead>
+      <thead><tr><th>Período</th><th>Operadora</th><th>Tipo</th><th>Direção</th><th class="num">Chamadas</th><th class="num">Minutos</th><th class="num">Valor (R$)</th><th class="num">Versão</th><th>Situação</th><th>Lote</th><th>Data</th><th class="num">GFX</th></tr></thead>
       <tbody id="consLinhas"></tbody>
   </table></div>
   </div>
@@ -1157,7 +1159,15 @@
   var soma2 = function (a, b) { return Math.round((a + b) * 100) / 100; };
   $('dashAtualizar').addEventListener('click', function () { carregarDashboard(); carregarPainel(); });
   $('dashAno').addEventListener('change', function () { desenharChips(); desenharDashboard(); });
-  $('dashRoaming').addEventListener('change', function () { $('dashRoamingChip').className = 'chip' + ($('dashRoaming').checked ? '' : ' off'); desenharDashboard(); });
+  // Roaming: 'sem' (padrão) tira as linhas de Roaming, 'so' mostra só elas, 'tudo' soma tudo.
+  var dashModoRoam = 'sem';
+  Array.prototype.forEach.call(document.querySelectorAll('#dashRoamModo button'), function (b) {
+    b.addEventListener('click', function () {
+      dashModoRoam = b.getAttribute('data-modo');
+      Array.prototype.forEach.call(document.querySelectorAll('#dashRoamModo button'), function (x) { x.classList.toggle('ativo', x === b); });
+      desenharDashboard();
+    });
+  });
   $('dashTodos').addEventListener('click', function () { mesesDoAno().forEach(function (m) { mesesSel[m] = true; }); marcarChips(); desenharDashboard(); });
   $('dashNenhum').addEventListener('click', function () { mesesDoAno().forEach(function (m) { mesesSel[m] = false; }); marcarChips(); desenharDashboard(); });
 
@@ -1209,10 +1219,11 @@
   /** Soma por mês (e por operadora/tipo) das linhas do histórico, respeitando o filtro de Roaming. */
   function ehRoaming(l) { return /ROAM/.test(String(l.tipoBrisa || '').toUpperCase() + ' ' + String(l.tipoParceiro || '').toUpperCase()); }
   function agregarHist() {
-    var roaming = $('dashRoaming').checked, meses = {};
+    var meses = {};
     hist.forEach(function (l) {
       var m = meses[l.periodo] || (meses[l.periodo] = { emissao: 0, recebimento: 0, bkReceber: 0, bkPagar: 0, roamReceber: 0, roamPagar: 0, ops: {}, tipos: {} });
-      if (ehRoaming(l)) { m.roamReceber = soma2(m.roamReceber, l.receber); m.roamPagar = soma2(m.roamPagar, l.pagar); if (!roaming) return; }
+      if (ehRoaming(l)) { m.roamReceber = soma2(m.roamReceber, l.receber); m.roamPagar = soma2(m.roamPagar, l.pagar); if (dashModoRoam === 'sem') return; }
+      else if (dashModoRoam === 'so') return;
       m.emissao = soma2(m.emissao, l.receber); m.recebimento = soma2(m.recebimento, l.pagar);
       m.bkReceber = soma2(m.bkReceber, l.bkReceber); m.bkPagar = soma2(m.bkPagar, l.bkPagar);
       [['ops', l.operadora], ['tipos', l.tipoBrisa]].forEach(function (par) {
@@ -1250,8 +1261,7 @@
         el('span', { class: 'val', text: valor }), el('div', { class: 'rodape-kpi', text: sub })]);
     };
     var k = $('dashKpis'); k.textContent = '';
-    var comRoam = $('dashRoaming').checked;
-    var roamTxt = function (v) { return comRoam ? ' · com Roaming (' + brl(v) + ')' : ' · sem Roaming' + (v ? ' (fora: ' + brl(v) + ')' : ''); };
+    var roamTxt = function (v) { return dashModoRoam === 'so' ? ' · só Roaming' : dashModoRoam === 'tudo' ? ' · com Roaming (' + brl(v) + ')' : ' · sem Roaming' + (v ? ' (fora: ' + brl(v) + ')' : ''); };
     k.appendChild(kpi('Detraf a receber', 'i-up', 'var(--laranja-bg)', 'var(--laranja)', brl(emi), 'Detraf Brisanet' + roamTxt(rmR) + varTxt('emissao')));
     k.appendChild(kpi('Detraf a pagar', 'i-dn', 'var(--azul-bg)', 'var(--azul)', brl(rec), 'Detraf Relacionada' + roamTxt(rmP) + varTxt('recebimento')));
     k.appendChild(kpi('Saldo do Detraf', 'i-balanca', 'var(--ok-bg)', 'var(--ok)', brl(saldo), saldo > 0 ? '▲ a favor da brisanet' : saldo < 0 ? '▼ a pagar pela brisanet' : 'zerado'));
@@ -1367,16 +1377,38 @@
         el('td', {}, [tagTipo(l.tipoBrisa + ' → ' + l.tipoParceiro)]), el('td', {}, [celDirecao(l.direcao)]),
         el('td', { class: 'num', text: l.chamadas.toLocaleString('pt-BR') }), el('td', { class: 'num', text: l.minutos.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) }),
         el('td', { class: 'num', style: 'font-weight:700', text: l.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) }), el('td', { class: 'num muted', text: 'v' + l.versao }),
-        el('td', {}, [badgeSit(l.status)]), el('td', { class: 'muted', text: l.lote }), el('td', { class: 'muted', text: dataBR(l.data).split(' ')[0] })]);
+        el('td', {}, [badgeSit(l.status)]), el('td', { class: 'muted', text: l.lote }), el('td', { class: 'muted', text: dataBR(l.data).split(' ')[0] }),
+        el('td', { class: 'num' }, [botaoGfxLinha(l)])]);
       var abrir = function () { abrirDetalhe(l.id); };
       tr.addEventListener('click', abrir);
       tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') abrir(); });
       tb.appendChild(tr);
     });
     $('consMsg').textContent = filtradas.length + ' de ' + cons.length + ' lançamento(s)' + (filtradas.length > LIMITE_TELA ? ' · mostrando os ' + LIMITE_TELA + ' mais recentes, refine os filtros' : '');
-    if (!filtradas.length) tb.appendChild(linhaVazia(11, cons.length ? 'Nada com esses filtros.' : 'Ainda não há lotes aprovados.'));
+    if (!filtradas.length) tb.appendChild(linhaVazia(12, cons.length ? 'Nada com esses filtros.' : 'Ainda não há lotes aprovados.'));
   }
 
+  /** Botão de download do CSV do GFX direto na linha (o mesmo arquivo do botão "Baixar" do detalhe). */
+  function botaoGfxLinha(l) {
+    if (/ROAM/.test(l.tipoBrisa + ' ' + l.tipoParceiro)) return el('span', { class: 'muted', title: 'Roaming não gera CSV do GFX', text: '—' });
+    var b = el('button', { type: 'button', class: 'btn btn-sec btn-sm', title: 'Baixar o CSV do GFX deste lançamento' }, [icone('i-down')]);
+    b.addEventListener('click', function (e) {
+      e.stopPropagation(); b.disabled = true;
+      google.script.run
+        .withSuccessHandler(function (x) {
+          b.disabled = false;
+          if (!x.ok) { b.title = 'Falha: ' + x.erro; $('consMsg').textContent = 'GFX ' + l.operadora + ' ' + nomeMes(l.periodo) + ': falha – ' + x.erro; return; }
+          baixar(x.nome, x.conteudo);
+          var bate = Math.abs(x.total - x.valorLancamento) < 0.005;
+          b.title = x.nome + ' · ' + x.linhas + ' linha(s) · total ' + brl(x.total);
+          $('consMsg').textContent = 'Baixado ' + x.nome + ' · ' + x.linhas + ' linha(s) · total ' + brl(x.total) + (bate ? ' (bate com o lançamento)' : ' · ATENÇÃO: o lançamento tem ' + brl(x.valorLancamento));
+        })
+        .withFailureHandler(function (er) { b.disabled = false; $('consMsg').textContent = 'GFX: falha – ' + er.message; })
+        .api_gfx(l.id);
+    });
+    b.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    return b;
+  }
   function baixarCsv() {
     var cab = ['periodo', 'operadora', 'tipo_brisanet', 'tipo_parceiro', 'direcao', 'chamadas', 'minutos', 'valor', 'versao', 'situacao', 'lote', 'data', 'arquivos', 'usuario'];
     var esc = function (v) { v = String(v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };

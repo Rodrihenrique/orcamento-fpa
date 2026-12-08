@@ -277,12 +277,18 @@ function Rel_faltantes(lancs) {
 }
 
 /** Linhas da aba Log (na ordem de LOG_CAB) → objetos, mais recentes primeiro. */
+/** Versão gravada no Log. Linhas antigas: o Sheets leu "0.8.1" como data (01/08/2000) → volta para "0.8.1". */
+function Rel_versaoLog(v) {
+  if (v instanceof Date) return (v.getFullYear() - 2000) + '.' + (v.getMonth() + 1) + '.' + v.getDate();
+  return String(v === null || v === undefined ? '' : v);
+}
+
 function Rel_linhasLog(dados, fmtData) {
   return dados.filter(function (r) { return r[0] !== '' && r[0] !== null; }).map(function (r) {
     var d = r[0];
     return { data: d instanceof Date ? (fmtData ? fmtData(d) : d.toISOString()) : String(d || ''),
       usuario: String(r[1] || ''), acao: String(r[2] || ''), lote: String(r[3] || ''), arquivos: String(r[4] || ''),
-      hashes: String(r[5] || ''), resultado: String(r[6] || ''), detalhe: String(r[7] || ''), versao: String(r[8] || '') };
+      hashes: String(r[5] || ''), resultado: String(r[6] || ''), detalhe: String(r[7] || ''), versao: Rel_versaoLog(r[8]) };
   }).reverse();
 }
 

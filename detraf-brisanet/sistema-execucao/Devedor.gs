@@ -106,6 +106,35 @@ function Devedor_escreverBloco(aba, bloco, linhas, tituloNovo) {
 }
 
 /** "TIM SA - BRISANET STFC" → "BRISANET STFC - TIM SA" (rótulo da linha de total, como na planilha). */
+/** Aba que serve de modelo para o mês novo: a maior AAAAMM anterior a ele (abas "Roaming ..." e "Modelo" ficam fora). */
+function Devedor_abaModelo(nomes, periodo) {
+  var m = '';
+  (nomes || []).forEach(function (n) { n = String(n); if (/^\d{6}$/.test(n) && n < String(periodo) && n > m) m = n; });
+  return m;
+}
+
+/**
+ * Garante a aba AAAAMM do mês (só na aprovação). Se não existe, copia a aba do mês anterior (mesmo padrão:
+ * títulos, cabeçalhos, formatação) e esvazia os blocos: ficam título, cabeçalho e a linha de total zerada.
+ * Idempotente. Devolve { aba, log } (log = null quando a aba já existia).
+ */
+function Devedor_garantirAba(ss, periodo) {
+  periodo = String(periodo);
+  var aba = ss.getSheetByName(periodo);
+  if (aba) return { aba: aba, log: null };
+  var modelo = Devedor_abaModelo(ss.getSheets().map(function (s) { return s.getName(); }), periodo);
+  if (!modelo) { aba = ss.insertSheet(periodo); return { aba: aba, log: 'Devedor: aba ' + periodo + ' criada em branco (não há mês anterior para copiar).' }; }
+  var src = ss.getSheetByName(modelo);
+  aba = ss.insertSheet(periodo, src.getIndex(), { template: src });     // logo depois da aba modelo
+  var v = aba.getLastRow() ? aba.getRange(1, 1, aba.getLastRow(), DEV_COLS).getValues() : [];
+  var blocos = Devedor_blocos(v).sort(function (a, b) { return b.titulo - a.titulo; });   // de baixo para cima
+  blocos.forEach(function (b) {                                        // sem linhas de dados: título, cabeçalho e total (zerado)
+    if (b.total > b.ini) aba.deleteRows(b.ini, b.total - b.ini);
+    aba.getRange(b.ini, 9, 1, 7).setValues([[0, 0, 0, 0, 0, 0, 0]]);    // a 1ª gravação do mês reescreve com SUM
+  });
+  return { aba: aba, log: 'Devedor: aba ' + periodo + ' criada copiando a aba ' + modelo + ' (' + blocos.length + ' blocos, vazios).' };
+}
+
 function Devedor_rotuloTotal(titulo) {
   var p = String(titulo).split(' - ');
   return p.length === 2 ? p[1] + ' - ' + p[0] : titulo;
@@ -132,8 +161,8 @@ function Devedor_republicar(itens) {
           if (r[DET_COL.STATUS] === 'ATIVO' && titulos[r[DET_COL.BLOCO]]) (porTitulo[r[DET_COL.BLOCO]] = porTitulo[r[DET_COL.BLOCO]] || []).push(Devedor_linha(r));
         });
       }
-      var aba = ss.getSheetByName(periodo);
-      if (!aba) { aba = ss.insertSheet(periodo); logs.push('Devedor: aba ' + periodo + ' criada (não existia).'); }
+      var ga = Devedor_garantirAba(ss, periodo), aba = ga.aba;
+      if (ga.log) logs.push(ga.log);
       var blocos = Devedor_blocos(aba.getLastRow() ? aba.getRange(1, 1, aba.getLastRow(), DEV_COLS).getValues() : []);
 
       // Une títulos do sistema que caem no mesmo bloco da planilha (ex.: TIM STFC e TIM SMP → "TIM SA - BRISANET SMP").

@@ -12,8 +12,11 @@
 //  - Todo o resto (E, Q, R, S, T… fórmulas e status) é da planilha: o sistema NUNCA escreve lá.
 //
 // Regras:
-//  - o sistema só escreve em I/J de linhas que JÁ existem; nunca cria linha nem bloco;
-//  - bloco ou linha ausente = ERRO na conferência (nada é gravado);
+//  - o sistema só escreve em I/J de linhas que JÁ existem;
+//  - mês sem bloco (mês novo): a conferência avisa ("li e aceito") e, SÓ NA APROVAÇÃO, o sistema cria o bloco
+//    copiando o último mês anterior (fórmulas, formatação e mesclas), com G/H do mês novo, F e I:L vazios,
+//    M/O = 0 e N/P = "Não" (Controle_criarBloco, idempotente). Virada de ano: copia também a linha do ano;
+//  - linha ausente no bloco (ou no mês usado de modelo) = ERRO na conferência (nada é gravado);
 //  - célula com valor diferente do que o sistema gravou antes (digitado à mão) = AVISO de
 //    sobrescrita, que exige "li e aceito";
 //  - fórmula do usuário é preservada quando o valor já é o mesmo.
@@ -100,13 +103,28 @@ function Controle_planejar(grupos, ativos) {
   var antes = Controle_somarCelulas(d, anteriores).celulas;
   var depois = Controle_somarCelulas(d, efetivos);
 
-  var periodosSemBloco = {};
+  var periodosSemBloco = {}, criarBlocos = [], blocos = Controle_blocos(d);
   depois.perdidos.forEach(function (p) {
     if (!chavesNovas[p.item.chave]) return;                      // só importa o que este lote vai gravar
     if (!p.bloco) {
-      if (periodosSemBloco[p.item.periodo]) return; periodosSemBloco[p.item.periodo] = true;
-      erros.push({ codigo: 'CONTROLE_BLOCO_AUSENTE', detalhe: null, mensagem: 'O Controle não tem o bloco de ' + Persist_nomeMes(p.item.periodo) +
-        ' (linhas com período ' + p.item.periodo + ' na coluna G). Crie o bloco do mês (cópia do mês anterior) e confira de novo. Nada foi gravado.' });
+      var per = p.item.periodo, modelo = Controle_modeloBloco(blocos, per);
+      if (!modelo) {
+        if (periodosSemBloco[per]) return; periodosSemBloco[per] = true;
+        erros.push({ codigo: 'CONTROLE_BLOCO_AUSENTE', detalhe: null, mensagem: 'O Controle não tem o bloco de ' + Persist_nomeMes(per) +
+          ' (' + per + ') nem um mês anterior para copiar. Crie o bloco à mão e confira de novo. Nada foi gravado.' });
+        return;
+      }
+      // A linha precisa existir no mês usado de modelo (o bloco novo é cópia dele).
+      if (Controle_acharLinha(d, Object.assign({}, p.item, { periodo: modelo.periodo })).idx === -1) {
+        erros.push({ codigo: 'CONTROLE_LINHA_AUSENTE', detalhe: null, mensagem: 'O mês ' + per + ' ainda não existe no Controle e o modelo (' + modelo.periodo +
+          ') não tem a linha ' + Calculo_nomeOperadora(p.item.holding) + ' · ' + p.item.tipoBrisa + ' → ' + p.item.tipoParceiro + '. Adicione a linha e confira de novo.' });
+      }
+      if (periodosSemBloco[per]) return; periodosSemBloco[per] = true;
+      criarBlocos.push(per);
+      avisos.push({ id: 'CONTROLE_CRIAR_BLOCO:' + per, detalhe: null, mensagem: 'O Controle ainda não tem o mês ' + Persist_nomeMes(per) + ' (' + per + '). Ao aprovar, ' +
+        'o sistema cria as ' + (modelo.fim - (modelo.total !== -1 ? modelo.total : modelo.ini) + 1) + ' linhas do mês logo depois de ' + modelo.periodo +
+        ', copiando esse bloco (fórmulas e formatação), com as colunas F e I a L vazias e as contestações zeradas' +
+        (per.substring(0, 4) !== modelo.periodo.substring(0, 4) ? ', mais a linha do ano ' + per.substring(0, 4) : '') + '. Depois grava os valores deste lote.' });
     } else {
       erros.push({ codigo: 'CONTROLE_LINHA_AUSENTE', detalhe: null, mensagem: 'O bloco ' + p.item.periodo + ' do Controle não tem a linha ' +
         Calculo_nomeOperadora(p.item.holding) + ' · ' + p.item.tipoBrisa + ' → ' + p.item.tipoParceiro + '. Adicione a linha e confira de novo.' });
@@ -136,7 +154,70 @@ function Controle_planejar(grupos, ativos) {
   });
   // Um aviso de período digitado por linha (várias células da mesma linha geram repetidos).
   var vistos = {}; avisos = avisos.filter(function (a) { if (vistos[a.id]) return false; vistos[a.id] = true; return true; });
-  return { dados: d, operacoes: operacoes, erros: erros, avisos: avisos };
+  return { dados: d, operacoes: operacoes, erros: erros, avisos: avisos, criarBlocos: criarBlocos };
+}
+
+// ---- Mês novo: bloco copiado do último mês anterior -------------------------------
+
+/**
+ * Blocos do Controle na ordem da aba: [{ periodo, total (idx da linha de total ou -1), ini, fim (idx das linhas de operadora) }].
+ * Período de cada linha pela coluna G, ou ano de G + mês de H quando G foi digitado errado.
+ */
+function Controle_blocos(d) {
+  var out = [], atual = null;
+  for (var i = 0; i < d.n; i++) {
+    var r = d.v[i], op = Controle_norm(r[2]), p = Rel_periodoControle(r[6], r[7]);
+    if (!op || !p) { atual = null; continue; }
+    if (atual && atual.periodo === p && atual.fim === i - 1) { atual.fim = i; continue; }
+    var ant = i > 0 ? d.v[i - 1] : null;
+    var total = ant && !Controle_norm(ant[2]) && Rel_periodoControle(ant[6], ant[7]) === p ? i - 1 : -1;
+    atual = { periodo: p, total: total, ini: i, fim: i }; out.push(atual);
+  }
+  return out;
+}
+
+/** Bloco que serve de modelo para o mês novo: o maior período anterior a ele. null se não houver. */
+function Controle_modeloBloco(blocos, periodo) {
+  var m = null;
+  blocos.forEach(function (b) { if (b.periodo < String(periodo) && (!m || b.periodo >= m.periodo)) m = b; });
+  return m;
+}
+
+/**
+ * Cria o bloco do mês (só na aprovação, sob o lock da aprovação). Idempotente: se o bloco já existe, não faz nada.
+ * Insere as linhas logo depois do bloco modelo, copia o modelo inteiro (fórmulas relativas, formatação, mesclas)
+ * e ajusta as linhas de operadora: G/H do mês novo, F e I:L vazios, M/O = 0, N/P = "Não". Devolve texto de log.
+ */
+function Controle_criarBloco(periodo) {
+  periodo = String(periodo);
+  var d = Controle_ler(), blocos = Controle_blocos(d);
+  if (blocos.some(function (b) { return b.periodo === periodo; })) return 'Controle: o mês ' + periodo + ' já existe (nada criado).';
+  var m = Controle_modeloBloco(blocos, periodo);
+  if (!m) throw new Error('Controle sem mês anterior a ' + periodo + ' para copiar.');
+  var aba = d.aba, nCol = aba.getLastColumn();
+  var iniModelo = m.total !== -1 ? m.total : m.ini, n = m.fim - iniModelo + 1, nOps = m.fim - m.ini + 1;
+  var anoNovo = periodo.substring(0, 4), linhaAno = -1;
+  if (anoNovo !== m.periodo.substring(0, 4)) {                        // virada de ano: copia a linha do ano (G = AAAA, sem operadora)
+    for (var i = 0; i < d.n; i++) { var r = d.v[i]; if (!Controle_norm(r[2]) && String(r[6]).replace(/\.0+$/, '').trim() === m.periodo.substring(0, 4)) { linhaAno = CTRL_PRIM + i; break; } }
+  }
+  var extra = linhaAno !== -1 ? 1 : 0, depoisDe = CTRL_PRIM + m.fim, destino = depoisDe + 1;
+  aba.insertRowsAfter(depoisDe, n + extra);                           // linhas novas ficam abaixo do modelo: o modelo não se desloca
+  if (extra) {
+    aba.getRange(linhaAno, 1, 1, nCol).copyTo(aba.getRange(destino, 1, 1, nCol));
+    aba.getRange(destino, 7).setValue(Number(anoNovo));
+    destino++;
+  }
+  aba.getRange(CTRL_PRIM + iniModelo, 1, n, nCol).copyTo(aba.getRange(destino, 1, n, nCol));
+  var ops = destino + (m.ini - iniModelo), rep = function (linha) { var o = []; for (var k = 0; k < nOps; k++) o.push(linha.slice()); return o; };
+  aba.getRange(ops, 7, nOps, 2).setValues(rep([Number(periodo), Persist_nomeMes(periodo)]));
+  if (m.total !== -1) {                                                // linha de total: G/H do mês novo quando não são fórmula (=G<linha>)
+    var tg = aba.getRange(destino, 7, 1, 2), fg = tg.getFormulas()[0], vg = tg.getValues()[0];
+    tg.setValues([[fg[0] || Number(periodo), fg[1] || (vg[1] === '' ? '' : Persist_nomeMes(periodo))]]);
+  }
+  aba.getRange(ops, CTRL_COL_F, nOps, 1).clearContent();
+  aba.getRange(ops, CTRL_COL_I, nOps, 4).clearContent();
+  aba.getRange(ops, 13, nOps, 4).setValues(rep([0, 'Não', 0, 'Não']));
+  return 'Controle: mês ' + periodo + ' criado nas linhas ' + (depoisDe + 1) + ' a ' + (destino + n - 1) + ' (cópia de ' + m.periodo + (extra ? ', com a linha do ano ' + anoNovo : '') + ').';
 }
 
 /** Conteúdo atual de I:L para regravar: fórmula quando houver, senão o valor. */
@@ -201,11 +282,12 @@ function Controle_itemBK(periodo, op) {
  * anteriores = { 'AAAAMM|OP': {k,l} } do último B&K ATIVO gravado pelo sistema (o "esperado").
  * Mesmas travas de I/J: linha ausente = erro; valor diferente do que o sistema gravou = aviso de sobrescrita.
  */
-function Controle_planejarBK(d, bks, anteriores) {
+function Controle_planejarBK(d, bks, anteriores, criarBlocos) {
   var operacoes = [], erros = [], avisos = [];
   (bks || []).forEach(function (b) {
     if (b.status !== 'CALCULADO') return;
     var a = Controle_acharLinha(d, Controle_itemBK(b.periodo, b.operadora));
+    if (a.idx === -1 && (criarBlocos || []).indexOf(String(b.periodo)) !== -1) return;   // mês novo: K/L entram depois de criar o bloco
     if (a.idx === -1) {
       erros.push({ codigo: 'CONTROLE_LINHA_BK_AUSENTE', detalhe: null, mensagem: 'O Controle não tem a linha ' + b.operadora +
         ' SMP → SMP do período ' + b.periodo + ' para gravar o Bill & Keep (K/L). Adicione a linha e confira de novo.' });

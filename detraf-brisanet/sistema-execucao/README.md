@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.6)
+# Sistema de execução DETRAF (v0.8.4)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -37,21 +37,27 @@ PDF de detalhamento não tem parser: só apareceram cartas e logs em PDF, e o te
 
 ## Planilhas e pastas
 Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem identidade visual brisanet nelas).
-- **Controle de DETRAF BRISANET 3.0** (original): só a aba `Controle - DETRAF E DEROAM`, só colunas `I` (Detraf brisanet, a receber, positivo), `J` (Detraf relacionada, a pagar, negativo), `K`/`L` (Bill & Keep brisanet / relacionada, só nas linhas VIVO, TIM e CLARO SMP→SMP) e `F` (Data = data da aprovação, só nas linhas gravadas), só em linhas que **já existem**. Nunca cria linha/bloco/aba; E, Q, S, T e demais colunas não são tocadas. O estorno não altera a coluna F.
-- **DETRAF Devedor - AAAA** (original): aba `AAAAMM`, blocos de RECEBIMENTO (`OPERADORA TIPO - BRISANET TIPO`). Cada bloco é reescrito a partir do detalhe ativo do sistema (linhas de dados + `=SUM` no total). Bloco que o sistema não toca fica intacto. Bloco inexistente é criado no fim da aba (cores observadas da planilha); aba do mês inexistente é criada em branco. Roaming fora do escopo.
+- **Controle de DETRAF BRISANET 3.0** (original): só a aba `Controle - DETRAF E DEROAM`, só colunas `I` (Detraf brisanet, a receber, positivo), `J` (Detraf relacionada, a pagar, negativo), `K`/`L` (Bill & Keep brisanet / relacionada, só nas linhas VIVO, TIM e CLARO SMP→SMP) e `F` (Data = data da aprovação, só nas linhas gravadas), só em linhas que já existem ou no bloco do mês criado pelo sistema (ver "Mês novo"); E, Q, S, T e demais colunas não são tocadas. O estorno não altera a coluna F.
+- **DETRAF Devedor - AAAA** (original): aba `AAAAMM`, blocos de RECEBIMENTO (`OPERADORA TIPO - BRISANET TIPO`). Cada bloco é reescrito a partir do detalhe ativo do sistema (linhas de dados + `=SUM` no total). Bloco que o sistema não toca fica intacto. Bloco inexistente é criado no fim da aba (cores observadas da planilha); aba do mês inexistente é criada copiando a aba do mês anterior, com os blocos esvaziados. Roaming fora do escopo.
 - **Planilha do sistema** (`ID_PLANILHA_DETALHE`; crie uma vazia): abas `Lancamentos` (histórico versionado), `Log`, `BillKeep` (um registro por período × operadora, versionado), `ICMS_BK` (alíquota de ICMS por EOT brisanet, criada na 1ª aprovação com a semente da aba ICMS Telecom da planilha da Claro; **a aba manda**, edite lá) e `AAAAMM` (detalhe completo com Bloco, Lote, Versão, Status = fonte da verdade, também do que não tem destino original, como EMISSAO).
 - **Drive**: `Originais/<OPERADORA>/<Detraf Credor | Detraf Devedor>/<AAAAMM>/<nome original>` (Credor = brisanet cobra, EMISSAO; Devedor = operadora cobra, RECEBIMENTO; arquivo com as duas direções vai para `Detraf Credor e Devedor`) com o arquivo intacto; o SHA-256 fica na descrição do arquivo (`sha256:<hash>`), o que garante a idempotência e a busca da Consulta. Nome repetido com conteúdo diferente ganha ` (2)`. Cargas antigas (com prefixo `<hash8>_` ou sem a subpasta Credor/Devedor) continuam sendo achadas. PROVEDOR = nome curto da operadora dos grupos do arquivo (CLARO, VIVO, TIM, OI, SURF…); arquivo com mais de uma: `CLARO+TIM`; sem linha válida: `SEM_PROVEDOR`. A Consulta também acha originais antigos em `Originais/AAAAMM`.
 
 ## Convenções
 - `Lancamentos`: uma linha por grupo aprovado. Status `ATIVO` → `SUBSTITUIDO` (nova versão) ou `ESTORNADO`. Nunca apaga linha.
 - Chave única: `AAAAMM|tipoBrisanet|tipoParceiro|holding|direcao`. Idempotência: SHA-256 do arquivo original.
-- Controle: a conferência **simula** a gravação (`Controle_planejar`). Bloco/linha ausente = erro (bloqueia). Célula com valor que não veio do sistema (digitado à mão) = aviso "li e aceito" antes de sobrescrever. Período digitado errado na coluna G (ex.: `2026011`) é reconhecido por ano + nome do mês, com aviso. Fórmula do usuário é preservada se o valor não muda.
+- Controle: a conferência **simula** a gravação (`Controle_planejar`). Bloco do mês ausente = aviso ("li e aceito") e o bloco é criado na aprovação; linha ausente no mês-modelo, ou nenhum mês anterior = erro (bloqueia). Célula com valor que não veio do sistema (digitado à mão) = aviso "li e aceito" antes de sobrescrever. Período digitado errado na coluna G (ex.: `2026011`) é reconhecido por ano + nome do mês, com aviso. Fórmula do usuário é preservada se o valor não muda.
 - Devedor: bloco reconhecido por operadora + tipo da relacionada (quando o título tem) + tipo brisanet; "TIM SA - BRISANET SMP" (sem tipo) aceita qualquer tipo exceto SMS.
 - Estorno: marca `ESTORNADO` em Lancamentos e detalhe e **reativa a versão anterior** de cada chave (a `SUBSTITUIDO` de maior versão abaixo da estornada volta a `ATIVO`, com observação "Reativado pelo estorno do lote X"). Controle volta à soma dos lançamentos ATIVOS (incluindo a reativada) só se a célula ainda vale o que o sistema gravou; blocos do Devedor são reescritos a partir do detalhe ATIVO.
 - Operadora (Anexo 5, coluna B): decidida pela **primeira palavra** do Nome Fantasia (`Oi S.A` → OI, `Tim` → TIM, `Claro SMP - SP1` → CLARO, `Telefônica`/`Vivo` → VIVO, `Surf Telecom` → SURF). Nomes como "Goiás Telecom", "Voicecorp", "Ótima" ou "WGO" ficam com o próprio nome (antes caíam em OI/TIM por busca de trecho).
 - Dinheiro em centavos inteiros no cálculo; fuso `America/Sao_Paulo`.
 
-## Exportação para o GFX (Consultar relatórios › lançamento › "Baixar CSV para o GFX")
+## Mês novo (v0.8.4)
+- Só na aprovação, depois do "li e aceito" dos avisos `CONTROLE_CRIAR_BLOCO:AAAAMM` / `DEVEDOR_CRIAR_ABA:AAAAMM`, e sob o mesmo lock da gravação.
+- Controle: copia o bloco do último mês anterior (total + 20 linhas), logo abaixo dele; G/H = mês novo; F, I:L zerados; M/O = 0, N/P = "Não"; fórmulas (E, Q:T, total) vêm da cópia. Virada de ano insere a linha do ano. Idempotente: se o bloco já existe, não faz nada.
+- Devedor: cria a aba `AAAAMM` copiando a aba do mês anterior; apaga as linhas de dados e zera os totais; os blocos tratados são preenchidos em seguida.
+- Se a gravação falhar depois da criação, o bloco/aba fica criado (vazio) e a próxima aprovação reaproveita.
+
+## Exportação para o GFX (Consultar relatórios › lançamento › "Baixar CSV para o GFX" ou ícone no fim da linha)
 - Um arquivo por lançamento (operadora × tipo × mês × direção; vários arquivos do mesmo tipo já viram um lançamento só), com as linhas do detalhe daquele lote. Vale para Credor e Devedor; Roaming não tem.
 - Layout da amostra aceita pelo GFX: CSV `;`, sem cabeçalho, 15 colunas (as do DETRAF sem CN), decimal com vírgula, **sem separador de milhar**, quebra CRLF.
 - Nome: `<OPERADORA>_<AAAAMM>_C_<SERVIÇO>_<AAAAMMDDHHMMSS>.csv` (hora da geração). OPERADORA = holding (`CLARO_FIXA`, `CLARO`, `SURF_TELECOM`, `OI_SA`, `TELEFONICA_MOVEL`, `TELEFONICA_FIXA`, `TIM_SA`). SERVIÇO: SMP×SMP = `ITX_SME`; SMP×SMS = `SMS`; SMP×STFC, STFC×SMP, STFC×STFC = `ITX`.

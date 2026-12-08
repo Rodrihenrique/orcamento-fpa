@@ -9,7 +9,7 @@ function Log_registrar(acao, loteId, arquivos, hashes, resultado, detalhe) {
   try {
     var aba = Persist_aba(Config_obter('ABA_LOG'), LOG_CAB);
     aba.appendRow([new Date(), Session.getActiveUser().getEmail(), acao, loteId || '',
-      (arquivos || []).join(' | '), (hashes || []).join(','), resultado, detalhe || '', Config_obter('VERSAO_SISTEMA')]);
+      (arquivos || []).join(' | '), (hashes || []).join(','), resultado, detalhe || '', "'" + Config_obter('VERSAO_SISTEMA')]);   // apóstrofo: o Sheets não converte "0.8.3" em data
   } catch (e) {
     console.error('Falha ao gravar log: ' + e.message);
   }

@@ -120,6 +120,8 @@ t('log: ignora linhas vazias e devolve a mais recente primeiro', () => {
             ['2026-12-02 10:00', 'a@x', 'APROVAR', 'L1', 'f.csv', 'h', 'GRAVADO', '', '0.6.0']];
   const g = JSON.parse(run('JSON.stringify(Rel_linhasLog(lg))'));
   assert.deepStrictEqual(g.map(x => x.acao), ['APROVAR', 'CONFERIR']);
+  // Sheets converteu "0.8.3" em 03/08/2000 nas linhas antigas: volta para a versão.
+  assert.strictEqual(run('Rel_versaoLog(new Date(2000, 7, 3))'), '0.8.3'); assert.strictEqual(run('Rel_versaoLog("0.7.0")'), '0.7.0');
 });
 
 t('histórico do Controle: ignora total do mês, corrige G "2026011" pelo mês de H, valores positivos', () => {

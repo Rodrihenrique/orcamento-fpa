@@ -51,17 +51,11 @@ function Api_analisar(payload) {
   // Destinos originais: simula a gravação no Controle (sem gravar) e confere acesso ao Devedor.
   var plano = null;
   if (agrupado.grupos.length) {
-    try { plano = Controle_planejar(agrupado.grupos, contexto.ativos); }
-    catch (e) { validacao.erros.push({ codigo: 'CONTROLE_ILEGIVEL', detalhe: null, mensagem: 'Não consegui ler o Controle: ' + e.message }); }
     var bk = [];
     try { bk = Api_calcularBK(agrupado, periodo); }
     catch (e) { validacao.avisos.push({ id: 'BK_FALHA', detalhe: null, mensagem: 'Bill & Keep não calculado: ' + e.message + '. K/L do Controle não serão alterados.' }); }
-    if (plano && bk.length) {
-      var pbk = Controle_planejarBK(plano.dados, bk, Persist_bkAtivos());
-      plano.operacoes = plano.operacoes.concat(pbk.operacoes);
-      plano.erros = plano.erros.concat(pbk.erros);
-      plano.avisos = plano.avisos.concat(pbk.avisos);
-    }
+    try { plano = Api_planoControle(agrupado, contexto.ativos, bk); }
+    catch (e) { validacao.erros.push({ codigo: 'CONTROLE_ILEGIVEL', detalhe: null, mensagem: 'Não consegui ler o Controle: ' + e.message }); }
     bk.forEach(function (b) {
       if (b.calc && b.calc.eotsSemAliquota.length) validacao.avisos.push({ id: 'BK_SEM_ALIQUOTA:' + b.operadora, detalhe: null,
         mensagem: 'B&K ' + b.operadora + ': EOT(s) ' + b.calc.eotsSemAliquota.join(', ') + ' sem alíquota de ICMS na aba ' + Config_obter('ABA_ICMS_BK') +
@@ -75,9 +69,37 @@ function Api_analisar(payload) {
       var falhaDevedor = Devedor_verificar();
       if (falhaDevedor) validacao.erros.push({ codigo: 'DEVEDOR_INACESSIVEL', detalhe: null, mensagem: falhaDevedor });
     }
+    // Mês novo no Devedor: a aba é criada na aprovação, copiando a do mês anterior.
+    try {
+      var nomesDev = Devedor_planilha().getSheets().map(function (s) { return s.getName(); });
+      Api_periodosDoLote(agrupado).forEach(function (p) {
+        if (nomesDev.indexOf(p) !== -1) return;
+        var mod = Devedor_abaModelo(nomesDev, p);
+        validacao.avisos.push({ id: 'DEVEDOR_CRIAR_ABA:' + p, detalhe: null, mensagem: 'A planilha DETRAF Devedor ainda não tem a aba ' + p + '. Ao aprovar, o sistema cria a aba ' +
+          (mod ? 'copiando a aba ' + mod + ' (mesmos blocos e formatação, sem os dados)' : 'em branco (não há mês anterior para copiar)') + '.' });
+      });
+    } catch (e) { /* sem acesso ao Devedor: o erro já aparece acima quando o lote tem RECEBIMENTO */ }
     validacao.podeAprovar = validacao.erros.length === 0;
   }
-  return { uploads: uploads, leituras: leituras, agrupado: agrupado, validacao: validacao, periodo: periodo, plano: plano, bk: bk || [] };
+  return { uploads: uploads, leituras: leituras, agrupado: agrupado, validacao: validacao, periodo: periodo, plano: plano, bk: bk || [], contexto: contexto };
+}
+
+/** Períodos dos grupos do lote (sem repetir). */
+function Api_periodosDoLote(agrupado) {
+  var p = {}; agrupado.grupos.forEach(function (g) { if (g.periodo) p[String(g.periodo)] = 1; });
+  return Object.keys(p).sort();
+}
+
+/** Plano do Controle (I/J + K/L do B&K). Não grava. Usado na conferência e de novo na aprovação, depois de criar o mês. */
+function Api_planoControle(agrupado, ativos, bk) {
+  var plano = Controle_planejar(agrupado.grupos, ativos);
+  if (bk && bk.length) {
+    var pbk = Controle_planejarBK(plano.dados, bk, Persist_bkAtivos(), plano.criarBlocos);
+    plano.operacoes = plano.operacoes.concat(pbk.operacoes);
+    plano.erros = plano.erros.concat(pbk.erros);
+    plano.avisos = plano.avisos.concat(pbk.avisos);
+  }
+  return plano;
 }
 
 /**
@@ -197,10 +219,26 @@ function api_aprovar(payload) {
     var parserId = r.leituras.map(function (l) { return l.parserId; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).join('+');
 
     // Ordem: Lancamentos (versão) → detalhe → Controle → originais. Cada etapa é lote.
+    // Mês novo: cria o bloco no Controle (cópia do mês anterior) e refaz o plano com as linhas novas.
+    var logsCriacao = [];
+    if (r.plano && r.plano.criarBlocos && r.plano.criarBlocos.length) {
+      r.plano.criarBlocos.forEach(function (p) { logsCriacao.push(Controle_criarBloco(p)); });
+      var p2 = Api_planoControle(r.agrupado, r.contexto.ativos, r.bk);
+      if (p2.erros.length) throw new Error(logsCriacao.join(' ') + ' Mas o plano do Controle deu erro: ' + p2.erros.map(function (x) { return x.mensagem; }).join(' | ') + ' Nenhum lançamento foi gravado.');
+      var novosAvisos = p2.avisos.filter(function (a) { return aceites.indexOf(a.id) === -1; });
+      if (novosAvisos.length) throw new Error(logsCriacao.join(' ') + ' Apareceu aviso novo depois de criar o mês: ' + novosAvisos.map(function (x) { return x.mensagem; }).join(' | ') + ' Confira de novo. Nenhum lançamento foi gravado.');
+      r.plano = p2;
+    }
     var lanc = Persist_gravarLote(loteId, r.agrupado.grupos, hashes, nomes, parserId, email);
     var nDet = Persist_gravarDetalhe(r.periodo, r.agrupado.grupos, loteId, lanc.versaoPorChave, lanc.loteAnteriorPorChave);
     var logsControle, logsDevedor;
-    try { logsControle = Controle_aplicar(r.plano); } catch (e) { logsControle = ['Controle NÃO atualizado: ' + e.message + ' (lançamentos já gravados; corrija e use o estorno do lote se precisar refazer).']; }
+    try { logsControle = logsCriacao.concat(Controle_aplicar(r.plano)); } catch (e) { logsControle = logsCriacao.concat(['Controle NÃO atualizado: ' + e.message + ' (lançamentos já gravados; corrija e use o estorno do lote se precisar refazer).']); }
+    // Devedor: aba do mês (cópia do mês anterior) mesmo quando o lote só tem EMISSAO.
+    var logsAbaDev = [];
+    Api_periodosDoLote(r.agrupado).forEach(function (p) {
+      try { var ga = Devedor_garantirAba(Devedor_planilha(), p); if (ga.log) logsAbaDev.push(ga.log); }
+      catch (e) { logsAbaDev.push('Devedor: aba ' + p + ' NÃO criada: ' + e.message); }
+    });
     try {
       var itensNovos = r.agrupado.grupos.map(function (g) { return { chave: g.chave, periodo: g.periodo, tipoBrisa: g.tipoBrisa, tipoParceiro: g.tipoParceiro, holding: g.holding, direcao: g.direcao }; });
       logsDevedor = Devedor_republicar(itensNovos);
@@ -219,7 +257,7 @@ function api_aprovar(payload) {
     Log_registrar('APROVAR', loteId, nomes, hashes, 'GRAVADO',
       lanc.n + ' lançamento(s), ' + nDet + ' linha(s) de detalhe, total ' + Modelo_centavosParaReais(somaGrupos).toFixed(2));
     return { ok: true, lote: loteId, lancamentos: lanc.n, linhasDetalhe: nDet, total: Modelo_centavosParaReais(somaGrupos),
-             controle: logsControle.concat(logsBK), devedor: logsDevedor };
+             controle: logsControle.concat(logsBK), devedor: logsAbaDev.concat(logsDevedor) };
   } catch (e) {
     Log_registrar('APROVAR', '', [], [], 'ERRO', e.message);
     return { ok: false, erro: e.message };

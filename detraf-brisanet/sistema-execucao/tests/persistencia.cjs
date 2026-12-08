@@ -11,6 +11,7 @@ class Aba {
   insertRowsAfter(r, n) { for (let i = 0; i < n; i++) this._nova(r); }
   deleteRows(r, n) { this.g.splice(r - 1, n); this.f.splice(r - 1, n); }
   setFrozenRows() {} setTabColor() {}
+  getLastColumn() { return this.cols; } getIndex() { return 1; }
   getRange(r, c, nr = 1, nc = 1) {
     const s = this, self = {
       getValues: () => { while (s.g.length < r - 1 + nr) s._nova(s.g.length); return s.g.slice(r - 1, r - 1 + nr).map(l => l.slice(c - 1, c - 1 + nc)); },
@@ -20,6 +21,9 @@ class Aba {
       setValue: (x) => self.setValues([[x]]), getValue: () => s.g[r - 1][c - 1],
       clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) s.g[r - 1 + i][c - 1 + j] = ''; return self; },
       merge: () => { s.merges.push([r, c, nr, nc]); return self; },
+      _s: s, _r: r, _c: c,
+      copyTo: (dst) => { for (let i = 0; i < nr; i++) { while (dst._s.g.length < dst._r + i) dst._s._nova(dst._s.g.length);
+        for (let j = 0; j < nc; j++) { dst._s.g[dst._r - 1 + i][dst._c - 1 + j] = s.g[r - 1 + i][c - 1 + j]; dst._s.f[dst._r - 1 + i][dst._c - 1 + j] = s.f[r - 1 + i][c - 1 + j]; } } },
       setFontWeight: () => self, setBackground: () => self, setFontColor: () => self
     };
     return self;
@@ -27,7 +31,8 @@ class Aba {
   copyTo(ss) { const n = new Aba('Cópia de ' + this.nome, 0, this.cols); n.g = this.g.map(l => l.slice()); n.f = this.f.map(l => l.slice()); ss.abas.push(n); return n; }
 }
 class Plan { constructor(abas) { this.abas = abas; } getSheetByName(n) { return this.abas.find(a => a.nome === n) || null; }
-  getSheets() { return this.abas; } insertSheet(n) { const a = new Aba(n, 1); this.abas.push(a); return a; }
+  getSheets() { return this.abas; }
+  insertSheet(n, idx, op) { const a = new Aba(n, 1, op && op.template ? op.template.cols : 40); if (op && op.template) { a.g = op.template.g.map(l => l.slice()); a.f = op.template.f.map(l => l.slice()); } this.abas.push(a); return a; }
   setActiveSheet() {} moveActiveSheet() {} getNumSheets() { return this.abas.length; } }
 
 const controle = new Plan([new Aba('Controle - DETRAF E DEROAM', 8, 31)]);
@@ -98,10 +103,16 @@ t('aprovação completa: Lancamentos v1, detalhe, Controle (I/J) e Devedor (bloc
   assert.strictEqual(ld.filter(x => /CLARO/.test(x)).length, 0);       // EMISSAO nunca vai ao Devedor
 });
 
-t('bloco/linha ausente no Controle vira ERRO e nada é planejado para gravar', () => {
+t('mês novo sem bloco: AVISO de criação (cópia do mês anterior); sem mês anterior = ERRO; linha ausente = ERRO', () => {
   ctx.gx = [grupo('202611|STFC|STFC|CLARO_FIXA|EMISSAO', 'EMISSAO', 'STFC', 'STFC', 'CLARO_FIXA', 100)]; ctx.gx[0].periodo = '202611';
   const p = run('Controle_planejar(gx, [])');
-  assert.strictEqual(p.erros.length, 1); assert.strictEqual(p.erros[0].codigo, 'CONTROLE_BLOCO_AUSENTE'); assert.strictEqual(p.operacoes.length, 0);
+  assert.strictEqual(p.erros.length, 0, JSON.stringify(p.erros)); assert.strictEqual(p.operacoes.length, 0);
+  assert.deepStrictEqual(Array.from(p.criarBlocos), ['202611']); assert.ok(p.avisos.some(a => a.id === 'CONTROLE_CRIAR_BLOCO:202611'));
+  ctx.gx[0].periodo = '202609';
+  const p0 = run('Controle_planejar(gx, [])');
+  assert.strictEqual(p0.erros.length, 1); assert.strictEqual(p0.erros[0].codigo, 'CONTROLE_BLOCO_AUSENTE');
+  ctx.gx = [grupo('202611|SMP|SMP|OI_SA|EMISSAO', 'EMISSAO', 'SMP', 'SMP', 'OI_SA', 100)]; ctx.gx[0].periodo = '202611';
+  assert.strictEqual(run('Controle_planejar(gx, [])').erros[0].codigo, 'CONTROLE_LINHA_AUSENTE');
   ctx.gx = [grupo('202610|SMP|SMP|OI_SA|EMISSAO', 'EMISSAO', 'SMP', 'SMP', 'OI_SA', 100)];
   const q = run('Controle_planejar(gx, [])'); assert.strictEqual(q.erros[0].codigo, 'CONTROLE_LINHA_AUSENTE');
 });
@@ -387,6 +398,40 @@ t('Contestação sem protocolo (tela nova): gera SIS-AAAAMM-NNNN e data de iníc
   const pe = conferir('ATUALIZAR', { id: reg[0], lado: 'BRISANET', operadora: 'TIM', tipoBrisa: 'STFC', tipoParceiro: 'SMP', periodo: '202610', valor: 55, retencao: 'Não', situacao: 'VÁLIDA', obs: 'x' });
   assert.strictEqual(pe.erros.length, 0, JSON.stringify(pe.erros));
   assert.strictEqual(pe.nova.protocolo, 'SIS-202610-0001'); assert.strictEqual(pe.nova.dataInicio, reg[5]); assert.strictEqual(pe.nova.valor, 55);
+});
+
+t('mês novo: Controle_criarBloco copia o último mês (G/H novos, F e I:L vazios, M/O 0, N/P "Não"), é idempotente e o plano passa a achar as linhas', () => {
+  const blocos = run('JSON.stringify(Controle_blocos(Controle_ler()))');
+  const b10 = JSON.parse(blocos).filter(b => b.periodo === '202610')[0];
+  assert.ok(b10 && b10.total === 0, blocos);                                         // linha 3 = total, linhas 4.. = operadoras
+  const antes = C.g.length;
+  const log = run('Controle_criarBloco("202611")');
+  assert.ok(/mês 202611 criado/.test(log), log);
+  const nb = JSON.parse(run('JSON.stringify(Controle_blocos(Controle_ler()))')).filter(b => b.periodo === '202611')[0];
+  const nOps = b10.fim - b10.ini + 1;
+  assert.ok(nb && nb.total !== -1 && nb.fim - nb.ini + 1 === nOps, JSON.stringify(nb));
+  assert.strictEqual(C.g.length, antes + nOps + 1);
+  const l = C.g[2 + nb.ini];
+  assert.strictEqual(l[6], 202611); assert.strictEqual(l[7], 'NOVEMBRO'); assert.strictEqual(l[5], ''); assert.strictEqual(l[8], ''); assert.strictEqual(l[9], '');
+  assert.deepStrictEqual(l.slice(12, 16), [0, 'Não', 0, 'Não']);
+  assert.ok(/já existe/.test(run('Controle_criarBloco("202611")'))); assert.strictEqual(C.g.length, antes + nOps + 1);   // idempotente
+  ctx.gx = [grupo('202611|STFC|STFC|CLARO_FIXA|EMISSAO', 'EMISSAO', 'STFC', 'STFC', 'CLARO_FIXA', 100)]; ctx.gx[0].periodo = '202611';
+  const p = run('Controle_planejar(gx, [])');
+  assert.strictEqual(p.criarBlocos.length, 0); assert.strictEqual(p.operacoes.length, 1); assert.strictEqual(p.operacoes[0].acao, 'ESCREVER');
+});
+
+t('mês novo: Devedor_garantirAba copia a aba do mês anterior e esvazia os blocos; idempotente', () => {
+  assert.strictEqual(run('Devedor_abaModelo(["Modelo", "202609", "Roaming 202610", "202610", "202612"], "202611")'), '202610');
+  const g = run('Devedor_garantirAba(Devedor_planilha(), "202612")');
+  assert.ok(/copiando a aba 202611/.test(g.log), g.log);                     // 202611 foi criada antes (aprovação) copiando a 202610
+  const N = devedor.getSheetByName('202612');
+  const bl = JSON.parse(run('JSON.stringify(Devedor_blocos(Devedor_planilha().getSheetByName("202612").getRange(1, 1, Devedor_planilha().getSheetByName("202612").getLastRow(), 16).getValues()))'));
+  assert.ok(bl.length >= 1);
+  bl.forEach(b => { assert.strictEqual(b.total, b.ini); assert.strictEqual(N.g[b.total - 1][8], 0); });   // sem dados, total zerado
+  // 1ª gravação no mês novo: o bloco ganha as linhas e o total volta a ser SUM, sem linha sobrando.
+  const b0 = bl[0]; run('Devedor_escreverBloco(Devedor_planilha().getSheetByName("202612"), ' + JSON.stringify(b0) + ', [Array(16).fill(1), Array(16).fill(2)], null)');
+  assert.strictEqual(N.g[b0.ini - 1][0], 1); assert.strictEqual(N.g[b0.ini][0], 2); assert.ok(/^=SUM\(I/.test(N.f[b0.ini + 1][8]), N.f[b0.ini + 1][8]);
+  assert.strictEqual(run('Devedor_garantirAba(Devedor_planilha(), "202612")').log, null);
 });
 
 console.log('\n' + ok + ' testes de persistência passaram');
