@@ -31,8 +31,15 @@ var CONFIG_PADRAO = {
     ['R59', 'MT', 0.19], ['Q39', 'MS', 0.17], ['J73', 'PB', 0.20], ['J74', 'PE', 0.205], ['J79', 'PI', 0.225],
     ['J71', 'RN', 0.20], ['J78', 'SE', 0.19], ['K13', 'DF', 0.20]
   ]),
+  // Encontro de contas (coluna R do Controle): pares "tipoBrisanet×tipoRelacionada" somados juntos.
+  // Operadora fora da lista = todas as linhas do mês num grupo só (OI, TIM, VIVO, SURF).
+  // CLARO: STFC×SMP fica sozinho (a Claro não faz o B&K do DETRAF da brisanet; nós fazemos o dela).
+  EC_GRUPOS: JSON.stringify({ CLARO: [['STFC×STFC', 'SMP×STFC'], ['STFC×SMP'], ['SMP×SMS', 'SMP×SMP']] }),
+  // Contestações: registro do sistema (planilha do sistema) e aba de protocolos no Controle.
+  ABA_CONTESTACOES: 'Contestacoes',
+  ABA_BAS: 'BAs de Contestação',
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.7.1'
+  VERSAO_SISTEMA: '0.8.0'
 };
 
 var CONFIG_OBRIGATORIAS = [
