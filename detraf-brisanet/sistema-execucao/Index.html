@@ -272,9 +272,10 @@
 
   /* ---------- telas sem janela: largura toda ---------- */
   .filtros.solto { padding: 0 0 12px; border-bottom: 0; }
-  .plano { background: #fff; border-top: 1px solid var(--borda); border-bottom: 1px solid var(--borda); margin: 0 -28px; }
-  .plano table thead th:first-child, .plano table tbody td:first-child { padding-left: 28px; }
-  .plano table thead th:last-child, .plano table tbody td:last-child { padding-right: 28px; }
+  .plano { background: #fff; border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); }
+  .plano table thead th:first-child, .plano table tbody td:first-child { padding-left: 18px; }
+  .plano table thead th:last-child, .plano table tbody td:last-child { padding-right: 18px; }
+  .plano thead th:first-child { border-top-left-radius: var(--raio); } .plano thead th:last-child { border-top-right-radius: var(--raio); }
   td.cortar { max-width: 0; width: 40%; overflow: hidden; text-overflow: ellipsis; }
   .mais { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; color: var(--azul); background: var(--azul-bg); border-radius: 999px; padding: 0 7px; }
   tr.aberto td { background: #FFF8F5; }
@@ -286,7 +287,7 @@
   .envio { display: grid; grid-template-columns: 1fr 280px; gap: 20px; align-items: stretch; }
   .envio .param { display: flex; flex-direction: column; gap: 12px; justify-content: center; border-left: 1px solid var(--borda); padding-left: 20px; }
   .g3 { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
-  @media (max-width: 900px) { .envio { grid-template-columns: 1fr; } .envio .param { border-left: 0; padding-left: 0; } .plano { margin: 0 -28px; } }
+  @media (max-width: 900px) { .envio { grid-template-columns: 1fr; } .envio .param { border-left: 0; padding-left: 0; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -346,7 +347,7 @@
 <!-- ======================================================= PAINEL -->
 <section id="vPainel">
   <div class="cab-pagina">
-    <div><h1>Painel</h1><p>Versões vigentes de cada projeção aprovada. Lotes estornados e versões substituídas não entram.</p></div>
+    <div><h1>Painel</h1><p>Indicadores e gráficos da aba Controle (colunas Detraf e Bill &amp; Keep), inclusive os meses anteriores ao sistema.</p></div>
     <div class="acoes">
       <span id="dashMsg" class="msg-linha" role="status"></span>
       <button type="button" class="btn btn-sec" id="dashAtualizar"><svg><use href="#i-refresh"/></svg>Atualizar</button>
@@ -356,8 +357,10 @@
 
   <div id="dashTopo" hidden>
     <div class="filtros solto">
-      <span class="rot-filtro">Meses</span><div class="chips" id="dashMeses"></div>
-      <button type="button" id="dashTodos" class="btn btn-fant btn-sm">Todos</button><button type="button" id="dashNenhum" class="btn btn-fant btn-sm">Limpar</button>
+      <label class="campo"><span>Ano</span><select id="dashAno"></select></label>
+      <div class="campo"><span>Meses</span><div class="chips" id="dashMeses"></div></div>
+      <button type="button" id="dashTodos" class="btn btn-fant btn-sm" style="align-self:flex-end">Todos</button><button type="button" id="dashNenhum" class="btn btn-fant btn-sm" style="align-self:flex-end">Limpar</button>
+      <label class="chip off" style="align-self:flex-end" id="dashRoamingChip"><input type="checkbox" id="dashRoaming">Incluir Roaming</label>
     </div>
     <div class="grade g4 mb" id="dashKpis"></div>
   </div>
@@ -386,6 +389,7 @@
       <div class="card"><div class="card-cab"><h3>Por operadora</h3><div class="legenda" id="legOp"></div></div><div class="card-corpo" id="gOp"></div></div>
       <div class="card"><div class="card-cab"><h3>Por tipo de serviço (brisanet)</h3><div class="legenda" id="legTipo"></div></div><div class="card-corpo" id="gTipo"></div></div>
     </div>
+    <p class="nota">Fonte: planilha de Controle, aba Controle - DETRAF E DEROAM. A receber = coluna Detraf Brisanet; a pagar = coluna Detraf Relacionada; Bill &amp; Keep = colunas Bill &amp; Keep Brisanet e Relacionada.</p>
   </div>
 </section>
 
@@ -447,7 +451,7 @@
 
     <div id="bkSecao" hidden>
       <h3 class="secao">Bill &amp; Keep (SMP × SMP)</h3>
-      <p class="nota" style="margin:-4px 0 10px">Mesma conta da aba Desbalanceamento: minutos da brisanet × minutos da operadora, por CN, EOT e tarifa. Na aprovação, K e L do Controle recebem os totais.</p>
+      <p class="nota" style="margin:-4px 0 10px">Mesma conta da aba Desbalanceamento: minutos da brisanet × minutos da operadora, por CN, EOT e tarifa. Na aprovação, as colunas Bill &amp; Keep Brisanet e Bill &amp; Keep Relacionada do Controle recebem os totais.</p>
       <div class="grade g2" id="bk"></div>
     </div>
 
@@ -506,7 +510,7 @@
 <!-- ======================================================= B&K -->
 <section id="vBk" hidden>
   <div class="cab-pagina">
-    <div><h1>Bill &amp; Keep</h1><p>Valores gravados em K e L do Controle (aba BillKeep), por período e operadora. O cálculo acontece na conferência, quando os dois lados SMP → SMP do mês estão aprovados.</p></div>
+    <div><h1>Bill &amp; Keep</h1><p>Valores gravados nas colunas Bill &amp; Keep Brisanet (a receber) e Bill &amp; Keep Relacionada (a pagar) do Controle, por período e operadora. O cálculo acontece na conferência, quando os dois lados SMP → SMP do mês estão aprovados.</p></div>
     <div class="acoes">
       <label class="campo"><span>Período</span><select id="bkPeriodo"></select></label>
       <button type="button" id="bkAtualizar" class="btn btn-sec" style="align-self:flex-end"><svg><use href="#i-refresh"/></svg>Atualizar</button>
@@ -518,7 +522,7 @@
   <div class="grade g2">
     <div class="card"><div class="card-cab"><h3 id="bkParesTit">Faturamento por par de EOT</h3></div><div id="bkPares"><p class="vazio">Escolha uma operadora acima.</p></div></div>
     <div class="card"><div class="card-cab"><h3>Histórico do período</h3><span class="sub">inclui substituídos e estornados</span></div><div class="tabela-wrap"><table>
-      <thead><tr><th>Operadora</th><th class="num">K</th><th class="num">L</th><th class="num">Saldo</th><th>Situação</th><th>Lote</th><th>Data</th></tr></thead>
+      <thead><tr><th>Operadora</th><th class="num">A receber</th><th class="num">A pagar</th><th class="num">Saldo</th><th>Situação</th><th>Lote</th><th>Data</th></tr></thead>
       <tbody id="bkHist"></tbody></table></div></div>
   </div>
 </section>
@@ -849,12 +853,12 @@
       b.status === 'CALCULADO' ? badge('b-ok', 'Calculado') : badge('b-aviso', 'Pendente')])]);
     if (b.status !== 'CALCULADO') {
       c.appendChild(el('div', { class: 'bk-pend' }, [el('span', { class: 'circ' }, [icone('i-relogio')]),
-        el('div', { text: 'Ainda falta ' + b.falta + ' deste período. Quando os dois lados estiverem aprovados, o B&K é calculado e K/L do Controle são preenchidos. Nada muda em K/L agora.' })]));
+        el('div', { text: 'Ainda falta ' + b.falta + ' deste período. Quando os dois lados estiverem aprovados, o B&K é calculado e as colunas de Bill & Keep do Controle são preenchidas. Nada muda nelas agora.' })]));
       return c;
     }
     c.appendChild(el('div', { class: 'valores' }, [
-      el('div', {}, [el('span', { text: 'K · B&K brisanet' }), el('b', { text: fmt2(b.k) })]),
-      el('div', {}, [el('span', { text: 'L · B&K relacionada' }), el('b', { text: fmt2(b.l) })]),
+      el('div', {}, [el('span', { text: 'A receber (brisanet)' }), el('b', { text: fmt2(b.k) })]),
+      el('div', {}, [el('span', { text: 'A pagar (relacionada)' }), el('b', { text: fmt2(b.l) })]),
       el('div', {}, [el('span', { text: 'Saldo' }), el('b', { text: fmt2(b.total) })])]));
     if (origemTxt) c.appendChild(el('div', { class: 'origem', text: origemTxt }));
     return c;
@@ -862,7 +866,7 @@
   function tabelaPares(pares) {
     var corpo = el('tbody');
     pares.forEach(function (x) {
-      corpo.appendChild(el('tr', {}, [el('td', { text: x.credora }), el('td', { text: x.devedora }), el('td', { text: x.lado || (x.valor < 0 ? 'Relacionada' : 'Brisanet') }), el('td', { class: 'num', text: fmt2(x.valor) })]));
+      corpo.appendChild(el('tr', {}, [el('td', { text: x.credora }), el('td', { text: x.devedora }), el('td', { text: (x.lado || (x.valor < 0 ? 'Relacionada' : 'Brisanet')) === 'Relacionada' ? 'Relacionada (a pagar)' : 'brisanet (a receber)' }), el('td', { class: 'num', text: fmt2(x.valor) })]));
     });
     if (!pares.length) corpo.appendChild(linhaVazia(4, 'Sem pares registrados.'));
     return el('div', { class: 'tabela-wrap' }, [el('table', {}, [el('thead', {}, [el('tr', {}, ['Credora', 'Devedora', 'Lado', 'Valor (R$)'].map(function (h, i) { return el('th', { class: i === 3 ? 'num' : '', text: h }); }))]), corpo])]);
@@ -947,7 +951,7 @@
     return e;
   }
   // Duas séries fixas: identidade nunca pelo rank. Validadas (ΔE normal 44,9; CVD 31,1) no validador de paleta.
-  var SERIES = [{ nome: 'A receber (emissão)', cor: '#FF5022' }, { nome: 'A pagar (recebimento)', cor: '#2242D4' }];
+  var SERIES = [{ nome: 'A receber', cor: '#FF5022' }, { nome: 'A pagar', cor: '#2242D4' }];
   function compacto(n) {
     var a = Math.abs(n), f = function (x, c) { return x.toLocaleString('pt-BR', { maximumFractionDigits: c }); };
     return a >= 1e6 ? f(n / 1e6, 2) + ' mi' : a >= 1e3 ? f(n / 1e3, 1) + ' mil' : f(n, 0);
@@ -978,7 +982,7 @@
   }
   function graficoColunas(alvo, cats, rotulos, v1, v2) {
     alvo.textContent = '';
-    var W = 900, H = 300, L = 62, R = 10, T = 14, B = 34, n = cats.length;
+    var W = Math.max(600, alvo.clientWidth || 900), H = 300, L = 62, R = 10, T = 14, B = 34, n = cats.length;
     var teto = numeroBonito(Math.max.apply(null, v1.concat(v2, [0]))), ph = H - T - B, pw = W - L - R, gw = pw / n;
     var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'grafico', role: 'img', 'aria-label': 'Evolução mensal: a receber e a pagar' });
     for (var i = 0; i <= 4; i++) {
@@ -986,7 +990,7 @@
       s.appendChild(svg('line', { x1: L, x2: W - R, y1: y, y2: y, class: i ? 'gradeh' : 'eixo' }));
       s.appendChild(svg('text', { x: L - 8, y: y + 4, 'text-anchor': 'end', text: compacto(v) }));
     }
-    var bw = Math.min(30, gw * 0.3), passo = Math.ceil(n / 12);
+    var bw = Math.min(30, gw * 0.3), passo = Math.ceil(n / Math.max(6, Math.floor(pw / 80)));
     cats.forEach(function (c, k) {
       var cx = L + gw * k + gw / 2;
       [v1[k], v2[k]].forEach(function (val, j) {
@@ -1004,7 +1008,7 @@
   function graficoBarras(alvo, nomes, v1, v2, rotuloAria) {
     alvo.textContent = '';
     if (!nomes.length) { alvo.appendChild(vazio('Sem dados nos meses escolhidos.')); return; }
-    var W = 460, L = 84, R = 70, linha = 44, T = 6, H = T + linha * nomes.length + 6;
+    var W = Math.max(360, alvo.clientWidth || 460), L = 84, R = 70, linha = 44, T = 6, H = T + linha * nomes.length + 6;
     var teto = Math.max.apply(null, v1.concat(v2, [0.01])), pw = W - L - R;
     var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'grafico', role: 'img', 'aria-label': rotuloAria });
     s.appendChild(svg('line', { x1: L, x2: L, y1: T, y2: H - 6, class: 'eixo' }));
@@ -1024,36 +1028,48 @@
     alvo.appendChild(s);
   }
 
-  // ======================= Painel (dashboard) =======================
-  var dash = null, mesesSel = {};
+  // ======================= Painel (histórico da aba Controle) =======================
+  // Cada linha: { periodo, operadora, tipoBrisa, tipoParceiro, receber, pagar, bkReceber, bkPagar } (valores positivos).
+  var hist = null, mesesSel = {};
+  var soma2 = function (a, b) { return Math.round((a + b) * 100) / 100; };
   $('dashAtualizar').addEventListener('click', function () { carregarDashboard(); carregarPainel(); });
-  $('dashTodos').addEventListener('click', function () { Object.keys(mesesSel).forEach(function (m) { mesesSel[m] = true; }); marcarChips(); desenharDashboard(); });
-  $('dashNenhum').addEventListener('click', function () { Object.keys(mesesSel).forEach(function (m) { mesesSel[m] = false; }); marcarChips(); desenharDashboard(); });
+  $('dashAno').addEventListener('change', function () { desenharChips(); desenharDashboard(); });
+  $('dashRoaming').addEventListener('change', function () { $('dashRoamingChip').className = 'chip' + ($('dashRoaming').checked ? '' : ' off'); desenharDashboard(); });
+  $('dashTodos').addEventListener('click', function () { mesesDoAno().forEach(function (m) { mesesSel[m] = true; }); marcarChips(); desenharDashboard(); });
+  $('dashNenhum').addEventListener('click', function () { mesesDoAno().forEach(function (m) { mesesSel[m] = false; }); marcarChips(); desenharDashboard(); });
+
+  function todosMeses() { var m = {}; (hist || []).forEach(function (l) { m[l.periodo] = 1; }); return Object.keys(m).sort(); }
+  function mesesDoAno() { var a = $('dashAno').value; return todosMeses().filter(function (m) { return !a || m.substring(0, 4) === a; }); }
 
   function carregarDashboard() {
-    $('dashMsg').textContent = 'Lendo o histórico…'; $('dashAtualizar').disabled = true;
+    $('dashMsg').textContent = 'Lendo a aba Controle…'; $('dashAtualizar').disabled = true;
     google.script.run
       .withSuccessHandler(function (r) {
         $('dashAtualizar').disabled = false;
         if (!r.ok) { $('dashMsg').textContent = 'Falha ao ler: ' + r.erro; return; }
-        carregou.dashboard = true; dash = r;
-        var meses = Object.keys(r.meses).sort();
-        if (!meses.length) { $('dashTopo').hidden = $('dashGraficos').hidden = true; $('dashMsg').textContent = 'Ainda não há lotes aprovados.'; return; }
-        var antigas = mesesSel; mesesSel = {};
-        meses.forEach(function (m) { mesesSel[m] = antigas.hasOwnProperty(m) ? antigas[m] : true; });
+        carregou.dashboard = true; hist = r.linhas;
+        var meses = todosMeses();
+        if (!meses.length) { $('dashTopo').hidden = $('dashGraficos').hidden = true; $('dashMsg').textContent = 'A aba Controle ainda não tem meses preenchidos.'; return; }
+        meses.forEach(function (m) { if (!mesesSel.hasOwnProperty(m)) mesesSel[m] = true; });
+        var anos = {}; meses.forEach(function (m) { anos[m.substring(0, 4)] = 1; });
+        var sel = $('dashAno'), atual = sel.value; sel.textContent = '';
+        Object.keys(anos).sort().reverse().forEach(function (a) { sel.appendChild(el('option', { value: a, text: a })); });
+        sel.appendChild(el('option', { value: '', text: 'Todos os anos' }));
+        sel.value = carregou.anoEscolhido && (atual === '' || anos[atual]) ? atual : Object.keys(anos).sort().pop();
+        carregou.anoEscolhido = true;
         $('dashMsg').textContent = 'Atualizado em ' + r.geradoEm;
-        desenharChips(meses); $('dashTopo').hidden = $('dashGraficos').hidden = false; desenharDashboard();
+        desenharChips(); $('dashTopo').hidden = $('dashGraficos').hidden = false; desenharDashboard();
       })
       .withFailureHandler(function (e) { $('dashAtualizar').disabled = false; $('dashMsg').textContent = 'Falha ao ler: ' + e.message; })
-      .api_dashboard();
+      .api_historico();
   }
-  function desenharChips(meses) {
+  function desenharChips() {
     var box = $('dashMeses'); box.textContent = '';
-    meses.forEach(function (m) {
+    mesesDoAno().forEach(function (m) {
       var cb = el('input', { type: 'checkbox', 'data-mes': m });
       cb.checked = mesesSel[m];
       cb.addEventListener('change', function () { mesesSel[m] = cb.checked; marcarChips(); desenharDashboard(); });
-      box.appendChild(el('label', { class: 'chip' + (cb.checked ? '' : ' off') }, [cb, nomeMes(m)]));
+      box.appendChild(el('label', { class: 'chip' + (cb.checked ? '' : ' off') }, [cb, $('dashAno').value ? m.substring(4, 6) : nomeMes(m)]));
     });
   }
   function marcarChips() {
@@ -1067,49 +1083,67 @@
     var p = (atual - anterior) / anterior * 100;
     return (p > 0 ? '▲ ' : p < 0 ? '▼ ' : '') + Math.abs(p).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
   }
+  /** Soma por mês (e por operadora/tipo) das linhas do histórico, respeitando o filtro de Roaming. */
+  function agregarHist() {
+    var roaming = $('dashRoaming').checked, meses = {};
+    hist.forEach(function (l) {
+      if (!roaming && (l.tipoBrisa === 'ROAMING' || l.tipoParceiro === 'ROAMING')) return;
+      var m = meses[l.periodo] || (meses[l.periodo] = { emissao: 0, recebimento: 0, bkReceber: 0, bkPagar: 0, ops: {}, tipos: {} });
+      m.emissao = soma2(m.emissao, l.receber); m.recebimento = soma2(m.recebimento, l.pagar);
+      m.bkReceber = soma2(m.bkReceber, l.bkReceber); m.bkPagar = soma2(m.bkPagar, l.bkPagar);
+      [['ops', l.operadora], ['tipos', l.tipoBrisa]].forEach(function (par) {
+        var a = m[par[0]][par[1] || '—'] || (m[par[0]][par[1] || '—'] = { emissao: 0, recebimento: 0 });
+        a.emissao = soma2(a.emissao, l.receber); a.recebimento = soma2(a.recebimento, l.pagar);
+      });
+    });
+    return meses;
+  }
 
   function desenharDashboard() {
-    if (!dash) return;
-    var todos = Object.keys(dash.meses).sort();
-    var meses = todos.filter(function (m) { return mesesSel[m]; });
-    var emi = 0, rec = 0, cham = 0, min = 0, ops = {}, tipos = {};
+    if (!hist) return;
+    var base = agregarHist(), todos = Object.keys(base).sort();
+    var meses = mesesDoAno().filter(function (m) { return mesesSel[m] && base[m]; });
+    var emi = 0, rec = 0, bkR = 0, bkP = 0, ops = {}, tipos = {};
     meses.forEach(function (m) {
-      var d = dash.meses[m]; emi += d.emissao; rec += d.recebimento; cham += d.chamadas; min += d.minutos;
+      var d = base[m]; emi = soma2(emi, d.emissao); rec = soma2(rec, d.recebimento); bkR = soma2(bkR, d.bkReceber); bkP = soma2(bkP, d.bkPagar);
       [[ops, d.ops], [tipos, d.tipos]].forEach(function (par) {
         Object.keys(par[1]).forEach(function (k) {
           var a = par[0][k] || (par[0][k] = { emissao: 0, recebimento: 0 });
-          a.emissao += par[1][k].emissao; a.recebimento += par[1][k].recebimento;
+          a.emissao = soma2(a.emissao, par[1][k].emissao); a.recebimento = soma2(a.recebimento, par[1][k].recebimento);
         });
       });
     });
-    var saldo = Math.round((emi - rec) * 100) / 100;
+    var saldo = soma2(emi, -rec), saldoBk = soma2(bkR, -bkP);
     // Variação do último mês escolhido contra o mês anterior que existe no histórico.
-    var ult = meses[meses.length - 1], ant = ult ? todos[todos.indexOf(ult) - 1] : null;
-    var varTxt = function (campo) { return ult && ant ? nomeMes(ult) + ': ' + variacao(dash.meses[ult][campo], dash.meses[ant][campo]) + ' vs ' + nomeMes(ant) : ''; };
+    // Mês ainda sem valor na planilha (ex.: mês corrente) não entra na comparação.
+    var temValor = function (m) { return base[m] && (base[m].emissao || base[m].recebimento); };
+    var comValor = meses.filter(temValor), ult = comValor[comValor.length - 1];
+    var ant = ult ? todos.slice(0, todos.indexOf(ult)).filter(temValor).pop() : null;
+    var varTxt = function (campo) { return ult && ant ? ' · ' + nomeMes(ult) + ': ' + variacao(base[ult][campo], base[ant][campo]) + ' vs ' + nomeMes(ant) : ''; };
     var kpi = function (rotulo, icoId, icoFundo, icoCor, valor, sub) {
       return el('div', { class: 'card kpi' }, [el('div', { class: 'rot' }, [el('span', { class: 'ico', style: 'background:' + icoFundo + ';color:' + icoCor }, [icone(icoId)]), rotulo]),
         el('span', { class: 'val', text: valor }), el('div', { class: 'rodape-kpi', text: sub })]);
     };
     var k = $('dashKpis'); k.textContent = '';
-    k.appendChild(kpi('A receber', 'i-up', 'var(--laranja-bg)', 'var(--laranja)', brl(emi), 'emissão · brisanet credora' + (varTxt('emissao') ? ' · ' + varTxt('emissao') : '')));
-    k.appendChild(kpi('A pagar', 'i-dn', 'var(--azul-bg)', 'var(--azul)', brl(rec), 'recebimento · brisanet devedora' + (varTxt('recebimento') ? ' · ' + varTxt('recebimento') : '')));
-    k.appendChild(kpi('Saldo', 'i-balanca', 'var(--ok-bg)', 'var(--ok)', brl(saldo), saldo > 0 ? '▲ a favor da brisanet' : saldo < 0 ? '▼ a pagar pela brisanet' : 'zerado'));
-    k.appendChild(kpi('Tráfego', 'i-fone', 'var(--fundo)', 'var(--texto)', cham.toLocaleString('pt-BR'), 'chamadas · ' + min.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' minutos'));
+    k.appendChild(kpi('Detraf a receber', 'i-up', 'var(--laranja-bg)', 'var(--laranja)', brl(emi), 'Detraf Brisanet' + varTxt('emissao')));
+    k.appendChild(kpi('Detraf a pagar', 'i-dn', 'var(--azul-bg)', 'var(--azul)', brl(rec), 'Detraf Relacionada' + varTxt('recebimento')));
+    k.appendChild(kpi('Saldo do Detraf', 'i-balanca', 'var(--ok-bg)', 'var(--ok)', brl(saldo), saldo > 0 ? '▲ a favor da brisanet' : saldo < 0 ? '▼ a pagar pela brisanet' : 'zerado'));
+    k.appendChild(kpi('Saldo do Bill & Keep', 'i-balanca', 'var(--fundo)', 'var(--texto)', brl(saldoBk), 'a receber ' + brl(bkR) + ' · a pagar ' + brl(bkP)));
 
     legenda($('legMensal')); legenda($('legOp')); legenda($('legTipo'));
-    var rot = meses.map(nomeMes), v1 = meses.map(function (m) { return dash.meses[m].emissao; }), v2 = meses.map(function (m) { return dash.meses[m].recebimento; });
+    var rot = meses.map(nomeMes), v1 = meses.map(function (m) { return base[m].emissao; }), v2 = meses.map(function (m) { return base[m].recebimento; });
     if (meses.length) graficoColunas($('gMensal'), meses, rot, v1, v2); else { $('gMensal').textContent = ''; $('gMensal').appendChild(vazio('Escolha ao menos um mês.')); }
 
     var tb = el('tbody');
     meses.forEach(function (m, i) {
-      var d = dash.meses[m];
+      var d = base[m];
       tb.appendChild(el('tr', {}, [el('td', { text: nomeMes(m) }),
         el('td', { class: 'num', text: brl(d.emissao) }), el('td', { class: 'num', text: variacao(d.emissao, i ? v1[i - 1] : null) }),
         el('td', { class: 'num', text: brl(d.recebimento) }), el('td', { class: 'num', text: variacao(d.recebimento, i ? v2[i - 1] : null) }),
         el('td', { class: 'num', text: brl(d.emissao - d.recebimento) }),
-        el('td', { class: 'num', text: d.chamadas.toLocaleString('pt-BR') }), el('td', { class: 'num', text: d.minutos.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) })]));
+        el('td', { class: 'num', text: brl(d.bkReceber) }), el('td', { class: 'num', text: brl(d.bkPagar) })]));
     });
-    var cab = ['Mês', 'A receber', 'Var.', 'A pagar', 'Var.', 'Saldo', 'Chamadas', 'Minutos'].map(function (h, i) { return el('th', { class: i ? 'num' : '', text: h }); });
+    var cab = ['Mês', 'A receber', 'Var.', 'A pagar', 'Var.', 'Saldo', 'B&K a receber', 'B&K a pagar'].map(function (h, i) { return el('th', { class: i ? 'num' : '', text: h }); });
     $('tMensal').textContent = '';
     $('tMensal').appendChild(el('table', {}, [el('thead', {}, [el('tr', {}, cab)]), tb]));
 
@@ -1118,6 +1152,9 @@
     graficoBarras($('gOp'), no, no.map(function (x) { return ops[x].emissao; }), no.map(function (x) { return ops[x].recebimento; }), 'A receber e a pagar por operadora');
     graficoBarras($('gTipo'), nt, nt.map(function (x) { return tipos[x].emissao; }), nt.map(function (x) { return tipos[x].recebimento; }), 'A receber e a pagar por tipo de serviço');
   }
+
+  var tResize = null;
+  window.addEventListener('resize', function () { clearTimeout(tResize); tResize = setTimeout(function () { if (!$('vPainel').hidden) desenharDashboard(); }, 200); });
 
   // ---- pendências, últimos lançamentos, usuário e versão
   function carregarPainel() {
@@ -1134,7 +1171,7 @@
 
         var lista = el('ul', { class: 'linha-tempo' });
         r.bkPendentes.forEach(function (p) {
-          lista.appendChild(el('li', {}, [el('b', { text: 'B&K ' + p.operadora + ' ' + nomeMes(p.periodo) }), el('small', { text: 'Falta ' + p.falta + ' (SMP → SMP). K/L do Controle não foram calculados.' })]));
+          lista.appendChild(el('li', {}, [el('b', { text: 'B&K ' + p.operadora + ' ' + nomeMes(p.periodo) }), el('small', { text: 'Falta ' + p.falta + ' (SMP → SMP). As colunas de Bill & Keep do Controle ainda não foram calculadas.' })]));
         });
         r.faltantes.forEach(function (f) {
           lista.appendChild(el('li', {}, [el('b', { text: f.operadora + ' ' + f.tipoBrisa + ' → ' + f.tipoParceiro + ' · ' + (f.direcao === 'EMISSAO' ? 'Emissão' : 'Recebimento') }),
@@ -1340,7 +1377,7 @@
     var bp = $('bkPend'); bp.textContent = '';
     pend.forEach(function (x) {
       bp.appendChild(el('div', { class: 'alerta aviso' }, [icone('i-relogio'), el('div', {}, [el('b', { text: 'B&K ' + x.operadora + ' pendente' }),
-        el('p', { text: 'Falta ' + x.falta + ' (SMP → SMP) em ' + nomeMes(x.periodo) + '. K/L do Controle só são preenchidos quando os dois lados estiverem aprovados.' })])]));
+        el('p', { text: 'Falta ' + x.falta + ' (SMP → SMP) em ' + nomeMes(x.periodo) + '. As colunas de Bill & Keep do Controle só são preenchidas quando os dois lados estiverem aprovados.' })])]));
     });
 
     var cards = $('bkCards'); cards.textContent = '';

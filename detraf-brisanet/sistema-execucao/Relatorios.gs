@@ -296,3 +296,45 @@ function Rel_lerLog(limite) {
   var total = aba.getLastRow() - 1, n = Math.min(total, limite), ini = aba.getLastRow() - n + 1;
   return { linhas: Rel_linhasLog(aba.getRange(ini, 1, n, LOG_CAB.length).getValues(), Rel_fmtData()), total: total };
 }
+
+// ---- Histórico do Painel (aba Controle, somente leitura) ---------------------------
+// Fonte dos gráficos do Painel: a aba "Controle - DETRAF E DEROAM" (tem os meses anteriores ao sistema).
+// I = Detraf brisanet (a receber) · J = Detraf relacionada (a pagar, negativo)
+// K = Bill & Keep brisanet (a receber) · L = Bill & Keep relacionada (a pagar, negativo).
+// Uma linha por período × operadora × tipo; linhas de total do mês (C vazio) ficam de fora.
+
+/** Período AAAAMM da linha: G quando tem 6 dígitos; senão ano de G + mês por extenso de H (ex.: G "2026011"). */
+function Rel_periodoControle(g, h) {
+  var s = String(g === null || g === undefined ? '' : g).replace(/\.0+$/, '').trim();
+  if (/^\d{6}$/.test(s)) return s;
+  var ano = s.substring(0, 4), mes = MESES_PT.map(Controle_norm).indexOf(Controle_norm(h)) + 1;
+  if (!/^\d{4}$/.test(ano) || mes < 1) return '';
+  return ano + (mes < 10 ? '0' : '') + mes;
+}
+
+function Rel_valorControle(v) {
+  var n = Modelo_numeroBR(String(v).replace(/R\$/g, ''));
+  return isNaN(n) ? 0 : Math.round(n * 100) / 100;     // 1e-06 da planilha vira 0
+}
+
+/** Linhas A:L do Controle → [{periodo, operadora, tipoBrisa, tipoParceiro, receber, pagar, bkReceber, bkPagar}] (positivos). */
+function Rel_historicoControle(valores) {
+  var out = [];
+  valores.forEach(function (r) {
+    var op = Controle_norm(r[2]);
+    if (!op || op === 'RELACIONADA') return;
+    var p = Rel_periodoControle(r[6], r[7]);
+    if (!p) return;
+    out.push({ periodo: p, operadora: op, tipoBrisa: Controle_norm(r[1]), tipoParceiro: Controle_norm(r[3]),
+      receber: Math.abs(Rel_valorControle(r[8])), pagar: Math.abs(Rel_valorControle(r[9])),
+      bkReceber: Math.abs(Rel_valorControle(r[10])), bkPagar: Math.abs(Rel_valorControle(r[11])) });
+  });
+  return out;
+}
+
+function Rel_lerHistoricoControle() {
+  var aba = Persist_controle().getSheetByName(Config_obter('ABA_CONTROLE'));
+  if (!aba) throw new Error("Aba '" + Config_obter('ABA_CONTROLE') + "' não existe na planilha de Controle.");
+  if (aba.getLastRow() < CTRL_PRIM) return [];
+  return Rel_historicoControle(aba.getRange(CTRL_PRIM, 1, aba.getLastRow() - CTRL_PRIM + 1, 12).getValues());
+}

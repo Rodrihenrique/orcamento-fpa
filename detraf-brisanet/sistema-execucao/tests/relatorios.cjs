@@ -1,7 +1,7 @@
 // Testes de Relatorios.gs (parte pura) sem Apps Script. Uso: node tests/relatorios.cjs
 const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
 const ctx = vm.createContext({ console });
-['Modelo.gs', 'Calculo.gs', 'BillKeep.gs', 'Persistencia.gs', 'Relatorios.gs'].forEach(f =>
+['Modelo.gs', 'Calculo.gs', 'BillKeep.gs', 'Persistencia.gs', 'Controle.gs', 'Relatorios.gs'].forEach(f =>
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
 // Api_linhaEot vive em Api.gs; carrega só a função.
 vm.runInContext(`function Api_linhaEot(e) { return { eot: e.eot, operadora: e.operadora, uf: e.uf, tipo: e.tipo, mapeada: e.mapeada,
@@ -120,6 +120,19 @@ t('log: ignora linhas vazias e devolve a mais recente primeiro', () => {
             ['2026-12-02 10:00', 'a@x', 'APROVAR', 'L1', 'f.csv', 'h', 'GRAVADO', '', '0.6.0']];
   const g = JSON.parse(run('JSON.stringify(Rel_linhasLog(lg))'));
   assert.deepStrictEqual(g.map(x => x.acao), ['APROVAR', 'CONFERIR']);
+});
+
+t('histórico do Controle: ignora total do mês, corrige G "2026011" pelo mês de H, valores positivos', () => {
+  ctx.hc = [
+    [null, null, null, null, null, null, 202605, 'MAIO', 244586.77, -1630456.33, 23321.79, -4451.83],
+    ['BRISANET', 'SMP', 'CLARO', 'SMP', 'B&K', '', 202605, 'MAIO', 34794.35, -21945.89, 8964.28, -1785.33],
+    ['BRISANET', 'SMP', 'TIM', 'SMS', '-', '', '2026011', 'NOVEMBRO', 736.54, 1e-06, 'R$ 0,00', 0],
+    ['BRISANET', 'STFC', 'OI', 'STFC', '-', '', 'xx', 'MÊS?', 1, -1, 0, 0]
+  ];
+  const h = JSON.parse(run('JSON.stringify(Rel_historicoControle(hc))'));
+  assert.strictEqual(h.length, 2);
+  assert.deepStrictEqual(h[0], { periodo: '202605', operadora: 'CLARO', tipoBrisa: 'SMP', tipoParceiro: 'SMP', receber: 34794.35, pagar: 21945.89, bkReceber: 8964.28, bkPagar: 1785.33 });
+  assert.strictEqual(h[1].periodo, '202611'); assert.strictEqual(h[1].pagar, 0); assert.strictEqual(h[1].bkReceber, 0);
 });
 
 console.log(`\n${ok} testes de relatórios passaram`);

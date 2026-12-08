@@ -328,3 +328,13 @@ function api_log() {
     return { ok: false, erro: e.message };
   }
 }
+
+/** Painel: histórico mensal da aba Controle (I, J, K, L), inclusive meses anteriores ao sistema. Só lê. */
+function api_historico() {
+  try {
+    Api_exigirAutorizado();
+    return { ok: true, linhas: Rel_lerHistoricoControle(), geradoEm: Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') };
+  } catch (e) {
+    return { ok: false, erro: e.message };
+  }
+}
