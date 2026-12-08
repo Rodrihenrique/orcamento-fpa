@@ -374,4 +374,19 @@ t('Contestação da relacionada: O negativo e P; valor digitado à mão no Contr
   assert.ok(Array.from(ctx.pl.encontro.depois).length > 0);
 });
 
+t('Contestação sem protocolo (tela nova): gera SIS-AAAAMM-NNNN e data de início; edição mantém protocolo, data e CDR', () => {
+  const dados = ct({ protocolo: undefined, dataInicio: undefined, operadora: 'TIM', tipoBrisa: 'STFC', tipoParceiro: 'SMP', valor: 40, retencao: 'Não' });
+  delete dados.protocolo; delete dados.dataInicio;
+  const p1 = conferir('REGISTRAR', dados), p2 = conferir('REGISTRAR', dados);
+  assert.strictEqual(p1.nova.protocolo, 'SIS-202610-0001'); assert.strictEqual(p2.nova.protocolo, p1.nova.protocolo);   // conferir e gravar geram o mesmo
+  assert.ok(p1.nova.dataInicio);                                                    // data de hoje (Utilities é simulado no teste)
+  gravar('REGISTRAR', dados, true);
+  assert.strictEqual(B.g.filter(l => l[1] === 'SIS-202610-0001').length, 1);                  // vai para a aba BAs com o protocolo interno
+  assert.strictEqual(conferir('REGISTRAR', dados).nova.protocolo, 'SIS-202610-0002');
+  const reg = sistema.getSheetByName('Contestacoes').g.slice(1).filter(l => l[3] === 'SIS-202610-0001' && l[2] === 'ATIVO')[0];
+  const pe = conferir('ATUALIZAR', { id: reg[0], lado: 'BRISANET', operadora: 'TIM', tipoBrisa: 'STFC', tipoParceiro: 'SMP', periodo: '202610', valor: 55, retencao: 'Não', situacao: 'VÁLIDA', obs: 'x' });
+  assert.strictEqual(pe.erros.length, 0, JSON.stringify(pe.erros));
+  assert.strictEqual(pe.nova.protocolo, 'SIS-202610-0001'); assert.strictEqual(pe.nova.dataInicio, reg[5]); assert.strictEqual(pe.nova.valor, 55);
+});
+
 console.log('\n' + ok + ' testes de persistência passaram');

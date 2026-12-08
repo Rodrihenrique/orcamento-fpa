@@ -75,6 +75,7 @@ Reproduz as fórmulas do Controle (conferido contra 140 linhas reais de 202605�
 - O sistema **não grava Q–T** (são fórmulas da planilha); só calcula para conferência e mostra a diferença se a planilha divergir.
 - Cadastro: cada contestação vira registro versionado na aba `Contestacoes` (planilha do sistema). Lado BRISANET grava M (positivo) e N; lado RELACIONADA grava O (negativo) e P. Valor da célula = soma das contestações com retenção "Sim" da linha; se nenhuma tem, soma de todas com N/P = "Não". Mistura gera aviso. CANCELADA sai da soma (histórico fica).
 - A aba `BAs de Contestação` do Controle recebe/atualiza a linha do protocolo (só lado BRISANET).
+- Formulário (08/12/2026): Período (mês do Controle onde a contestação é lançada), quem contesta, linha, valor, retenção, situação e observação. Sem protocolo, datas e CDR na tela: o cadastro gera o protocolo interno `SIS-AAAAMM-NNNN` (sequência do mês) e a data de início = dia do cadastro; a edição mantém protocolo, datas e CDR da versão anterior.
 - Travas: protocolo repetido = erro; linha do mês ausente no Controle = erro; valor digitado à mão em M–P que vai ser trocado = aviso "li e aceito"; protocolo já existente na aba BAs = aviso.
 
 ## Testes

@@ -96,6 +96,23 @@ function Contest_ler() {
   return { aba: aba, dados: dados, lista: dados.map(Contest_daLinha) };
 }
 
+/**
+ * Protocolo interno para contestação cadastrada sem protocolo (a tela não pede mais o protocolo, 08/12/2026):
+ * SIS-AAAAMM-NNNN, sequência por mês contando os ids já registrados. Determinístico entre conferir e gravar.
+ */
+function Contest_protocoloInterno(lista, periodo) {
+  var pref = 'SIS-' + periodo + '-', ids = {};
+  (lista || []).forEach(function (c) { if (String(c.protocolo || '').indexOf(pref) === 0) ids[c.id] = 1; });
+  return pref + ('0000' + (Object.keys(ids).length + 1)).slice(-4);
+}
+
+/** Na edição, campo que a tela não manda (protocolo, datas, CDR) fica com o valor da versão anterior. */
+function Contest_mesclar(anterior, dados) {
+  var x = JSON.parse(JSON.stringify(anterior));
+  Object.keys(dados || {}).forEach(function (k) { if (k !== 'id' && k !== 'motivo' && dados[k] !== undefined && dados[k] !== null) x[k] = dados[k]; });
+  return x;
+}
+
 function Contest_ativas(lista) { return lista.filter(function (c) { return c.status === 'ATIVO'; }); }
 
 // ---- Plano (NÃO grava) ----------------------------------------------------------
@@ -117,13 +134,15 @@ function Contest_planejar(acao, dados, d, lidos, basVals) {
   var erros = [], avisos = [], ativas = Contest_ativas(lidos.lista), anterior = null, nova;
   if (acao === 'REGISTRAR') {
     nova = Contest_normalizar(dados);
+    if (!nova.protocolo && /^\d{6}$/.test(nova.periodo)) nova.protocolo = Contest_protocoloInterno(lidos.lista, nova.periodo);
+    if (!nova.dataInicio) nova.dataInicio = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy');
     nova.id = 'CT-' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMddHHmmss') + '-' + ('00000' + Math.floor(Math.random() * 1e6)).slice(-6); nova.versao = 1;
     if (ativas.some(function (c) { return Controle_norm(c.protocolo) === Controle_norm(nova.protocolo) && c.lado === nova.lado; }))
       erros.push({ codigo: 'CONTEST_DUPLICADA', mensagem: 'O protocolo ' + nova.protocolo + ' já está cadastrado. Use "Editar" nele.' });
   } else {
     anterior = ativas.filter(function (c) { return c.id === String(dados.id); })[0];
     if (!anterior) return { erros: [{ codigo: 'CONTEST_INEXISTENTE', mensagem: 'Contestação ' + dados.id + ' não encontrada (ou já substituída).' }], avisos: [], celulas: [] };
-    nova = acao === 'CANCELAR' ? JSON.parse(JSON.stringify(anterior)) : Contest_normalizar(dados);
+    nova = acao === 'CANCELAR' ? JSON.parse(JSON.stringify(anterior)) : Contest_normalizar(Contest_mesclar(anterior, dados));
     nova.id = anterior.id; nova.versao = anterior.versao + 1;
     if (acao === 'CANCELAR') { nova.situacao = 'CANCELADA'; nova.obs = (anterior.obs ? anterior.obs + ' | ' : '') + 'Cancelada: ' + (dados.motivo || ''); }
     if (acao === 'CANCELAR' && !String(dados.motivo || '').trim()) erros.push({ codigo: 'CONTEST_SEM_MOTIVO', mensagem: 'Informe o motivo do cancelamento.' });
