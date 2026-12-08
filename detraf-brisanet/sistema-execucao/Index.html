@@ -286,6 +286,19 @@
   .abas.pilulas button { border: 1px solid #D4D4D2; border-radius: 999px; padding: 6px 16px; margin: 0; background: #fff; }
   .abas.pilulas button.ativo { background: var(--laranja); border-color: var(--laranja); color: #fff; }
   .abas.pilulas button.ativo .qt { background: rgba(255,255,255,.25); color: #fff; }
+  .sanfona > .card-cab { cursor: pointer; user-select: none; }
+  .sanfona > .card-cab:hover { background: #FCFBFA; }
+  .sanfona > .card-cab:focus-visible { outline: 2px solid var(--laranja); outline-offset: -2px; }
+  .sanfona .dir { display: flex; align-items: center; gap: 14px; }
+  .sanfona .bruto { min-width: 130px; text-align: right; font-size: 12px; color: var(--suave); }
+  .sanfona .bruto b { display: block; font-size: 15px; color: var(--titulo); font-variant-numeric: tabular-nums; }
+  .sanfona .seta { width: 20px; height: 20px; fill: none; stroke: var(--suave); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+  .sanfona.aberta .seta { transform: rotate(180deg); }
+  .sanfona:not(.aberta) > .card-cab { border-bottom: 0; }
+  .sanfona:not(.aberta) > .sanfona-corpo { display: none; }
+  .dev-barra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .dev-barra .abas.pilulas { margin-bottom: 0; }
+  .dev-barra .espaco { flex: 1; }
   .dev-tot { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid var(--borda); }
   .dev-tot div { padding: 12px 20px; border-right: 1px solid var(--borda); }
   .dev-tot div:last-child { border-right: 0; }
@@ -534,7 +547,12 @@
       <button type="button" id="devAtualizar" class="btn btn-sec" style="align-self:flex-end"><svg><use href="#i-refresh"/></svg>Atualizar</button>
       <span id="devMsg" class="contador" role="status"></span>
     </div>
-    <div class="abas pilulas" id="devProv"></div>
+    <div class="dev-barra">
+      <div class="abas pilulas" id="devProv"></div>
+      <span class="espaco"></span>
+      <button type="button" class="btn btn-sec" id="devAbrirTodos">Expandir todos</button>
+      <button type="button" class="btn btn-sec" id="devFecharTodos">Recolher todos</button>
+    </div>
     <div id="devBlocos"></div>
   </div>
 </section>
@@ -1381,7 +1399,10 @@
   // ======================= Relatórios › Histórico do Devedor =======================
   // Lê a planilha "DETRAF Devedor" (uma aba por mês, AAAAMM). Somente leitura: api_devedor devolve os blocos
   // de cada provedor como estão na planilha, somados por CN × Tarifa Aplicável, e a linha de total da planilha.
-  var devDados = null, devProvSel = '';
+  var devDados = null, devProvSel = '', devAbertos = {};   // devAbertos[provedor|titulo] = true quando o bloco está expandido
+  function devBlocosAtuais() { var p = devDados ? devDados.resumo.provedores.filter(function (x) { return x.nome === devProvSel; })[0] : null; return p ? p.blocos : []; }
+  $('devAbrirTodos').addEventListener('click', function () { devBlocosAtuais().forEach(function (b) { devAbertos[devProvSel + '|' + b.titulo] = true; }); desenharDevedor(); });
+  $('devFecharTodos').addEventListener('click', function () { devBlocosAtuais().forEach(function (b) { devAbertos[devProvSel + '|' + b.titulo] = false; }); desenharDevedor(); });
   var REL_DESC = { sist: $('relDesc').textContent,
     dev: 'Meses já lançados na planilha DETRAF Devedor (uma aba por mês). Cada provedor com os seus blocos, na ordem da planilha, somados por CN e tarifa. Somente leitura.' };
   Array.prototype.forEach.call(document.querySelectorAll('#relAbas button'), function (b) {
@@ -1439,11 +1460,19 @@
       conf = Math.abs(dif) < 0.01 && Math.abs(difCh) < 0.5 ? badge('b-ok', 'Soma confere com a linha de total da planilha')
         : badge('b-aviso', 'Linha de total da planilha: ' + brl(b.planilha.bruto) + ' · diferença ' + fmt2(dif));
     }
-    var c = el('div', { class: 'card mb' }, [el('div', { class: 'card-cab' }, [
-      el('div', {}, [el('h3', { text: b.titulo }), el('span', { class: 'sub', text: b.linhas.toLocaleString('pt-BR') + ' linhas na aba · resumido em ' + b.porCn.length + ' combinações de CN × tarifa' })]), conf])]);
+    var chave = devProvSel + '|' + b.titulo, aberta = !!devAbertos[chave];
+    var cabeca = el('div', { class: 'card-cab', role: 'button', tabindex: '0', 'aria-expanded': aberta ? 'true' : 'false' }, [
+      el('div', {}, [el('h3', { text: b.titulo }), el('span', { class: 'sub', text: b.linhas.toLocaleString('pt-BR') + ' linhas na aba · resumido em ' + b.porCn.length + ' combinações de CN × tarifa' })]),
+      el('div', { class: 'dir' }, [conf, el('div', { class: 'bruto' }, ['Valor Bruto', el('b', { text: brl(t.bruto) })]), icone('i-seta')])]);
+    cabeca.lastChild.lastChild.setAttribute('class', 'seta');
+    var c = el('div', { class: 'card mb sanfona' + (aberta ? ' aberta' : '') }, [cabeca]);
+    var alternar = function () { devAbertos[chave] = !c.classList.contains('aberta'); c.classList.toggle('aberta', devAbertos[chave]); cabeca.setAttribute('aria-expanded', devAbertos[chave] ? 'true' : 'false'); };
+    cabeca.addEventListener('click', alternar);
+    cabeca.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); } });
+    var corpoS = el('div', { class: 'sanfona-corpo' }); c.appendChild(corpoS);
     var tot = [['Chamadas', fmtInt(t.chamadas)], ['Duração em Minutos', fmtMin(t.minutos)], ['Valor Líquido', fmt2(t.liquido)],
       ['Valor COFINS e PIS/PASEP', fmt2(t.pisCofins)], ['Valor ICMS', fmt2(t.icms)], ['Valor Bruto', fmt2(t.bruto)]];
-    c.appendChild(el('div', { class: 'dev-tot' }, tot.map(function (x) { return el('div', {}, [el('span', { text: x[0] }), el('b', { text: x[1] })]); })));
+    corpoS.appendChild(el('div', { class: 'dev-tot' }, tot.map(function (x) { return el('div', {}, [el('span', { text: x[0] }), el('b', { text: x[1] })]); })));
     var cab = ['CN', 'Tarifa Aplicável', 'Chamadas', 'Duração em Minutos', 'Valor Líquido', 'Valor COFINS e PIS/PASEP', 'Valor ICMS', 'Valor Bruto'];
     var corpo = el('tbody');
     b.porCn.forEach(function (x) {
@@ -1454,7 +1483,7 @@
     if (!b.porCn.length) corpo.appendChild(linhaVazia(8, 'Bloco sem linhas.'));
     var rod = el('tfoot', {}, [el('tr', {}, [el('td', { text: 'Total do bloco', colspan: 2 }), el('td', { class: 'num', text: fmtInt(t.chamadas) }), el('td', { class: 'num', text: fmtMin(t.minutos) }),
       el('td', { class: 'num', text: fmt2(t.liquido) }), el('td', { class: 'num', text: fmt2(t.pisCofins) }), el('td', { class: 'num', text: fmt2(t.icms) }), el('td', { class: 'num', text: fmt2(t.bruto) })])]);
-    c.appendChild(el('div', { class: 'tabela-wrap' }, [el('table', {}, [el('thead', {}, [el('tr', {}, cab.map(function (h, i) { return el('th', { class: i ? 'num' : '', text: h }); }))]), corpo, rod])]));
+    corpoS.appendChild(el('div', { class: 'tabela-wrap' }, [el('table', {}, [el('thead', {}, [el('tr', {}, cab.map(function (h, i) { return el('th', { class: i ? 'num' : '', text: h }); }))]), corpo, rod])]));
     return c;
   }
 
