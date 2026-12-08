@@ -617,7 +617,8 @@
       <fieldset><legend>Identificação</legend>
         <label class="campo"><span>Período (mês do lançamento)</span><select id="cfPeriodo"></select></label>
         <label class="campo"><span>Quem contesta</span><select id="cfLado"><option value="BRISANET">Brisanet</option><option value="RELACIONADA">Relacionada</option></select></label>
-        <label class="campo largo"><span>Linha do Controle</span><select id="cfLinha"></select></label>
+        <label class="campo"><span>Linha do Controle</span><select id="cfLinha"></select></label>
+        <label class="campo"><span>Protocolo (opcional)</span><input id="cfProtocolo" type="text" placeholder="vazio = SIS-AAAAMM-NNNN"></label>
       </fieldset>
       <fieldset><legend>Valor e situação</legend>
         <label class="campo"><span>Valor contestado (R$)</span><input id="cfValor" type="text" placeholder="1.995,79"></label>
@@ -1604,6 +1605,7 @@
     ctDados.periodos.forEach(function (p) { sp.appendChild(el('option', { value: p, text: nomeMes(p) })); });
     sp.value = ctDados.periodos.indexOf(v.periodo) !== -1 ? v.periodo : ctDados.periodo;
     preencherLinhasContest(c);
+    $('cfProtocolo').value = v.protocolo || '';
     $('cfLado').value = v.lado; $('cfValor').value = v.valor ? fmt2(v.valor) : '';
     $('cfRetencao').value = /^sim$/i.test(v.retencao) ? 'Sim' : 'Não'; $('cfSituacao').value = v.situacao || 'EM ESPERA';
     $('cfObs').value = v.obs || ''; $('cfMotivo').value = '';
@@ -1628,9 +1630,9 @@
     var l = linhasContest()[Number($('cfLinha').value)] || {};
     var valor = String($('cfValor').value).replace(/R\$|\s/g, '');
     if (valor.indexOf(',') !== -1) valor = valor.replace(/\./g, '').replace(',', '.');
-    // Protocolo, datas e CDR não estão na tela: o servidor gera o protocolo interno (SIS-AAAAMM-NNNN) e a data de início
-    // no cadastro, e mantém os valores anteriores na edição.
-    return { id: ctId, motivo: $('cfMotivo').value, lado: $('cfLado').value,
+    // Protocolo é opcional: vazio no cadastro = o servidor gera SIS-AAAAMM-NNNN; vazio na edição = mantém o anterior.
+    // Datas e CDR não estão na tela: data de início = dia do cadastro; na edição ficam os valores anteriores.
+    return { id: ctId, motivo: $('cfMotivo').value, lado: $('cfLado').value, protocolo: String($('cfProtocolo').value).trim() || undefined,
       operadora: l.operadora, tipoBrisa: l.tipoBrisa, tipoParceiro: l.tipoParceiro, periodo: $('cfPeriodo').value, valor: valor,
       retencao: $('cfRetencao').value, situacao: $('cfSituacao').value, obs: $('cfObs').value };
   }
