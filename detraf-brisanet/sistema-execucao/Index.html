@@ -299,6 +299,27 @@
   .dev-barra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
   .dev-barra .abas.pilulas { margin-bottom: 0; }
   .dev-barra .espaco { flex: 1; }
+  .form-ct { padding: 16px 20px 4px; display: grid; gap: 18px; }
+  .form-ct fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; }
+  .form-ct legend { font-size: 12px; font-weight: 800; color: var(--titulo); padding: 0; margin-bottom: 10px; }
+  .form-ct .campo input, .form-ct .campo select { width: 100%; box-sizing: border-box; }
+  .form-ct .largo { grid-column: span 2; } .form-ct .inteiro { grid-column: 1 / -1; }
+  @media (max-width: 1100px) { .form-ct fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .ct-cont { display: flex; flex-direction: column; gap: 3px; align-items: flex-end; }
+  .ct-cont div { white-space: nowrap; font-size: 12.5px; }
+  .ct-cont small { color: var(--suave); font-size: 11px; margin-right: 4px; }
+  .ct-status { display: flex; gap: 6px; flex-wrap: wrap; }
+  tr.ct-sub td { background: #FAFAF9; font-size: 12.5px; color: var(--suave); border-top: 1px dashed var(--borda); }
+  tr.ct-sub td.num { color: var(--titulo); font-weight: 800; }
+  tr.ct-dif td { background: #FFF7E6; }
+  td.riscado { color: var(--suave); text-decoration: line-through; }
+  .ct-total { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  table.ct-tab { table-layout: fixed; }
+  table.ct-tab td { overflow: hidden; text-overflow: ellipsis; }
+  .ct-total div { padding: 14px 20px; border-right: 1px solid var(--borda); }
+  .ct-total div:last-child { border-right: 0; background: var(--laranja-bg); border-radius: 0 var(--raio) var(--raio) 0; }
+  .ct-total span { display: block; font-size: 11px; font-weight: 700; color: var(--suave); text-transform: uppercase; letter-spacing: .04em; }
+  .ct-total b { font-size: 17px; color: var(--titulo); font-variant-numeric: tabular-nums; }
   .dev-tot { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid var(--borda); }
   .dev-tot div { padding: 12px 20px; border-right: 1px solid var(--borda); }
   .dev-tot div:last-child { border-right: 0; }
@@ -592,20 +613,26 @@
   <div class="grade g4 mb" id="ctKpis"></div>
   <div class="card mb" id="ctForm" hidden>
     <div class="card-cab"><h3 id="ctFormTit">Nova contestação</h3><button type="button" class="btn btn-fant btn-sm" id="ctFechar">Fechar</button></div>
-    <div class="filtros" style="border-bottom:0">
-      <label class="campo"><span>Quem contesta</span><select id="cfLado"><option value="BRISANET">Brisanet (coluna M)</option><option value="RELACIONADA">Relacionada (coluna O)</option></select></label>
-      <label class="campo"><span>Protocolo</span><input id="cfProtocolo" type="text" placeholder="CT/BRISANET/0001/2026"></label>
-      <label class="campo"><span>Data de início</span><input id="cfInicio" type="text" placeholder="dd/mm/aaaa"></label>
-      <label class="campo"><span>Linha do Controle</span><select id="cfLinha"></select></label>
-      <label class="campo"><span>Valor contestado (R$)</span><input id="cfValor" type="text" placeholder="1.995,79"></label>
-      <label class="campo"><span>Retenção</span><select id="cfRetencao"><option value="Sim">Sim (desconta)</option><option value="Não">Não (só alerta)</option></select></label>
-      <label class="campo"><span>Situação</span><select id="cfSituacao"><option>EM ESPERA</option><option>VÁLIDA</option><option>CANCELADA</option></select></label>
-      <label class="campo"><span>CDR solicitado</span><input id="cfCdrSol" type="text" placeholder="SIM / NÃO / ICMS"></label>
-      <label class="campo"><span>CDR recebido</span><input id="cfCdrRec" type="text"></label>
-      <label class="campo"><span>CDR</span><input id="cfCdr" type="text"></label>
-      <label class="campo"><span>Data final</span><input id="cfFinal" type="text" placeholder="dd/mm/aaaa"></label>
-      <label class="campo cresce"><span>Observação</span><input id="cfObs" type="text"></label>
-      <label class="campo cresce" id="cfMotivoCampo" hidden><span>Motivo do cancelamento</span><input id="cfMotivo" type="text"></label>
+    <div class="form-ct">
+      <fieldset><legend>Identificação</legend>
+        <label class="campo"><span>Quem contesta</span><select id="cfLado"><option value="BRISANET">Brisanet</option><option value="RELACIONADA">Relacionada</option></select></label>
+        <label class="campo"><span>Protocolo</span><input id="cfProtocolo" type="text" placeholder="CT/BRISANET/0001/2026"></label>
+        <label class="campo largo"><span>Linha do Controle</span><select id="cfLinha"></select></label>
+      </fieldset>
+      <fieldset><legend>Valor e situação</legend>
+        <label class="campo"><span>Valor contestado (R$)</span><input id="cfValor" type="text" placeholder="1.995,79"></label>
+        <label class="campo"><span>Retenção</span><select id="cfRetencao"><option value="Sim">Sim (desconta)</option><option value="Não">Não (só alerta)</option></select></label>
+        <label class="campo"><span>Situação</span><select id="cfSituacao"><option>EM ESPERA</option><option>VÁLIDA</option><option>CANCELADA</option></select></label>
+        <label class="campo"><span>Data de início</span><input id="cfInicio" type="text" placeholder="dd/mm/aaaa"></label>
+      </fieldset>
+      <fieldset><legend>CDR e encerramento</legend>
+        <label class="campo"><span>CDR solicitado</span><input id="cfCdrSol" type="text" placeholder="SIM / NÃO / ICMS"></label>
+        <label class="campo"><span>CDR recebido</span><input id="cfCdrRec" type="text"></label>
+        <label class="campo"><span>CDR</span><input id="cfCdr" type="text"></label>
+        <label class="campo"><span>Data final</span><input id="cfFinal" type="text" placeholder="dd/mm/aaaa"></label>
+        <label class="campo inteiro"><span>Observação</span><input id="cfObs" type="text"></label>
+        <label class="campo inteiro" id="cfMotivoCampo" hidden><span>Motivo do cancelamento</span><input id="cfMotivo" type="text"></label>
+      </fieldset>
     </div>
     <div class="faixa" style="padding:0 20px 16px">
       <button type="button" id="ctConferir" class="btn btn-sec">Conferir</button>
@@ -614,13 +641,17 @@
     </div>
     <div id="ctPlano" style="padding:0 20px 16px"></div>
   </div>
-  <div class="card mb"><div class="card-cab"><h3>Encontro de contas do mês</h3><span class="sub" id="ctEcSub"></span></div>
-    <div class="tabela-wrap"><table>
-      <thead><tr><th>Operadora</th><th>Tipo</th><th class="num">Detraf</th><th class="num">Bill &amp; Keep</th><th class="num">Contest. brisanet</th><th class="num">Contest. relacionada</th><th class="num">Encontro da linha</th><th class="num">Encontro do grupo</th><th>Status Detraf</th><th>Status B&amp;K</th></tr></thead>
-      <tbody id="ctEc"></tbody><tfoot id="ctEcTot"></tfoot></table></div></div>
+  <div class="dev-barra">
+    <div><h3 style="margin:0;font-size:16px;color:var(--titulo)">Encontro de contas por operadora</h3><span class="nota" id="ctEcSub"></span></div>
+    <span class="espaco"></span>
+    <button type="button" class="btn btn-sec" id="ctAbrirTodos">Expandir todos</button>
+    <button type="button" class="btn btn-sec" id="ctFecharTodos">Recolher todos</button>
+  </div>
+  <div id="ctOps"></div>
+  <div class="card mb ct-total" id="ctTotal"></div>
   <div class="card"><div class="card-cab"><h3>Contestações cadastradas no mês</h3><span class="sub" id="ctListaSub"></span></div>
     <div class="tabela-wrap"><table>
-      <thead><tr><th>Protocolo</th><th>Quem contesta</th><th>Linha</th><th class="num">Valor</th><th>Retenção</th><th>Situação</th><th>CDR</th><th>Início</th><th></th></tr></thead>
+      <thead><tr><th>Protocolo</th><th>Quem contesta</th><th>Linha do Controle</th><th class="num">Valor</th><th>Retenção</th><th>Situação</th><th>Início</th><th></th></tr></thead>
       <tbody id="ctLista"></tbody></table></div></div>
 </section>
 
@@ -1483,27 +1514,7 @@
     k.appendChild(kpiCt('Contestado pela brisanet', brl(mRet), 'com retenção (descontado)'));
     k.appendChild(kpiCt('Contestado pelas relacionadas', brl(oRet), 'com retenção (descontado)'));
     k.appendChild(kpiCt('Alertas sem retenção', String(alerta), dif ? dif + ' linha(s) diferente(s) da planilha' : 'cálculo confere com a planilha'));
-    var tb = $('ctEc'); tb.textContent = '';
-    var tamGrupo = {}; ec.grupos.forEach(function (g) { tamGrupo[g.chave] = g.linhas.length; });
-    ls.forEach(function (l) {
-      var cont = function (v, ret) { if (!v) return el('td', { class: 'num muted', text: '—' }); return el('td', { class: 'num' }, [fmt2(v) + ' ', badge(/^sim$/i.test(ret) ? 'b-ok' : 'b-aviso', /^sim$/i.test(ret) ? 'retido' : 'alerta')]); };
-      var tds = [el('td', { text: l.operadora }), el('td', { style: 'white-space:nowrap', text: l.tipoBrisa + ' → ' + l.tipoParceiro }),
-        el('td', { class: 'num', text: l.bk ? '(' + fmt2(l.detraf) + ')' : fmt2(l.detraf), title: l.bk ? 'Linha B&K: o encontro usa o Bill & Keep, não o Detraf' : '' }),
-        el('td', { class: 'num', text: l.bk ? fmt2(l.bkSaldo) : '—' }), cont(l.m, l.n), cont(l.o, l.p),
-        el('td', { class: 'num', style: 'font-weight:700', text: fmt2(l.q) })];
-      if (l.r !== null) tds.push(el('td', { class: 'num', rowspan: String(tamGrupo[l.grupo] || 1), style: 'font-weight:800;vertical-align:middle', text: fmt2(l.r) }));
-      tds.push(el('td', {}, [badge(l.s === 'PENDENTE' ? 'b-aviso' : 'b-cinza', l.s)]), el('td', {}, [l.t ? badge(l.t === 'PENDENTE' ? 'b-aviso' : 'b-cinza', l.t) : '']));
-      var tr = el('tr', {}, tds);
-      if (l.difere) tr.title = 'Planilha: Q ' + fmtSinal(l.qPlanilha) + (l.rPlanilha !== null ? ' · R ' + fmtSinal(l.rPlanilha) : '') + ' · ' + l.sPlanilha + ' · ' + l.tPlanilha;
-      if (l.difere) tr.style.background = '#FFF7E6';
-      tb.appendChild(tr);
-    });
-    if (!ls.length) tb.appendChild(linhaVazia(10, 'Nenhuma linha de operadora neste mês.'));
-    var t = ec.totais || {};
-    $('ctEcTot').textContent = '';
-    if (ls.length) $('ctEcTot').appendChild(el('tr', {}, [el('td', { colspan: 2, text: 'Total do mês' }), el('td', { class: 'num', text: fmt2(t.detraf) }), el('td', { class: 'num', text: fmt2(t.bk) }),
-      el('td', { class: 'num', text: fmt2(t.m) }), el('td', { class: 'num', text: fmt2(t.o) }), el('td', { class: 'num', text: fmt2(t.q) }), el('td', { class: 'num', text: fmt2(t.q) }), el('td', { colspan: 2 })]));
-    $('ctEcSub').textContent = ec.grupos.length + ' grupos de encontro de contas · linhas em amarelo diferem da planilha (passe o mouse)';
+    desenharEncontro(ec);
     var lt = $('ctLista'); lt.textContent = '';
     r.contestacoes.forEach(function (c) {
       var ed = el('button', { type: 'button', class: 'btn btn-sec btn-sm', text: 'Editar' }); ed.addEventListener('click', function () { abrirFormContest('ATUALIZAR', c); });
@@ -1511,11 +1522,86 @@
       var canc = /^CANCELAD/i.test(c.situacao);
       lt.appendChild(el('tr', {}, [el('td', { text: c.protocolo }), el('td', { text: LADO[c.lado] || c.lado }), el('td', { style: 'white-space:nowrap', text: c.operadora + ' ' + c.tipoBrisa + ' → ' + c.tipoParceiro }),
         el('td', { class: 'num', text: fmt2(c.valor) }), el('td', {}, [badge(/^sim$/i.test(c.retencao) ? 'b-ok' : 'b-aviso', c.retencao)]),
-        el('td', {}, [badge(canc ? 'b-cinza' : (/V.LIDA/i.test(c.situacao) ? 'b-ok' : 'b-azul'), c.situacao)]), el('td', { text: [c.cdrSolicitado, c.cdrRecebido, c.cdr].filter(Boolean).join(' / ') }),
+        el('td', { title: 'CDR: ' + ([c.cdrSolicitado, c.cdrRecebido, c.cdr].filter(Boolean).join(' / ') || '—') }, [badge(canc ? 'b-cinza' : (/V.LIDA/i.test(c.situacao) ? 'b-ok' : 'b-azul'), c.situacao)]),
         el('td', { text: c.dataInicio }), el('td', { style: 'white-space:nowrap' }, canc ? [] : [ed, ' ', ca])]));
     });
-    if (!r.contestacoes.length) lt.appendChild(linhaVazia(9, 'Nenhuma contestação cadastrada no sistema para ' + nomeMes(r.periodo) + '. Valores já digitados no Controle continuam valendo.'));
+    if (!r.contestacoes.length) lt.appendChild(linhaVazia(8, 'Nenhuma contestação cadastrada no sistema para ' + nomeMes(r.periodo) + '. Valores já digitados no Controle continuam valendo.'));
     $('ctListaSub').textContent = 'versão vigente de cada protocolo (o histórico fica na aba Contestacoes da planilha do sistema)';
+  }
+  // Encontro de contas agrupado por operadora (sanfona). Grupo = EC_GRUPOS; operadora com mais de um grupo ganha subtotal por grupo.
+  var ctAbertos = {};
+  $('ctAbrirTodos').addEventListener('click', function () { if (ctDados) { ctDados.encontro.linhas.forEach(function (l) { ctAbertos[l.operadora] = true; }); desenharEncontro(ctDados.encontro); } });
+  $('ctFecharTodos').addEventListener('click', function () { ctAbertos = {}; if (ctDados) desenharEncontro(ctDados.encontro); });
+  var ehSim = function (x) { return /^sim$/i.test(String(x || '').trim()); };
+  var tipoTxt = function (l) { return l.tipoBrisa + ' → ' + l.tipoParceiro; };
+  function corStatus(st) { return st === 'PENDENTE' ? 'b-aviso' : st === 'ENVIADO E RECEBIDO' ? 'b-ok' : 'b-cinza'; }
+  function celContest(l) {
+    var itens = [];
+    if (l.m) itens.push(el('div', {}, [el('small', { text: 'brisanet' }), fmt2(l.m) + ' ', badge(ehSim(l.n) ? 'b-ok' : 'b-aviso', ehSim(l.n) ? 'retida' : 'só alerta')]));
+    if (l.o) itens.push(el('div', {}, [el('small', { text: 'relacionada' }), fmt2(l.o) + ' ', badge(ehSim(l.p) ? 'b-ok' : 'b-aviso', ehSim(l.p) ? 'retida' : 'só alerta')]));
+    return el('td', { class: 'num' }, itens.length ? [el('div', { class: 'ct-cont' }, itens)] : [el('span', { class: 'muted', text: '—' })]);
+  }
+  function desenharEncontro(ec) {
+    var box = $('ctOps'); box.textContent = '';
+    var ops = [], porOp = {};
+    ec.linhas.forEach(function (l) { if (!porOp[l.operadora]) { porOp[l.operadora] = { linhas: [], grupos: [] }; ops.push(l.operadora); } porOp[l.operadora].linhas.push(l); });
+    ec.grupos.forEach(function (g) { if (porOp[g.operadora]) porOp[g.operadora].grupos.push(g); });
+    ops.forEach(function (op) { box.appendChild(cardOperadoraEC(op, porOp[op])); });
+    if (!ops.length) box.appendChild(el('div', { class: 'card mb' }, [vazio('Nenhuma linha de operadora neste mês.')]));
+    var t = ec.totais || {};
+    var tot = $('ctTotal'); tot.textContent = ''; tot.hidden = !ops.length;
+    // Detraf (linhas sem B&K) + Bill & Keep + contestações retidas = Encontro de contas (soma da coluna Q).
+    var detSemBk = 0, retidas = 0;
+    ec.linhas.forEach(function (l) { if (!l.bk) detSemBk += l.detraf; if (ehSim(l.n)) retidas += l.m; if (ehSim(l.p)) retidas += l.o; });
+    [['Detraf (linhas sem B&K)', detSemBk], ['+ Bill & Keep (saldo)', t.bk], ['+ Contestações retidas', retidas], ['= Encontro de contas do mês', t.q]].forEach(function (x) {
+      tot.appendChild(el('div', {}, [el('span', { text: x[0] }), el('b', { text: brl(Math.round((x[1] || 0) * 100) / 100) })]));
+    });
+    $('ctEcSub').textContent = ops.length + ' operadoras · clique numa operadora para ver as linhas · total do mês no fim da página';
+  }
+  function cardOperadoraEC(op, d) {
+    var totalOp = 0, pend = 0, dif = 0, nCont = 0;
+    d.grupos.forEach(function (g) { totalOp += g.r; });
+    totalOp = Math.round(totalOp * 100) / 100;
+    d.linhas.forEach(function (l) { if (l.s === 'PENDENTE' || l.t === 'PENDENTE') pend++; if (l.difere) dif++; if (l.m) nCont++; if (l.o) nCont++; });
+    var aberta = !!ctAbertos[op];
+    var selos = [];
+    if (pend) selos.push(badge('b-aviso', pend + ' pendente' + (pend > 1 ? 's' : '')));
+    if (dif) selos.push(badge('b-erro', dif + ' diferente' + (dif > 1 ? 's' : '') + ' da planilha'));
+    if (!pend && !dif) selos.push(badge('b-ok', 'sem pendência'));
+    var cabeca = el('div', { class: 'card-cab', role: 'button', tabindex: '0', 'aria-expanded': aberta ? 'true' : 'false' }, [
+      el('div', {}, [el('h3', { text: op }), el('span', { class: 'sub', text: d.linhas.length + ' linha(s) no Controle' + (nCont ? ' · ' + nCont + ' contestação(ões)' : ' · sem contestação') + (d.grupos.length > 1 ? ' · ' + d.grupos.length + ' grupos de encontro' : '') })]),
+      el('div', { class: 'dir' }, [el('span', { class: 'ct-status' }, selos), el('div', { class: 'bruto' }, ['Encontro de contas', el('b', { text: brl(totalOp) })]), icone('i-seta')])]);
+    cabeca.lastChild.lastChild.setAttribute('class', 'seta');
+    var c = el('div', { class: 'card mb sanfona' + (aberta ? ' aberta' : '') }, [cabeca]);
+    var alternar = function () { ctAbertos[op] = !c.classList.contains('aberta'); c.classList.toggle('aberta', ctAbertos[op]); cabeca.setAttribute('aria-expanded', ctAbertos[op] ? 'true' : 'false'); };
+    cabeca.addEventListener('click', alternar);
+    cabeca.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); } });
+
+    var corpo = el('tbody'), porIdx = {};
+    d.linhas.forEach(function (l) { porIdx[l.idx] = l; });
+    d.grupos.forEach(function (g) {
+      var linhasG = g.linhas.map(function (i) { return porIdx[i]; }).filter(Boolean);
+      linhasG.forEach(function (l) {
+        var st = [badge(corStatus(l.s), 'Detraf: ' + l.s.toLowerCase())];
+        if (l.t && l.t !== 'NÃO POSSUI') st.push(badge(corStatus(l.t), 'B&K: ' + l.t.toLowerCase()));
+        var tr = el('tr', { class: l.difere ? 'ct-dif' : '' }, [
+          el('td', { style: 'white-space:nowrap' }, [tipoTxt(l)].concat(l.bk ? [' ', el('span', { class: 'tag t-smp', text: 'B&K' })] : [])),
+          el('td', { class: 'num' + (l.bk ? ' riscado' : ''), text: fmt2(l.detraf), title: l.bk ? 'Linha com Bill & Keep: o encontro usa o B&K, não o Detraf' : '' }),
+          el('td', { class: 'num', text: l.bk ? fmt2(l.bkSaldo) : '—' }),
+          celContest(l),
+          el('td', { class: 'num', style: 'font-weight:700', text: fmt2(l.q) }),
+          el('td', {}, [el('span', { class: 'ct-status' }, st)])]);
+        if (l.difere) tr.title = 'Diferente da planilha. Planilha: Q ' + fmtSinal(l.qPlanilha) + (l.rPlanilha !== null && l.rPlanilha !== undefined ? ' · R ' + fmtSinal(l.rPlanilha) : '') + ' · ' + l.sPlanilha + ' · ' + l.tPlanilha;
+        corpo.appendChild(tr);
+      });
+      if (d.grupos.length > 1) corpo.appendChild(el('tr', { class: 'ct-sub' }, [el('td', { colspan: 4, text: 'Encontro do grupo: ' + linhasG.map(tipoTxt).join(' + ') }),
+        el('td', { class: 'num', text: fmt2(g.r) }), el('td', {})]));
+    });
+    var rod = el('tfoot', {}, [el('tr', {}, [el('td', { colspan: 4, text: 'Encontro de contas ' + op + (d.grupos.length > 1 ? ' (soma dos grupos)' : '') }), el('td', { class: 'num', text: fmt2(totalOp) }), el('td', {})])]);
+    var cab = ['Tipo', 'Detraf', 'Bill & Keep', 'Contestação', 'Encontro da linha', 'Status'];
+    var larg = ['20%', '12%', '11%', '21%', '13%', '23%'];
+    c.appendChild(el('div', { class: 'sanfona-corpo tabela-wrap' }, [el('table', { class: 'ct-tab' }, [el('colgroup', {}, larg.map(function (w) { return el('col', { style: 'width:' + w }); })), el('thead', {}, [el('tr', {}, cab.map(function (h, i) { return el('th', { class: i && i < 5 ? 'num' : '', text: h }); }))]), corpo, rod])]));
+    return c;
   }
   function abrirFormContest(acao, c) {
     ctAcao = acao; ctId = c ? c.id : '';
