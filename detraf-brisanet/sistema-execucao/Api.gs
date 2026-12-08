@@ -354,3 +354,61 @@ function api_devedor(periodo) {
     return { ok: false, erro: e.message };
   }
 }
+
+// ======================= Contestações e Encontro de Contas =======================
+
+/** Tela de contestações: meses do Controle, linhas e encontro de contas do mês, contestações cadastradas. Só lê. */
+function api_contestacoes(periodo) {
+  try {
+    Api_exigirAutorizado();
+    var d = Contest_lerControle(), porPer = EC_porPeriodo(d.v, CTRL_PRIM);
+    var periodos = Object.keys(porPer).sort().reverse();
+    var p = periodo && porPer[periodo] ? String(periodo) : (periodos[0] || '');
+    var ec = p ? EC_mes(porPer[p], JSON.parse(Config_obter('EC_GRUPOS'))) : { linhas: [], grupos: [], totais: {} };
+    var linhas = (porPer[p] || []).map(function (x) { return { operadora: x.operadora, tipoBrisa: x.tipoBrisa, tipoParceiro: x.tipoParceiro, linha: x.linha }; });
+    var lidos = Contest_ler(), ativas = Contest_ativas(lidos.lista);
+    return { ok: true, periodos: periodos, periodo: p, linhas: linhas,
+             encontro: { linhas: ec.linhas.map(function (l) { var o = {}; Object.keys(l).forEach(function (k) { if (k !== 'v') o[k] = l[k]; }); o.linha = CTRL_PRIM + l.idx; return o; }), grupos: ec.grupos, totais: ec.totais },
+             contestacoes: ativas.filter(function (c) { return c.periodo === p; }),
+             outrasAbertas: ativas.filter(function (c) { return c.periodo !== p && Contest_conta(c) && Controle_norm(c.situacao) !== 'VALIDA'; }).length };
+  } catch (e) {
+    return { ok: false, erro: e.message };
+  }
+}
+
+/** Conferência de uma ação de contestação (REGISTRAR | ATUALIZAR | CANCELAR). Não grava. */
+function api_contestacaoConferir(acao, dados) {
+  try {
+    Api_exigirAutorizado();
+    var p = Contest_planejar(String(acao), dados || {}, Contest_lerControle(), Contest_ler(), Contest_lerBAs());
+    return { ok: true, erros: p.erros, avisos: p.avisos, celulas: (p.celulas || []).map(Api_celContest), bas: p.bas || null,
+             encontro: p.encontro || null, nova: p.nova || null, podeGravar: !p.erros.length };
+  } catch (e) {
+    return { ok: false, erro: e.message };
+  }
+}
+
+function Api_celContest(c) { return { rotulo: c.rotulo, atual: c.atual, novo: c.novo, acao: c.acao, formula: c.formula }; }
+
+/** Grava a ação conferida. Refaz o plano dentro do lock; avisos precisam de "li e aceito". */
+function api_contestacaoGravar(acao, dados, aceites) {
+  var lock = LockService.getScriptLock(), temLock = false;
+  try {
+    var email = Api_exigirAutorizado();
+    if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' };
+    temLock = true;
+    var d = Contest_lerControle(), lidos = Contest_ler();
+    var p = Contest_planejar(String(acao), dados || {}, d, lidos, Contest_lerBAs());
+    if (p.erros.length) { Log_registrar('CONTESTACAO', '', [], [], 'RECUSADO', p.erros.map(function (e) { return e.mensagem; }).join(' | ')); return { ok: false, erro: p.erros[0].mensagem }; }
+    var pend = p.avisos.filter(function (a) { return (aceites || []).indexOf(a.id) === -1; });
+    if (pend.length) return { ok: false, erro: pend.length + ' aviso(s) sem "li e aceito". Confira de novo.' };
+    var logs = Contest_aplicar(p, lidos, d, email);
+    Log_registrar('CONTESTACAO', p.nova.id, [p.nova.protocolo], [], 'GRAVADO', String(acao) + ' · ' + logs.join(' | '));
+    return { ok: true, logs: logs };
+  } catch (e) {
+    Log_registrar('CONTESTACAO', '', [], [], 'ERRO', e.message);
+    return { ok: false, erro: e.message };
+  } finally {
+    if (temLock) { try { lock.releaseLock(); } catch (x) { /* já liberado */ } }
+  }
+}

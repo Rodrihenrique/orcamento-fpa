@@ -53,7 +53,7 @@ const props = { ID_PLANILHA_CONTROLE: 'c', ID_PLANILHA_DETALHE: 's', ID_PLANILHA
 const ctx = vm.createContext({ console, Utilities: { formatDate: () => 'x' },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null }) },
   SpreadsheetApp: { openById: id => id === 'c' ? controle : id === 'd' ? devedor : sistema } });
-['Modelo.gs', 'Config.gs', 'Calculo.gs', 'Persistencia.gs', 'Controle.gs', 'Devedor.gs', 'BillKeep.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
+['Modelo.gs', 'Config.gs', 'Calculo.gs', 'Persistencia.gs', 'Controle.gs', 'Devedor.gs', 'BillKeep.gs', 'Relatorios.gs', 'EncontroContas.gs', 'Contestacao.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
 const run = c => vm.runInContext(c, ctx);
 
 const reg = (v) => ({ colunas: ['001', 'J71', '202610', '202609', 'P', '00', 'LENV', 'N', '10', '5,0', '0,01', '1,00', '0,10', '0,20', '1,30', '81'],
@@ -292,6 +292,86 @@ t('Drive: original guardado com o nome original; mesmo arquivo não duplica; nom
   assert.deepStrictEqual(Array.from(l).map(x => x.nome).sort(), ['DETRAF_FINAL_202611_BRISANET_CLARO FIXA_ITX_C_1 (2).csv', 'DETRAF_FINAL_202611_BRISANET_CLARO FIXA_ITX_C_1.csv']);
   assert.deepStrictEqual(Array.from(run('Rel_linksOriginais("202609", "abcdef12' + '0'.repeat(56) + '")')).map(x => x.nome), ['antigo.csv']);
   assert.ok(velha);
+});
+
+// ---- Contestação e Encontro de Contas (dados sintéticos)
+t('Encontro de contas: Q, R por grupo (CLARO separado), S e T iguais às fórmulas', () => {
+  const lin = (op, tb, tp, e, i, j, k, l, m, n, o, p) => { const r = Array(20).fill(''); Object.assign(r, { 0: 'BRISANET', 1: tb, 2: op, 3: tp, 4: e, 6: 202612, 7: 'DEZEMBRO', 8: i, 9: j, 10: k, 11: l, 12: m, 13: n, 14: o, 15: p }); return r; };
+  ctx.ecv = [lin('CLARO', 'STFC', 'STFC', '-', 100, -50, 0, 0, 0, 'Não', 0, 'Não'), lin('CLARO', 'SMP', 'STFC', '-', 10, -20, 0, 0, 5, 'Sim', -3, 'Não'),
+             lin('CLARO', 'STFC', 'SMP', '-', 7, 0, 0, 0, 0, 'Não', 0, 'Não'), lin('CLARO', 'SMP', 'SMP', 'B&K', 999, -999, 30, -10, 0, 'Não', -4, 'sim'),
+             lin('OI', 'STFC', 'STFC', '-', 0, 0, 0, 0, 0, 'Não', 0, 'Não'), lin('OI', 'SMP', 'STFC', '-', 0, -8, 0, 0, 0, 'Não', 0, 'Não')];
+  const m = run('EC_mes(EC_porPeriodo(ecv, 3)["202612"], JSON.parse(Config_obter("EC_GRUPOS")))');
+  const q = Array.from(m.linhas).map(x => x.q);
+  assert.deepStrictEqual(q, [50, -5, 7, 16, 0, -8]);                 // B&K: K+L (ignora I/J) + O com retenção "sim" (sem diferença de maiúsculas)
+  const r = Array.from(m.linhas).map(x => x.r);
+  assert.deepStrictEqual(r, [45, null, 7, 16, -8, null]);            // CLARO [STFC×STFC+SMP×STFC] [STFC×SMP] [SMP×SMP]; OI inteira
+  assert.deepStrictEqual(Array.from(m.linhas).map(x => x.s), ['ENVIADO E RECEBIDO', 'ENVIADO E RECEBIDO', 'ENVIADO', 'ENVIADO E RECEBIDO', 'PENDENTE', 'RECEBIDO']);
+  assert.deepStrictEqual(Array.from(m.linhas).map(x => x.t), ['NÃO POSSUI', 'NÃO POSSUI', 'NÃO POSSUI', 'ENVIADO E RECEBIDO', 'NÃO POSSUI', 'NÃO POSSUI']);
+  assert.strictEqual(m.totais.q, 60);
+});
+
+t('Contestação: agregação por linha (com retenção manda; sem retenção só se não houver nenhuma com; cancelada não conta)', () => {
+  const a = (lista, lado) => run('Contest_agregar(' + JSON.stringify(lista) + ', "' + lado + '")');
+  let r = a([{ valor: 10, retencao: 'Sim', situacao: 'EM ESPERA' }, { valor: 4, retencao: 'Não', situacao: 'VÁLIDA' }], 'BRISANET');
+  assert.strictEqual(r.valor, 10); assert.strictEqual(r.retencao, 'Sim'); assert.strictEqual(r.semRetencaoFora.length, 1);
+  r = a([{ valor: 10, retencao: 'Não', situacao: 'EM ESPERA' }, { valor: 4, retencao: 'Não', situacao: 'EM ESPERA' }], 'RELACIONADA');
+  assert.strictEqual(r.valor, -14); assert.strictEqual(r.retencao, 'Não');
+  r = a([{ valor: 10, retencao: 'Sim', situacao: 'CANCELADA' }], 'BRISANET');
+  assert.strictEqual(r.valor, 0); assert.strictEqual(r.retencao, 'Não'); assert.strictEqual(r.n, 0);
+});
+
+const B = new Aba('BAs de Contestação', 3, 13); controle.abas.push(B);
+B.g[0][0] = 'BAs DE CONTESTAÇÃO'; B.g[1] = ['DATA DE INICIO', 'PROTOCOLO', 'OPERADORA', 'TIPO', 'PERÍODO', 'VALOR CONTESTADO', 'Retenção', 'CDR SOLICITADO', 'CDR RECEBIDO', ' CDR', 'CONTESTAÇÃO', 'DATA FINAL', 'OBS'];
+B.g[2] = ['09/08/2022', 'CT-ANTIGO', 'OI', 'STFC', '07/2022', 100, 'COM RETENÇÃO', 'SIM', 'SIM', 'NÃO', 'VÁLIDA', '', ''];
+const ct = (o) => Object.assign({ lado: 'BRISANET', protocolo: 'CT/BRISANET/0001/2026', dataInicio: '08/12/2026', operadora: 'CLARO', tipoBrisa: 'STFC', tipoParceiro: 'STFC',
+  periodo: '202610', valor: 1995.79, retencao: 'Sim', situacao: 'EM ESPERA' }, o);
+const conferir = (acao, dados) => run('Contest_planejar("' + acao + '", ' + JSON.stringify(dados) + ', Contest_lerControle(), Contest_ler(), Contest_lerBAs())');
+const gravar = (acao, dados, aceitarTudo) => {
+  ctx.pl = conferir(acao, dados);
+  assert.strictEqual(ctx.pl.erros.length, 0, JSON.stringify(ctx.pl.erros));
+  if (!aceitarTudo) assert.strictEqual(ctx.pl.avisos.length, 0, JSON.stringify(ctx.pl.avisos));
+  return run('Contest_aplicar(pl, Contest_ler(), Contest_lerControle(), "u@x")');
+};
+
+t('Contestação brisanet com retenção: conferência não grava; gravação escreve M/N, registro ATIVO e linha nova na aba BAs', () => {
+  const p = conferir('REGISTRAR', ct());
+  assert.strictEqual(p.erros.length, 0); assert.strictEqual(C.g[3][12], '');                       // conferir não grava
+  assert.deepStrictEqual(Array.from(p.celulas).map(c => c.rotulo.split(' ')[0] + ':' + c.acao), ['M4:ESCREVER', 'N4:ESCREVER']);
+  assert.strictEqual(p.bas.acao, 'INCLUIR');
+  const logs = gravar('REGISTRAR', ct());
+  assert.strictEqual(C.g[3][12], 1995.79); assert.strictEqual(C.g[3][13], 'Sim');
+  assert.deepStrictEqual(B.g[3].slice(0, 7), ['08/12/2026', 'CT/BRISANET/0001/2026', 'CLARO', 'STFC', '10/2026', 1995.79, 'COM RETENÇÃO']);
+  assert.strictEqual(B.g[2][1], 'CT-ANTIGO');                                                    // linha digitada antes, intacta
+  const reg = sistema.getSheetByName('Contestacoes'); assert.strictEqual(reg.g[1][2], 'ATIVO');
+  assert.ok(logs.some(x => /BAs de Contestação: linha 4 incluída/.test(x)), logs.join('|'));
+});
+
+t('Contestação: protocolo repetido é ERRO; sem retenção na mesma linha vira AVISO e não muda M', () => {
+  assert.strictEqual(conferir('REGISTRAR', ct()).erros[0].codigo, 'CONTEST_DUPLICADA');
+  gravar('REGISTRAR', ct({ protocolo: 'CT/BRISANET/0002/2026', valor: 500, retencao: 'Não' }), true);
+  assert.ok(ctx.pl.avisos.some(a => /^CONTEST_SEM_RET:CT\/BRISANET\/0002/.test(a.id)));
+  assert.strictEqual(C.g[3][12], 1995.79); assert.strictEqual(B.g[4][6], 'SEM RETENÇÃO');
+});
+
+t('Contestação: cancelar a com retenção → M passa a somar as sem retenção e N vira "Não"; BAs marca CANCELADO; histórico preservado', () => {
+  const id = sistema.getSheetByName('Contestacoes').g[1][0];
+  assert.strictEqual(conferir('CANCELAR', { id }).erros[0].codigo, 'CONTEST_SEM_MOTIVO');
+  gravar('CANCELAR', { id, motivo: 'operadora aceitou' });
+  assert.strictEqual(C.g[3][12], 500); assert.strictEqual(C.g[3][13], 'Não');
+  assert.strictEqual(B.g[3][10], 'CANCELADO');
+  const st = sistema.getSheetByName('Contestacoes').g.slice(1).filter(l => l[0] !== '').map(l => l[3] + ':' + l[2] + ':' + l[15]);
+  assert.deepStrictEqual(st, ['CT/BRISANET/0001/2026:SUBSTITUIDO:EM ESPERA', 'CT/BRISANET/0002/2026:ATIVO:EM ESPERA', 'CT/BRISANET/0001/2026:ATIVO:CANCELADA']);
+});
+
+t('Contestação da relacionada: O negativo e P; valor digitado à mão no Controle vira AVISO; não vai para a aba BAs', () => {
+  C.g[4][14] = -77;                                                                           // TIM STFC→SMP, O digitado à mão
+  const dados = ct({ lado: 'RELACIONADA', protocolo: 'TIM-123', operadora: 'TIM', tipoBrisa: 'STFC', tipoParceiro: 'SMP', valor: 300, retencao: 'Sim' });
+  const p = conferir('REGISTRAR', dados);
+  assert.ok(p.avisos.some(a => /^CONTROLE_SOBRESCREVE:O5/.test(a.id)), JSON.stringify(p.avisos)); assert.strictEqual(p.bas, null);
+  gravar('REGISTRAR', dados, true);
+  assert.strictEqual(C.g[4][14], -300); assert.strictEqual(C.g[4][15], 'Sim');
+  assert.strictEqual(B.g.filter(l => l[1] === 'TIM-123').length, 0);
+  assert.ok(Array.from(ctx.pl.encontro.depois).length > 0);
 });
 
 console.log('\n' + ok + ' testes de persistência passaram');
