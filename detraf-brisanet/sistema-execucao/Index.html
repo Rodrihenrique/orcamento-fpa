@@ -59,8 +59,8 @@
   .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--laranja-bg); color: var(--laranja); font-weight: 800; display: grid; place-items: center; }
   .usuario div { line-height: 1.2; } .usuario b { color: var(--titulo); font-size: 13px; display: block; } .usuario small { font-size: 12px; color: var(--suave); }
 
-  .conteudo { padding: 28px; max-width: 1320px; width: 100%; }
-  .cab-pagina { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+  .conteudo { padding: 22px 28px 28px; width: 100%; }
+  .cab-pagina { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
   .cab-pagina h1 { margin: 0; font-size: 24px; font-weight: 800; color: var(--titulo); letter-spacing: -.01em; }
   .cab-pagina p { margin: 4px 0 0; color: var(--suave); max-width: 70ch; }
   .acoes { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
@@ -107,11 +107,11 @@
 
   .tabela-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
-  thead th { position: sticky; top: 0; background: #FAFAF9; color: var(--suave); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--borda); white-space: nowrap; }
-  tbody td { padding: 11px 14px; border-bottom: 1px solid #F0F0EE; color: var(--titulo); white-space: nowrap; }
+  thead th { position: sticky; top: 0; background: #FAFAF9; color: var(--suave); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--borda); white-space: nowrap; }
+  tbody td { padding: 8px 12px; border-bottom: 1px solid #F0F0EE; color: var(--titulo); white-space: nowrap; }
   tbody tr:hover td { background: #FFF8F5; }
   tbody tr.clic { cursor: pointer; }
-  tfoot td { padding: 11px 14px; font-weight: 800; color: var(--titulo); background: #FAFAF9; border-top: 2px solid var(--laranja); }
+  tfoot td { padding: 8px 12px; font-weight: 800; color: var(--titulo); background: #FAFAF9; border-top: 2px solid var(--laranja); }
   td.muted { color: var(--suave); }
   .op { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
   .op i { width: 26px; height: 26px; border-radius: 7px; background: var(--fundo); border: 1px solid var(--borda); display: grid; place-items: center; font-style: normal; font-size: 10px; font-weight: 800; color: var(--texto); }
@@ -203,7 +203,7 @@
 
   /* ---------- gaveta ---------- */
   .veu { position: fixed; inset: 0; background: rgba(20,20,20,.35); z-index: 40; }
-  .gaveta { position: fixed; top: 0; right: 0; bottom: 0; width: min(680px, 100%); background: var(--fundo); z-index: 41; box-shadow: -12px 0 40px rgba(0,0,0,.2); display: flex; flex-direction: column; }
+  .gaveta { position: fixed; top: 0; right: 0; bottom: 0; width: min(900px, 100%); background: var(--fundo); z-index: 41; box-shadow: -12px 0 40px rgba(0,0,0,.2); display: flex; flex-direction: column; }
   .gaveta-cab { background: #fff; padding: 20px 24px; border-bottom: 1px solid var(--borda); border-top: 4px solid var(--laranja); }
   .gaveta-cab h2 { margin: 6px 0 2px; font-size: 19px; color: var(--titulo); font-weight: 800; }
   .gaveta-cab .linha { display: flex; justify-content: space-between; align-items: center; }
@@ -269,6 +269,24 @@
   .legenda span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
   #tip { position: fixed; z-index: 60; pointer-events: none; background: #fff; color: var(--titulo); border: 1px solid #D4D4D2; border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.15); max-width: 260px; }
   #tip b { display: block; margin-bottom: 2px; }
+
+  /* ---------- telas sem janela: largura toda ---------- */
+  .filtros.solto { padding: 0 0 12px; border-bottom: 0; }
+  .plano { background: #fff; border-top: 1px solid var(--borda); border-bottom: 1px solid var(--borda); margin: 0 -28px; }
+  .plano table thead th:first-child, .plano table tbody td:first-child { padding-left: 28px; }
+  .plano table thead th:last-child, .plano table tbody td:last-child { padding-right: 28px; }
+  td.cortar { max-width: 0; width: 40%; overflow: hidden; text-overflow: ellipsis; }
+  .mais { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; color: var(--azul); background: var(--azul-bg); border-radius: 999px; padding: 0 7px; }
+  tr.aberto td { background: #FFF8F5; }
+  .linha-det .grade-det { display: grid; grid-template-columns: 110px 1fr; gap: 4px 14px; padding: 6px 0; font-size: 12.5px; white-space: normal; }
+  .linha-det .grade-det span { color: var(--suave); font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: .04em; }
+  .linha-det .grade-det div { color: var(--titulo); word-break: break-word; }
+  .faixa { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; padding: 16px 20px; }
+  .faixa .campo.cresce { flex: 1; min-width: 260px; } .faixa .campo.cresce input { width: 100%; }
+  .envio { display: grid; grid-template-columns: 1fr 280px; gap: 20px; align-items: stretch; }
+  .envio .param { display: flex; flex-direction: column; gap: 12px; justify-content: center; border-left: 1px solid var(--borda); padding-left: 20px; }
+  .g3 { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  @media (max-width: 900px) { .envio { grid-template-columns: 1fr; } .envio .param { border-left: 0; padding-left: 0; } .plano { margin: 0 -28px; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -337,10 +355,10 @@
   </div>
 
   <div id="dashTopo" hidden>
-    <div class="card mb"><div class="filtros" style="border-bottom:0">
+    <div class="filtros solto">
       <span class="rot-filtro">Meses</span><div class="chips" id="dashMeses"></div>
       <button type="button" id="dashTodos" class="btn btn-fant btn-sm">Todos</button><button type="button" id="dashNenhum" class="btn btn-fant btn-sm">Limpar</button>
-    </div></div>
+    </div>
     <div class="grade g4 mb" id="dashKpis"></div>
   </div>
 
@@ -386,28 +404,23 @@
 
   <!-- passo 1 -->
   <div id="etapaEnvio">
-    <div class="grade g-2-1">
-      <div class="card">
-        <div class="card-corpo">
-          <div class="drop" id="drop" tabindex="0" role="button" aria-label="Escolher arquivos">
-            <div class="circ"><svg><use href="#i-upload"/></svg></div>
-            <b><em>Escolha os arquivos</em> ou arraste aqui</b>
-            <p>CSV, ZIP (com a carta da operadora), XLS e XLSX · um período por vez</p>
-            <input id="arquivo" type="file" multiple accept=".csv,.zip,.xls,.xlsx" hidden>
-          </div>
+    <div class="card">
+      <div class="card-corpo envio">
+        <div class="drop" id="drop" tabindex="0" role="button" aria-label="Escolher arquivos">
+          <div class="circ"><svg><use href="#i-upload"/></svg></div>
+          <b><em>Escolha os arquivos</em> ou arraste aqui</b>
+          <p>CSV, ZIP (com a carta da operadora), XLS e XLSX · um período por vez</p>
+          <input id="arquivo" type="file" multiple accept=".csv,.zip,.xls,.xlsx" hidden>
         </div>
-        <div class="card-cab" style="border-top:1px solid var(--borda)"><h3>Fila de envio</h3><span class="sub" id="filaInfo">nenhum arquivo</span></div>
-        <ul class="fila" id="fila"></ul>
-      </div>
-      <div class="card" style="align-self:start">
-        <div class="card-cab"><h3>Parâmetros</h3></div>
-        <div class="card-corpo" style="display:flex;flex-direction:column;gap:14px">
+        <div class="param">
           <label class="campo"><span>Período esperado</span><input id="periodo" type="text" inputmode="numeric" maxlength="6" placeholder="AAAAMM"></label>
           <div class="nota">Se o arquivo vier de outro período, a conferência mostra um aviso.</div>
           <button type="button" class="btn btn-pri" id="btnConferir" style="justify-content:center" disabled><svg><use href="#i-check"/></svg><span>Conferir arquivos</span></button>
           <div id="msg" class="nota" role="status"></div>
         </div>
       </div>
+      <div class="card-cab" style="border-top:1px solid var(--borda)"><h3>Fila de envio</h3><span class="sub" id="filaInfo">nenhum arquivo</span></div>
+      <ul class="fila" id="fila"></ul>
     </div>
   </div>
 
@@ -475,8 +488,7 @@
       <button type="button" id="consCsv" class="btn btn-sec"><svg><use href="#i-down"/></svg>Baixar CSV</button>
     </div>
   </div>
-  <div class="card">
-    <div class="filtros">
+  <div class="filtros solto">
       <label class="campo"><span>Período</span><select id="fPeriodo"></select></label>
       <label class="campo"><span>Operadora</span><select id="fOperadora"></select></label>
       <label class="campo"><span>Tipo</span><select id="fTipo"></select></label>
@@ -484,12 +496,11 @@
       <label class="campo"><span>Situação</span><select id="fStatus"><option value="ATIVO">Vigentes</option><option value="">Todas</option><option value="SUBSTITUIDO">Substituídas</option><option value="ESTORNADO">Estornadas</option></select></label>
       <label class="campo busca"><span>Busca</span><input id="fBusca" type="text" placeholder="lote, arquivo ou usuário"><svg><use href="#i-busca"/></svg></label>
       <span id="consMsg" class="contador" role="status"></span>
-    </div>
-    <div class="tabela-wrap"><table>
+  </div>
+  <div class="plano tabela-wrap"><table>
       <thead><tr><th>Período</th><th>Operadora</th><th>Tipo</th><th>Direção</th><th class="num">Chamadas</th><th class="num">Minutos</th><th class="num">Valor (R$)</th><th class="num">Versão</th><th>Situação</th><th>Lote</th><th>Data</th></tr></thead>
       <tbody id="consLinhas"></tbody>
-    </table></div>
-  </div>
+  </table></div>
 </section>
 
 <!-- ======================================================= B&K -->
@@ -517,21 +528,19 @@
   <div class="cab-pagina">
     <div><h1>Estornos</h1><p>Marca os lançamentos do lote como estornados e registra o motivo. O histórico é mantido e a versão anterior de cada projeção volta a valer.</p></div>
   </div>
-  <div class="grade g-2-1">
-    <div class="card">
-      <div class="card-cab"><h3>Estornar um lote</h3></div>
-      <div class="card-corpo" style="display:flex;flex-direction:column;gap:14px">
-        <label class="campo"><span>Lote</span><input id="loteEstorno" type="text" placeholder="20261119-153000"></label>
-        <label class="campo"><span>Motivo</span><input id="motivoEstorno" type="text" placeholder="Ex.: operadora reenviou o arquivo (V01)"></label>
-        <div class="alerta aviso" style="margin:0"><svg><use href="#i-alerta"/></svg><div><b>Antes de estornar</b><p>Confira o lote em Relatórios. Os valores saem do Controle e do Devedor, e a versão anterior da projeção volta a valer.</p></div></div>
-        <div class="acoes"><button type="button" id="btnEstornar" class="btn btn-perigo"><svg><use href="#i-desfazer"/></svg>Estornar lote</button><span id="msgEstorno" class="nota" role="status"></span></div>
-      </div>
+  <div class="card mb">
+    <div class="faixa">
+      <label class="campo"><span>Lote</span><input id="loteEstorno" type="text" placeholder="20261119-153000"></label>
+      <label class="campo cresce"><span>Motivo</span><input id="motivoEstorno" type="text" placeholder="Ex.: operadora reenviou o arquivo (V01)"></label>
+      <button type="button" id="btnEstornar" class="btn btn-perigo"><svg><use href="#i-desfazer"/></svg>Estornar lote</button>
     </div>
-    <div class="card" style="align-self:start">
-      <div class="card-cab"><h3>Últimos estornos</h3><span class="sub">do Log</span></div>
-      <div id="ultEstornos"><p class="vazio">Carregando…</p></div>
-    </div>
+    <div class="alerta aviso" style="margin:0 20px 16px"><svg><use href="#i-alerta"/></svg><div><p style="margin:0">Confira o lote em Relatórios antes. Os valores saem do Controle e do Devedor, e a versão anterior da projeção volta a valer.</p><p id="msgEstorno" role="status" style="font-weight:600"></p></div></div>
   </div>
+  <h3 class="secao">Últimos estornos (do Log)</h3>
+  <div class="plano tabela-wrap"><table>
+    <thead><tr><th>Data</th><th>Usuário</th><th>Lote</th><th>Resultado</th><th>Detalhe</th></tr></thead>
+    <tbody id="ultEstornos"><tr><td colspan="5" class="muted">Carregando…</td></tr></tbody>
+  </table></div>
 </section>
 
 <!-- ======================================================= LOG -->
@@ -540,18 +549,17 @@
     <div><h1>Log de auditoria</h1><p>Quem subiu, quando, arquivo, hash, resultado e versão do sistema. Somente leitura.</p></div>
     <div class="acoes"><button type="button" id="logAtualizar" class="btn btn-sec"><svg><use href="#i-refresh"/></svg>Atualizar</button></div>
   </div>
-  <div class="card">
-    <div class="filtros">
+  <div class="filtros solto">
       <label class="campo"><span>Ação</span><select id="lAcao"><option value="">Todas</option></select></label>
       <label class="campo"><span>Resultado</span><select id="lResultado"><option value="">Todos</option></select></label>
       <label class="campo busca"><span>Busca</span><input id="lBusca" type="text" placeholder="lote, arquivo, usuário ou hash"><svg><use href="#i-busca"/></svg></label>
       <span id="logMsg" class="contador" role="status"></span>
-    </div>
-    <div class="tabela-wrap"><table>
-      <thead><tr><th>Data</th><th>Usuário</th><th>Ação</th><th>Lote</th><th>Arquivo(s)</th><th>Hash</th><th>Resultado</th><th>Detalhe</th><th>Versão</th></tr></thead>
-      <tbody id="logLinhas"></tbody>
-    </table></div>
   </div>
+  <div class="plano tabela-wrap"><table>
+      <thead><tr><th>Data</th><th>Usuário</th><th>Ação</th><th>Lote</th><th>Arquivo(s)</th><th>Resultado</th><th>Detalhe</th><th>Versão</th></tr></thead>
+      <tbody id="logLinhas"></tbody>
+  </table></div>
+  <p class="nota" style="margin-top:10px">Clique numa linha para ver todos os arquivos, os hashes e o detalhe completo.</p>
 </section>
 
     </main>
@@ -1372,7 +1380,7 @@
     google.script.run
       .withSuccessHandler(function (r) {
         $('logAtualizar').disabled = false;
-        if (!r.ok) { $('logMsg').textContent = 'Falha ao ler: ' + r.erro; $('ultEstornos').textContent = ''; $('ultEstornos').appendChild(vazio('Falha ao ler: ' + r.erro)); return; }
+        if (!r.ok) { $('logMsg').textContent = 'Falha ao ler: ' + r.erro; $('ultEstornos').textContent = ''; $('ultEstornos').appendChild(linhaVazia(5, 'Falha ao ler: ' + r.erro)); return; }
         carregou.log = true; logLinhas = r.linhas;
         var opcoes = function (id, campo) {
           var sel = $(id), atual = sel.value, m = {}; logLinhas.forEach(function (l) { if (l[campo]) m[l[campo]] = 1; });
@@ -1397,25 +1405,34 @@
     });
     var tb = $('logLinhas'); tb.textContent = '';
     lista.forEach(function (l) {
-      var hash = l.hashes ? l.hashes.split(',').map(function (h) { return h.length > 12 ? h.substring(0, 6) + '…' + h.slice(-4) : h; }).join(', ') : '—';
-      tb.appendChild(el('tr', {}, [el('td', { text: dataBR(l.data) }), el('td', { text: l.usuario.split('@')[0], title: l.usuario }),
+      var arqs = l.arquivos ? l.arquivos.split(' | ') : [];
+      var celArq = el('td', { class: 'cortar', title: arqs.join('\n') }, [arqs[0] || '—']);
+      if (arqs.length > 1) celArq.appendChild(el('span', { class: 'mais', text: '+' + (arqs.length - 1) }));
+      var tr = el('tr', { class: 'clic', tabindex: '0' }, [el('td', { text: dataBR(l.data) }), el('td', { text: l.usuario.split('@')[0], title: l.usuario }),
         el('td', {}, [el('span', { class: 'tag ' + (COR_ACAO[l.acao] || 't-roam'), text: l.acao })]), el('td', { text: l.lote || '—' }),
-        el('td', { class: 'quebra', text: l.arquivos || '—' }), el('td', { class: 'muted', text: hash, title: l.hashes }),
-        el('td', {}, [badge(corResultado(l.resultado), l.resultado || '—')]), el('td', { class: 'quebra muted', text: l.detalhe || '—' }), el('td', { class: 'muted', text: l.versao })]));
+        celArq, el('td', {}, [badge(corResultado(l.resultado), l.resultado || '—')]),
+        el('td', { class: 'cortar muted', text: l.detalhe || '—', title: l.detalhe }), el('td', { class: 'muted', text: l.versao })]);
+      var det = el('tr', { class: 'linha-det', hidden: '' }, [el('td', { colspan: 8 }, [el('div', { class: 'grade-det' }, [
+        el('span', { text: 'Usuário' }), el('div', { text: l.usuario || '—' }),
+        el('span', { text: 'Arquivos' }), el('div', {}, arqs.length ? arqs.map(function (a) { return el('div', { text: a }); }) : ['—']),
+        el('span', { text: 'Hashes' }), el('div', {}, l.hashes ? l.hashes.split(',').map(function (h) { return el('div', { text: h, style: 'font-family:monospace;font-size:12px' }); }) : ['—']),
+        el('span', { text: 'Detalhe' }), el('div', { text: l.detalhe || '—' })])])]);
+      var alternar = function () { det.hidden = !det.hidden; tr.classList.toggle('aberto', !det.hidden); };
+      tr.addEventListener('click', alternar);
+      tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') alternar(); });
+      tb.appendChild(tr); tb.appendChild(det);
     });
-    if (!lista.length) tb.appendChild(linhaVazia(9, logLinhas.length ? 'Nada com esses filtros.' : 'O Log ainda está vazio.'));
+    if (!lista.length) tb.appendChild(linhaVazia(8, logLinhas.length ? 'Nada com esses filtros.' : 'O Log ainda está vazio.'));
     $('logMsg').textContent = lista.length + ' de ' + logLinhas.length + ' registro(s)';
   }
   function desenharEstornos() {
-    var box = $('ultEstornos'); box.textContent = '';
-    var est = logLinhas.filter(function (l) { return l.acao === 'ESTORNAR'; }).slice(0, 10);
-    if (!est.length) { box.appendChild(vazio('Nenhum estorno registrado.')); return; }
-    var ul = el('ul', { class: 'linha-tempo' });
+    var tb = $('ultEstornos'); tb.textContent = '';
+    var est = logLinhas.filter(function (l) { return l.acao === 'ESTORNAR'; }).slice(0, 15);
     est.forEach(function (l) {
-      ul.appendChild(el('li', { class: l.resultado === 'ESTORNADO' ? 'err' : '' }, [el('b', { text: (l.lote || '—') + ' · ' + l.resultado }),
-        el('small', { text: l.usuario.split('@')[0] + ' · ' + dataBR(l.data) }), el('small', { text: l.detalhe })]));
+      tb.appendChild(el('tr', {}, [el('td', { text: dataBR(l.data) }), el('td', { text: l.usuario.split('@')[0], title: l.usuario }), el('td', { text: l.lote || '—' }),
+        el('td', {}, [badge(corResultado(l.resultado), l.resultado || '—')]), el('td', { class: 'cortar muted', text: l.detalhe || '—', title: l.detalhe })]));
     });
-    box.appendChild(ul);
+    if (!est.length) tb.appendChild(linhaVazia(5, 'Nenhum estorno registrado.'));
   }
 
   // ======================= início =======================
