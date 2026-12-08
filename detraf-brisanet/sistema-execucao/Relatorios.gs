@@ -338,3 +338,55 @@ function Rel_lerHistoricoControle() {
   if (aba.getLastRow() < CTRL_PRIM) return [];
   return Rel_historicoControle(aba.getRange(CTRL_PRIM, 1, aba.getLastRow() - CTRL_PRIM + 1, 12).getValues());
 }
+
+// ---- Histórico do Devedor (planilha "DETRAF Devedor - AAAA", somente leitura) --------
+// Uma aba por mês (AAAAMM) com blocos: título "OPERADORA TIPO - BRISANET TIPO", cabeçalho de 16 colunas
+// (EOT Credora … Valor Bruto, CN), linhas de dados e linha de total. Ver Devedor_blocos (Devedor.gs).
+// A tela não recebe as linhas brutas: cada bloco vem somado por CN × Tarifa Aplicável.
+// Colunas (0-based): 8 Chamadas · 9 Duração em Minutos · 10 Tarifa Aplicável · 11 Valor Líquido ·
+// 12 Valor COFINS e PIS/PASEP · 13 Valor ICMS · 14 Valor Bruto · 15 CN.
+
+var REL_DEV_CAMPOS = ['chamadas', 'minutos', 'liquido', 'pisCofins', 'icms', 'bruto'];
+var REL_DEV_COLS = { chamadas: 8, minutos: 9, liquido: 11, pisCofins: 12, icms: 13, bruto: 14 };
+
+/** Valores A:P de uma aba do Devedor → { provedores: [{ nome, blocos: [{ titulo, tipoParceiro, tipoBrisa, linhas, total, planilha, porCn }] }] }. */
+function Rel_devedorResumo(v) {
+  var r4 = function (x) { return Math.round(x * 10000) / 10000; };
+  var provs = {}, ordem = [];
+  Devedor_blocos(v).forEach(function (b) {
+    var p = Devedor_parseTitulo(v[b.titulo - 1][0]);
+    var grupos = {}, ordemG = [], total = { chamadas: 0, minutos: 0, liquido: 0, pisCofins: 0, icms: 0, bruto: 0 }, n = 0;
+    for (var i = b.ini - 1; i < b.total - 1 && i < v.length; i++) {
+      var r = v[i];
+      var cn = String(r[15] === null || r[15] === undefined ? '' : r[15]).trim(), tarifa = Devedor_num(r[10]);
+      var k = cn + '|' + tarifa;
+      if (!grupos[k]) { grupos[k] = { cn: cn, tarifa: tarifa, chamadas: 0, minutos: 0, liquido: 0, pisCofins: 0, icms: 0, bruto: 0 }; ordemG.push(k); }
+      REL_DEV_CAMPOS.forEach(function (c) { var x = Devedor_num(r[REL_DEV_COLS[c]]); grupos[k][c] += x; total[c] += x; });
+      n++;
+    }
+    var porCn = ordemG.map(function (k) { var g = grupos[k]; REL_DEV_CAMPOS.forEach(function (c) { g[c] = r4(g[c]); }); return g; })
+      .sort(function (a, b) { return a.cn === b.cn ? a.tarifa - b.tarifa : (Number(a.cn) || 0) - (Number(b.cn) || 0) || (a.cn < b.cn ? -1 : 1); });
+    REL_DEV_CAMPOS.forEach(function (c) { total[c] = r4(total[c]); });
+    // Linha de total da própria planilha (coluna A vazia logo após os dados), para a tela conferir a soma.
+    var tr = v[b.total - 1], planilha = null;
+    if (tr && String(tr[0] === null || tr[0] === undefined ? '' : tr[0]).trim() === '' && String(tr[14]).trim() !== '') {
+      planilha = {}; REL_DEV_CAMPOS.forEach(function (c) { planilha[c] = r4(Devedor_num(tr[REL_DEV_COLS[c]])); });
+    }
+    if (!provs[p.op]) { provs[p.op] = { nome: p.op, blocos: [] }; ordem.push(p.op); }
+    provs[p.op].blocos.push({ titulo: String(v[b.titulo - 1][0]).trim(), tipoParceiro: p.tp, tipoBrisa: p.tb, linhas: n, total: total, planilha: planilha, porCn: porCn });
+  });
+  return { provedores: ordem.map(function (k) { return provs[k]; }) };
+}
+
+/** Abas mensais (AAAAMM) da planilha do Devedor, mais recente primeiro. */
+function Rel_devedorPeriodos() {
+  return Devedor_planilha().getSheets().map(function (s) { return s.getName(); })
+    .filter(function (n) { return /^\d{6}$/.test(n); }).sort().reverse();
+}
+
+function Rel_lerDevedor(periodo) {
+  var aba = Devedor_planilha().getSheetByName(String(periodo));
+  if (!aba) throw new Error('A planilha do Devedor não tem a aba ' + periodo + '.');
+  if (aba.getLastRow() < 3) return { provedores: [] };
+  return Rel_devedorResumo(aba.getRange(1, 1, aba.getLastRow(), DEV_COLS).getValues());
+}

@@ -22,7 +22,7 @@ Upload → entrada (CSV / ZIP / XLS) → parser → regras/cálculo → conferê
 | Auditoria | `Log.gs` | aba `Log` |
 | Interface | `Api.gs`, `Index.html` | via funções acima |
 
-Telas (menu lateral): Painel (`api_historico`: colunas I/J/K/L da aba Controle, com filtro de ano e Roaming opcional; `api_painel`: pendências e últimos lançamentos), Nova conferência, Relatórios (`api_consulta`, gaveta com GFX), Bill & Keep (`api_bk`, aba BillKeep), Estornos e Log de auditoria (`api_log`, últimas 500 linhas). Painel, B&K e Log só leem.
+Telas (menu lateral): Painel (`api_historico`: colunas I/J/K/L da aba Controle, com filtro de ano e Roaming opcional; `api_painel`: pendências e últimos lançamentos), Nova conferência, Relatórios (`api_consulta`, gaveta com GFX; aba "Histórico do Devedor" com `api_devedor`: abas AAAAMM da planilha do Devedor, por provedor e bloco, somado por CN × Tarifa Aplicável e conferido com a linha de total da planilha), Bill & Keep (`api_bk`: aba BillKeep + colunas Bill & Keep do Controle para meses sem registro no sistema), Estornos e Log de auditoria (`api_log`, últimas 500 linhas). Painel, Relatórios, B&K e Log só leem. O Painel diz no card se o valor está com ou sem Roaming.
 
 ## Formatos suportados (layouts vistos em arquivos reais, set–out/2026)
 | Formato | Como entra | Onde está o total declarado |

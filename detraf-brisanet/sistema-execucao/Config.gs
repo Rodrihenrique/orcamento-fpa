@@ -32,7 +32,7 @@ var CONFIG_PADRAO = {
     ['J71', 'RN', 0.20], ['J78', 'SE', 0.19], ['K13', 'DF', 0.20]
   ]),
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.6.0'
+  VERSAO_SISTEMA: '0.7.0'
 };
 
 var CONFIG_OBRIGATORIAS = [

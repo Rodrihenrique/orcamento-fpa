@@ -312,7 +312,11 @@ function api_painel() {
 function api_bk() {
   try {
     Api_exigirAutorizado();
-    return { ok: true, registros: Rel_bkRegistros(Persist_lerBK().dados, Rel_fmtData()), pendentes: Rel_bkPendentes(Rel_lerTodos()) };
+    var controle = [];
+    try {   // histórico das colunas Bill & Keep do Controle (meses anteriores ao sistema)
+      controle = Rel_lerHistoricoControle().filter(function (l) { return l.bkReceber || l.bkPagar; });
+    } catch (x) { /* sem acesso ao Controle: a tela mostra só a aba BillKeep */ }
+    return { ok: true, registros: Rel_bkRegistros(Persist_lerBK().dados, Rel_fmtData()), pendentes: Rel_bkPendentes(Rel_lerTodos()), controle: controle };
   } catch (e) {
     return { ok: false, erro: e.message };
   }
@@ -334,6 +338,18 @@ function api_historico() {
   try {
     Api_exigirAutorizado();
     return { ok: true, linhas: Rel_lerHistoricoControle(), geradoEm: Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') };
+  } catch (e) {
+    return { ok: false, erro: e.message };
+  }
+}
+
+/** Relatórios › Histórico do Devedor: abas mensais disponíveis e, se pedido, o resumo de uma delas. Só lê. */
+function api_devedor(periodo) {
+  try {
+    Api_exigirAutorizado();
+    var periodos = Rel_devedorPeriodos();
+    var alvo = periodo && periodos.indexOf(String(periodo)) !== -1 ? String(periodo) : periodos[0];
+    return { ok: true, periodos: periodos, periodo: alvo || '', resumo: alvo ? Rel_lerDevedor(alvo) : { provedores: [] } };
   } catch (e) {
     return { ok: false, erro: e.message };
   }

@@ -276,6 +276,23 @@
   .plano table thead th:first-child, .plano table tbody td:first-child { padding-left: 18px; }
   .plano table thead th:last-child, .plano table tbody td:last-child { padding-right: 18px; }
   .plano thead th:first-child { border-top-left-radius: var(--raio); } .plano thead th:last-child { border-top-right-radius: var(--raio); }
+  /* abas (Relatórios: sistema × Devedor; provedores) */
+  .abas { display: flex; gap: 2px; border-bottom: 1px solid var(--borda); margin-bottom: 16px; flex-wrap: wrap; }
+  .abas button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 16px; font: inherit; font-weight: 600; color: var(--suave); cursor: pointer; margin-bottom: -1px; }
+  .abas button:hover { color: var(--titulo); }
+  .abas button.ativo { color: var(--laranja); border-bottom-color: var(--laranja); }
+  .abas button .qt { display: inline-block; margin-left: 6px; font-size: 11px; background: var(--fundo); color: var(--suave); border-radius: 999px; padding: 1px 7px; }
+  .abas.pilulas { border: 0; gap: 8px; margin-bottom: 14px; }
+  .abas.pilulas button { border: 1px solid #D4D4D2; border-radius: 999px; padding: 6px 16px; margin: 0; background: #fff; }
+  .abas.pilulas button.ativo { background: var(--laranja); border-color: var(--laranja); color: #fff; }
+  .abas.pilulas button.ativo .qt { background: rgba(255,255,255,.25); color: #fff; }
+  .dev-tot { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid var(--borda); }
+  .dev-tot div { padding: 12px 20px; border-right: 1px solid var(--borda); }
+  .dev-tot div:last-child { border-right: 0; }
+  .dev-tot span { display: block; font-size: 11px; font-weight: 700; color: var(--suave); text-transform: uppercase; letter-spacing: .04em; }
+  .dev-tot b { font-size: 16px; color: var(--titulo); font-variant-numeric: tabular-nums; }
+  @media (max-width: 1100px) { .dev-tot { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .card.mb .tabela-wrap table thead th:first-child, .card .tabela-wrap tbody td:first-child, .card tfoot td:first-child { padding-left: 20px; }
   td.cortar { max-width: 0; width: 40%; overflow: hidden; text-overflow: ellipsis; }
   .mais { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; color: var(--azul); background: var(--azul-bg); border-radius: 999px; padding: 0 7px; }
   tr.aberto td { background: #FFF8F5; }
@@ -486,12 +503,17 @@
 <!-- ======================================================= RELATÓRIOS -->
 <section id="vConsulta" hidden>
   <div class="cab-pagina">
-    <div><h1>Relatórios</h1><p>Todos os lançamentos aprovados, inclusive versões substituídas e lotes estornados. Clique numa linha para ver o detalhe por EOT, as versões, os arquivos originais e gerar o CSV do GFX.</p></div>
-    <div class="acoes">
+    <div><h1>Relatórios</h1><p id="relDesc">Todos os lançamentos aprovados, inclusive versões substituídas e lotes estornados. Clique numa linha para ver o detalhe por EOT, as versões, os arquivos originais e gerar o CSV do GFX.</p></div>
+    <div class="acoes" id="relAcoesSist">
       <button type="button" id="consAtualizar" class="btn btn-sec"><svg><use href="#i-refresh"/></svg>Atualizar</button>
       <button type="button" id="consCsv" class="btn btn-sec"><svg><use href="#i-down"/></svg>Baixar CSV</button>
     </div>
   </div>
+  <div class="abas" role="tablist" id="relAbas">
+    <button type="button" class="ativo" data-rel="sist" role="tab">Lançamentos do sistema</button>
+    <button type="button" data-rel="dev" role="tab">Histórico do Devedor</button>
+  </div>
+  <div id="relSist">
   <div class="filtros solto">
       <label class="campo"><span>Período</span><select id="fPeriodo"></select></label>
       <label class="campo"><span>Operadora</span><select id="fOperadora"></select></label>
@@ -505,6 +527,16 @@
       <thead><tr><th>Período</th><th>Operadora</th><th>Tipo</th><th>Direção</th><th class="num">Chamadas</th><th class="num">Minutos</th><th class="num">Valor (R$)</th><th class="num">Versão</th><th>Situação</th><th>Lote</th><th>Data</th></tr></thead>
       <tbody id="consLinhas"></tbody>
   </table></div>
+  </div>
+  <div id="relDev" hidden>
+    <div class="filtros solto">
+      <label class="campo"><span>Mês (aba da planilha)</span><select id="dPeriodo"></select></label>
+      <button type="button" id="devAtualizar" class="btn btn-sec" style="align-self:flex-end"><svg><use href="#i-refresh"/></svg>Atualizar</button>
+      <span id="devMsg" class="contador" role="status"></span>
+    </div>
+    <div class="abas pilulas" id="devProv"></div>
+    <div id="devBlocos"></div>
+  </div>
 </section>
 
 <!-- ======================================================= B&K -->
@@ -615,7 +647,7 @@
   // ======================= navegação =======================
   var telas = { painel: ['vPainel', 'Painel'], conferir: ['vConferir', 'Nova conferência'], consulta: ['vConsulta', 'Relatórios'],
                 bk: ['vBk', 'Bill & Keep'], estorno: ['vEstorno', 'Estornos'], log: ['vLog', 'Log de auditoria'] };
-  var carregou = { dashboard: false, painel: false, consulta: false, bk: false, log: false };
+  var carregou = { dashboard: false, painel: false, consulta: false, devedor: false, bk: false, log: false };
   function irPara(nome) {
     Object.keys(telas).forEach(function (k) { $(telas[k][0]).hidden = k !== nome; });
     Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) {
@@ -850,7 +882,7 @@
 
   function cardBK(b, origemTxt) {
     var c = el('div', { class: 'card bk-card' }, [el('div', { class: 'topo-bk' }, [el('b', { style: 'color:var(--titulo)', text: 'B&K ' + b.operadora + ' · SMP → SMP' }),
-      b.status === 'CALCULADO' ? badge('b-ok', 'Calculado') : badge('b-aviso', 'Pendente')])]);
+      b.status === 'CALCULADO' ? (b.controle ? badge('b-azul', 'Lançado no Controle') : badge('b-ok', 'Calculado')) : badge('b-aviso', 'Pendente')])]);
     if (b.status !== 'CALCULADO') {
       c.appendChild(el('div', { class: 'bk-pend' }, [el('span', { class: 'circ' }, [icone('i-relogio')]),
         el('div', { text: 'Ainda falta ' + b.falta + ' deste período. Quando os dois lados estiverem aprovados, o B&K é calculado e as colunas de Bill & Keep do Controle são preenchidas. Nada muda nelas agora.' })]));
@@ -1084,11 +1116,12 @@
     return (p > 0 ? '▲ ' : p < 0 ? '▼ ' : '') + Math.abs(p).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
   }
   /** Soma por mês (e por operadora/tipo) das linhas do histórico, respeitando o filtro de Roaming. */
+  function ehRoaming(l) { return /ROAM/.test(String(l.tipoBrisa || '').toUpperCase() + ' ' + String(l.tipoParceiro || '').toUpperCase()); }
   function agregarHist() {
     var roaming = $('dashRoaming').checked, meses = {};
     hist.forEach(function (l) {
-      if (!roaming && (l.tipoBrisa === 'ROAMING' || l.tipoParceiro === 'ROAMING')) return;
-      var m = meses[l.periodo] || (meses[l.periodo] = { emissao: 0, recebimento: 0, bkReceber: 0, bkPagar: 0, ops: {}, tipos: {} });
+      var m = meses[l.periodo] || (meses[l.periodo] = { emissao: 0, recebimento: 0, bkReceber: 0, bkPagar: 0, roamReceber: 0, roamPagar: 0, ops: {}, tipos: {} });
+      if (ehRoaming(l)) { m.roamReceber = soma2(m.roamReceber, l.receber); m.roamPagar = soma2(m.roamPagar, l.pagar); if (!roaming) return; }
       m.emissao = soma2(m.emissao, l.receber); m.recebimento = soma2(m.recebimento, l.pagar);
       m.bkReceber = soma2(m.bkReceber, l.bkReceber); m.bkPagar = soma2(m.bkPagar, l.bkPagar);
       [['ops', l.operadora], ['tipos', l.tipoBrisa]].forEach(function (par) {
@@ -1103,9 +1136,10 @@
     if (!hist) return;
     var base = agregarHist(), todos = Object.keys(base).sort();
     var meses = mesesDoAno().filter(function (m) { return mesesSel[m] && base[m]; });
-    var emi = 0, rec = 0, bkR = 0, bkP = 0, ops = {}, tipos = {};
+    var emi = 0, rec = 0, bkR = 0, bkP = 0, rmR = 0, rmP = 0, ops = {}, tipos = {};
     meses.forEach(function (m) {
       var d = base[m]; emi = soma2(emi, d.emissao); rec = soma2(rec, d.recebimento); bkR = soma2(bkR, d.bkReceber); bkP = soma2(bkP, d.bkPagar);
+      rmR = soma2(rmR, d.roamReceber); rmP = soma2(rmP, d.roamPagar);
       [[ops, d.ops], [tipos, d.tipos]].forEach(function (par) {
         Object.keys(par[1]).forEach(function (k) {
           var a = par[0][k] || (par[0][k] = { emissao: 0, recebimento: 0 });
@@ -1125,8 +1159,10 @@
         el('span', { class: 'val', text: valor }), el('div', { class: 'rodape-kpi', text: sub })]);
     };
     var k = $('dashKpis'); k.textContent = '';
-    k.appendChild(kpi('Detraf a receber', 'i-up', 'var(--laranja-bg)', 'var(--laranja)', brl(emi), 'Detraf Brisanet' + varTxt('emissao')));
-    k.appendChild(kpi('Detraf a pagar', 'i-dn', 'var(--azul-bg)', 'var(--azul)', brl(rec), 'Detraf Relacionada' + varTxt('recebimento')));
+    var comRoam = $('dashRoaming').checked;
+    var roamTxt = function (v) { return comRoam ? ' · com Roaming (' + brl(v) + ')' : ' · sem Roaming' + (v ? ' (fora: ' + brl(v) + ')' : ''); };
+    k.appendChild(kpi('Detraf a receber', 'i-up', 'var(--laranja-bg)', 'var(--laranja)', brl(emi), 'Detraf Brisanet' + roamTxt(rmR) + varTxt('emissao')));
+    k.appendChild(kpi('Detraf a pagar', 'i-dn', 'var(--azul-bg)', 'var(--azul)', brl(rec), 'Detraf Relacionada' + roamTxt(rmP) + varTxt('recebimento')));
     k.appendChild(kpi('Saldo do Detraf', 'i-balanca', 'var(--ok-bg)', 'var(--ok)', brl(saldo), saldo > 0 ? '▲ a favor da brisanet' : saldo < 0 ? '▼ a pagar pela brisanet' : 'zerado'));
     k.appendChild(kpi('Saldo do Bill & Keep', 'i-balanca', 'var(--fundo)', 'var(--texto)', brl(saldoBk), 'a receber ' + brl(bkR) + ' · a pagar ' + brl(bkP)));
 
@@ -1342,6 +1378,86 @@
     }
   }
 
+  // ======================= Relatórios › Histórico do Devedor =======================
+  // Lê a planilha "DETRAF Devedor" (uma aba por mês, AAAAMM). Somente leitura: api_devedor devolve os blocos
+  // de cada provedor como estão na planilha, somados por CN × Tarifa Aplicável, e a linha de total da planilha.
+  var devDados = null, devProvSel = '';
+  var REL_DESC = { sist: $('relDesc').textContent,
+    dev: 'Meses já lançados na planilha DETRAF Devedor (uma aba por mês). Cada provedor com os seus blocos, na ordem da planilha, somados por CN e tarifa. Somente leitura.' };
+  Array.prototype.forEach.call(document.querySelectorAll('#relAbas button'), function (b) {
+    b.addEventListener('click', function () { trocarRel(b.getAttribute('data-rel')); });
+  });
+  function trocarRel(qual) {
+    Array.prototype.forEach.call(document.querySelectorAll('#relAbas button'), function (b) {
+      var a = b.getAttribute('data-rel') === qual; b.classList.toggle('ativo', a); b.setAttribute('aria-selected', a ? 'true' : 'false');
+    });
+    $('relSist').hidden = qual !== 'sist'; $('relDev').hidden = qual !== 'dev'; $('relAcoesSist').hidden = qual !== 'sist';
+    $('relDesc').textContent = REL_DESC[qual];
+    if (qual === 'dev' && !carregou.devedor) carregarDevedor();
+  }
+  $('dPeriodo').addEventListener('change', function () { carregarDevedor($('dPeriodo').value); });
+  $('devAtualizar').addEventListener('click', function () { carregarDevedor($('dPeriodo').value); });
+  function carregarDevedor(periodo) {
+    $('devMsg').textContent = 'Lendo a planilha do Devedor…'; $('devAtualizar').disabled = $('dPeriodo').disabled = true;
+    google.script.run
+      .withSuccessHandler(function (r) {
+        $('devAtualizar').disabled = $('dPeriodo').disabled = false;
+        if (!r.ok) { $('devMsg').textContent = 'Falha ao ler: ' + r.erro; return; }
+        carregou.devedor = true; devDados = r;
+        var sel = $('dPeriodo'); sel.textContent = '';
+        r.periodos.forEach(function (p) { sel.appendChild(el('option', { value: p, text: nomeMes(p) + ' (aba ' + p + ')' })); });
+        if (!r.periodos.length) { sel.appendChild(el('option', { value: '', text: 'Nenhuma aba mensal' })); sel.disabled = true; }
+        sel.value = r.periodo;
+        $('devMsg').textContent = r.periodo ? 'Fonte: planilha DETRAF Devedor, aba ' + r.periodo : 'A planilha do Devedor não tem abas no formato AAAAMM.';
+        var nomes = r.resumo.provedores.map(function (p) { return p.nome; });
+        if (nomes.indexOf(devProvSel) === -1) devProvSel = nomes[0] || '';
+        desenharDevedor();
+      })
+      .withFailureHandler(function (e) { $('devAtualizar').disabled = $('dPeriodo').disabled = false; $('devMsg').textContent = 'Falha ao ler: ' + e.message; })
+      .api_devedor(periodo || '');
+  }
+  var fmtInt = function (n) { return Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 0 }); };
+  var fmtTarifa = function (n) { return Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 5, maximumFractionDigits: 6 }); };
+  function desenharDevedor() {
+    var provs = devDados ? devDados.resumo.provedores : [];
+    var abas = $('devProv'); abas.textContent = '';
+    provs.forEach(function (p) {
+      var b = el('button', { type: 'button', class: p.nome === devProvSel ? 'ativo' : '' }, [p.nome, el('span', { class: 'qt', text: String(p.blocos.length) })]);
+      b.addEventListener('click', function () { devProvSel = p.nome; desenharDevedor(); });
+      abas.appendChild(b);
+    });
+    var box = $('devBlocos'); box.textContent = '';
+    var prov = provs.filter(function (p) { return p.nome === devProvSel; })[0];
+    if (!prov) { box.appendChild(el('div', { class: 'card' }, [vazio(devDados && devDados.periodo ? 'Nenhum bloco encontrado na aba ' + devDados.periodo + '.' : 'Nada para mostrar.')])); return; }
+    prov.blocos.forEach(function (b) { box.appendChild(cardDevedor(b)); });
+  }
+  function cardDevedor(b) {
+    var t = b.total, conf;
+    if (!b.planilha) conf = badge('b-cinza', 'Bloco sem linha de total na planilha');
+    else {
+      var dif = Math.round((t.bruto - b.planilha.bruto) * 100) / 100, difCh = t.chamadas - b.planilha.chamadas;
+      conf = Math.abs(dif) < 0.01 && Math.abs(difCh) < 0.5 ? badge('b-ok', 'Soma confere com a linha de total da planilha')
+        : badge('b-aviso', 'Linha de total da planilha: ' + brl(b.planilha.bruto) + ' · diferença ' + fmt2(dif));
+    }
+    var c = el('div', { class: 'card mb' }, [el('div', { class: 'card-cab' }, [
+      el('div', {}, [el('h3', { text: b.titulo }), el('span', { class: 'sub', text: b.linhas.toLocaleString('pt-BR') + ' linhas na aba · resumido em ' + b.porCn.length + ' combinações de CN × tarifa' })]), conf])]);
+    var tot = [['Chamadas', fmtInt(t.chamadas)], ['Duração em Minutos', fmtMin(t.minutos)], ['Valor Líquido', fmt2(t.liquido)],
+      ['Valor COFINS e PIS/PASEP', fmt2(t.pisCofins)], ['Valor ICMS', fmt2(t.icms)], ['Valor Bruto', fmt2(t.bruto)]];
+    c.appendChild(el('div', { class: 'dev-tot' }, tot.map(function (x) { return el('div', {}, [el('span', { text: x[0] }), el('b', { text: x[1] })]); })));
+    var cab = ['CN', 'Tarifa Aplicável', 'Chamadas', 'Duração em Minutos', 'Valor Líquido', 'Valor COFINS e PIS/PASEP', 'Valor ICMS', 'Valor Bruto'];
+    var corpo = el('tbody');
+    b.porCn.forEach(function (x) {
+      corpo.appendChild(el('tr', {}, [el('td', { text: x.cn || '—' }), el('td', { class: 'num', text: fmtTarifa(x.tarifa) }), el('td', { class: 'num', text: fmtInt(x.chamadas) }),
+        el('td', { class: 'num', text: fmtMin(x.minutos) }), el('td', { class: 'num', text: fmt2(x.liquido) }), el('td', { class: 'num', text: fmt2(x.pisCofins) }),
+        el('td', { class: 'num', text: fmt2(x.icms) }), el('td', { class: 'num', style: 'font-weight:700', text: fmt2(x.bruto) })]));
+    });
+    if (!b.porCn.length) corpo.appendChild(linhaVazia(8, 'Bloco sem linhas.'));
+    var rod = el('tfoot', {}, [el('tr', {}, [el('td', { text: 'Total do bloco', colspan: 2 }), el('td', { class: 'num', text: fmtInt(t.chamadas) }), el('td', { class: 'num', text: fmtMin(t.minutos) }),
+      el('td', { class: 'num', text: fmt2(t.liquido) }), el('td', { class: 'num', text: fmt2(t.pisCofins) }), el('td', { class: 'num', text: fmt2(t.icms) }), el('td', { class: 'num', text: fmt2(t.bruto) })])]);
+    c.appendChild(el('div', { class: 'tabela-wrap' }, [el('table', {}, [el('thead', {}, [el('tr', {}, cab.map(function (h, i) { return el('th', { class: i ? 'num' : '', text: h }); }))]), corpo, rod])]));
+    return c;
+  }
+
   // ======================= Bill & Keep =======================
   var bkDados = null, bkSel = '';
   $('bkAtualizar').addEventListener('click', carregarBK);
@@ -1352,16 +1468,19 @@
       .withSuccessHandler(function (r) {
         $('bkAtualizar').disabled = false;
         if (!r.ok) { $('bkMsg').textContent = 'Falha ao ler: ' + r.erro; return; }
-        carregou.bk = true; bkDados = r; $('bkMsg').textContent = '';
+        carregou.bk = true; bkDados = r; r.controle = r.controle || []; $('bkMsg').textContent = '';
         var per = {};
         r.registros.forEach(function (x) { per[x.periodo] = 1; });
         r.pendentes.forEach(function (x) { per[x.periodo] = 1; });
+        r.controle.forEach(function (x) { per[x.periodo] = 1; });
         var lista = Object.keys(per).sort().reverse(), sel = $('bkPeriodo'), atual = sel.value;
         sel.textContent = '';
         lista.forEach(function (p) { sel.appendChild(el('option', { value: p, text: nomeMes(p) })); });
-        var comValor = r.registros.filter(function (x) { return x.status === 'ATIVO'; }).map(function (x) { return x.periodo; }).sort().reverse()[0];
+        if (!lista.length) { sel.appendChild(el('option', { value: '', text: 'Nenhum período' })); sel.disabled = true; } else sel.disabled = false;
+        var comValor = r.registros.filter(function (x) { return x.status === 'ATIVO'; }).map(function (x) { return x.periodo; })
+          .concat(r.controle.map(function (x) { return x.periodo; })).sort().reverse()[0];
         sel.value = lista.indexOf(atual) !== -1 ? atual : (comValor || lista[0] || '');
-        if (!lista.length) $('bkMsg').textContent = 'Ainda não há B&K calculado. Ele é calculado na conferência quando os dois lados SMP → SMP do mês estão aprovados.';
+        if (!lista.length) $('bkMsg').textContent = 'Nenhum Bill & Keep encontrado: a aba BillKeep do sistema está vazia e as colunas Bill & Keep do Controle não têm valores.';
         desenharBKPagina();
       })
       .withFailureHandler(function (e) { $('bkAtualizar').disabled = false; $('bkMsg').textContent = 'Falha ao ler: ' + e.message; })
@@ -1372,6 +1491,15 @@
     var p = $('bkPeriodo').value;
     var doPer = bkDados.registros.filter(function (x) { return x.periodo === p; });
     var ativos = doPer.filter(function (x) { return x.status === 'ATIVO'; });
+    // Operadoras do período sem registro no sistema: valores lidos direto das colunas Bill & Keep do Controle.
+    var doSistema = {}; ativos.forEach(function (x) { doSistema[x.operadora] = 1; });
+    var ctl = {};
+    bkDados.controle.filter(function (x) { return x.periodo === p && !doSistema[x.operadora]; }).forEach(function (x) {
+      var c = ctl[x.operadora] || (ctl[x.operadora] = { operadora: x.operadora, k: 0, l: 0, controle: true });
+      c.k = soma2(c.k, x.bkReceber); c.l = soma2(c.l, -x.bkPagar);
+    });
+    var daPlanilha = Object.keys(ctl).sort().map(function (k) { var c = ctl[k]; c.total = soma2(c.k, c.l); return c; });
+    ativos = ativos.concat(daPlanilha);
     var pend = bkDados.pendentes.filter(function (x) { return x.periodo === p; });
 
     var bp = $('bkPend'); bp.textContent = '';
@@ -1383,7 +1511,8 @@
     var cards = $('bkCards'); cards.textContent = '';
     if (!bkSel && ativos.length) bkSel = ativos[0].operadora;
     ativos.forEach(function (x) {
-      var c = cardBK({ operadora: x.operadora, status: 'CALCULADO', k: x.k, l: x.l, total: x.total }, 'Lote ' + x.lote + ' · ' + dataBR(x.data));
+      var c = cardBK({ operadora: x.operadora, status: 'CALCULADO', k: x.k, l: x.l, total: x.total, controle: x.controle },
+        x.controle ? 'Planilha de Controle · colunas Bill & Keep Brisanet e Relacionada' : 'Lote ' + x.lote + ' · ' + dataBR(x.data));
       c.classList.add('clicavel'); if (x.operadora === bkSel) c.classList.add('sel');
       c.setAttribute('tabindex', '0');
       var escolher = function () { bkSel = x.operadora; desenharBKPagina(); };
@@ -1395,14 +1524,19 @@
     var sel = ativos.filter(function (x) { return x.operadora === bkSel; })[0];
     $('bkParesTit').textContent = sel ? 'Faturamento por par de EOT · ' + sel.operadora : 'Faturamento por par de EOT';
     var bpares = $('bkPares'); bpares.textContent = '';
-    bpares.appendChild(sel ? tabelaPares(sel.pares) : vazio('Escolha uma operadora acima.'));
+    bpares.appendChild(!sel ? vazio('Escolha uma operadora acima.') : sel.controle
+      ? vazio('Mês anterior ao sistema: o valor foi lido da planilha de Controle, que não guarda o detalhe por par de EOT.') : tabelaPares(sel.pares));
 
     var hist = $('bkHist'); hist.textContent = '';
     doPer.forEach(function (x) {
       hist.appendChild(el('tr', {}, [el('td', {}, [celOp(x.operadora)]), el('td', { class: 'num', text: fmt2(x.k) }), el('td', { class: 'num', text: fmt2(x.l) }),
         el('td', { class: 'num', style: 'font-weight:700', text: fmt2(x.total) }), el('td', {}, [badgeSit(x.status)]), el('td', { class: 'muted', text: x.lote }), el('td', { class: 'muted', text: dataBR(x.data) })]));
     });
-    if (!doPer.length) hist.appendChild(linhaVazia(7, 'Sem registros neste período.'));
+    daPlanilha.forEach(function (x) {
+      hist.appendChild(el('tr', {}, [el('td', {}, [celOp(x.operadora)]), el('td', { class: 'num', text: fmt2(x.k) }), el('td', { class: 'num', text: fmt2(x.l) }),
+        el('td', { class: 'num', style: 'font-weight:700', text: fmt2(x.total) }), el('td', {}, [badge('b-azul', 'Controle')]), el('td', { class: 'muted', text: '—' }), el('td', { class: 'muted', text: 'planilha' })]));
+    });
+    if (!doPer.length && !daPlanilha.length) hist.appendChild(linhaVazia(7, 'Sem registros neste período.'));
   }
 
   // ======================= Log =======================

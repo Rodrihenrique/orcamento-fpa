@@ -1,7 +1,7 @@
 // Testes de Relatorios.gs (parte pura) sem Apps Script. Uso: node tests/relatorios.cjs
 const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
 const ctx = vm.createContext({ console });
-['Modelo.gs', 'Calculo.gs', 'BillKeep.gs', 'Persistencia.gs', 'Controle.gs', 'Relatorios.gs'].forEach(f =>
+['Modelo.gs', 'Calculo.gs', 'BillKeep.gs', 'Persistencia.gs', 'Controle.gs', 'Devedor.gs', 'Relatorios.gs'].forEach(f =>
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
 // Api_linhaEot vive em Api.gs; carrega só a função.
 vm.runInContext(`function Api_linhaEot(e) { return { eot: e.eot, operadora: e.operadora, uf: e.uf, tipo: e.tipo, mapeada: e.mapeada,
@@ -133,6 +133,26 @@ t('histórico do Controle: ignora total do mês, corrige G "2026011" pelo mês d
   assert.strictEqual(h.length, 2);
   assert.deepStrictEqual(h[0], { periodo: '202605', operadora: 'CLARO', tipoBrisa: 'SMP', tipoParceiro: 'SMP', receber: 34794.35, pagar: 21945.89, bkReceber: 8964.28, bkPagar: 1785.33 });
   assert.strictEqual(h[1].periodo, '202611'); assert.strictEqual(h[1].pagar, 0); assert.strictEqual(h[1].bkReceber, 0);
+});
+
+t('Devedor: blocos por provedor, somados por CN × tarifa, total do bloco', () => {
+  const cab = ['EOT Credora', 'EOT Devedora', 'P. Referência', 'P. de Tráfego', 'POI', 'Tipo Relatório', 'Descritor de CDR', 'Grupo Horário', 'Chamadas', 'Duração em Minutos', 'Tarifa Aplicável', 'Valor Líquido', 'Valor COFINS e PIS/PASEP', 'Valor ICMS', 'Valor Bruto', 'CN'];
+  const d = (cn, tar, ch, min, liq, pis, icms, bruto) => ['72', 'F79', 202609, 202609, 'X', 0, 'L', 'N', ch, min, tar, liq, pis, icms, bruto, cn];
+  const vazio = Array(16).fill('');
+  ctx.dv = [['', '', '', '', '', '', '', '', 'TIM'], ['TIM SA - BRISANET STFC'], cab,
+    d(81, 0.01499, 146, 156.9, 2.35, 0.08, 0, 2.43), d(81, 0.01499, 4, 3.1, 0.05, 0, 0, 0.05), d(81, 0.01049, 3, 15.1, 0.15, 0, 0, 0.15), d(85, 0.01499, 1, 12.3, 0.18, 0, 0.04, 0.22),
+    ['', '', '', '', '', '', 'Total', '', 154, 187.4, '', 2.73, 0.08, 0.04, 2.85, '--'], vazio,
+    ['VIVO SMP- BRISANET STFC '], cab, d(11, 0.02, 10, 5, 1, 0.1, 0.2, 1.3), vazio];
+  const r = JSON.parse(run('JSON.stringify(Rel_devedorResumo(dv))'));
+  assert.deepStrictEqual(r.provedores.map(p => p.nome), ['TIM', 'VIVO']);
+  const b = r.provedores[0].blocos[0];
+  assert.strictEqual(b.titulo, 'TIM SA - BRISANET STFC'); assert.strictEqual(b.linhas, 4); assert.strictEqual(b.tipoBrisa, 'STFC');
+  assert.deepStrictEqual(b.porCn.map(x => x.cn + '@' + x.tarifa), ['81@0.01049', '81@0.01499', '85@0.01499']);
+  assert.strictEqual(b.porCn[1].chamadas, 150); assert.strictEqual(b.porCn[1].bruto, 2.48);
+  assert.strictEqual(b.total.bruto, 2.85); assert.strictEqual(b.total.chamadas, 154);
+  assert.strictEqual(b.planilha.bruto, 2.85); assert.strictEqual(b.planilha.chamadas, 154);
+  assert.strictEqual(r.provedores[1].blocos[0].planilha, null);   // bloco sem linha de total
+  assert.strictEqual(r.provedores[1].blocos[0].tipoBrisa, 'STFC'); assert.strictEqual(r.provedores[1].blocos[0].tipoParceiro, 'SMP');
 });
 
 console.log(`\n${ok} testes de relatórios passaram`);
