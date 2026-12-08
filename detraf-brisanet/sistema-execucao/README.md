@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.5)
+# Sistema de execução DETRAF (v0.6)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -21,6 +21,8 @@ Upload → entrada (CSV / ZIP / XLS) → parser → regras/cálculo → conferê
 | Persistência | `Persistencia.gs` | **sim, só na aprovação** |
 | Auditoria | `Log.gs` | aba `Log` |
 | Interface | `Api.gs`, `Index.html` | via funções acima |
+
+Telas (menu lateral): Painel (`api_dashboard` + `api_painel`: pendências e últimos lançamentos), Nova conferência, Relatórios (`api_consulta`, gaveta com GFX), Bill & Keep (`api_bk`, aba BillKeep), Estornos e Log de auditoria (`api_log`, últimas 500 linhas). Painel, B&K e Log só leem.
 
 ## Formatos suportados (layouts vistos em arquivos reais, set–out/2026)
 | Formato | Como entra | Onde está o total declarado |

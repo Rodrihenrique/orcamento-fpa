@@ -212,3 +212,87 @@ function Rel_gfxLancamento(id) {
   if (!r.linhas) throw new Error('Nenhuma linha deste lote no detalhe mensal.');
   return { nome: nome, conteudo: r.conteudo, linhas: r.linhas, total: r.total, valorLancamento: alvo.valor, lote: alvo.lote };
 }
+
+// ---- Painel, Bill & Keep e Log (somente leitura) ----------------------------------
+
+var REL_LIMITE_LOG = 500;          // linhas do Log devolvidas à tela (mais recentes primeiro)
+var REL_PERIODOS_PENDENCIA = 3;    // pendências de B&K olham só os últimos N períodos com lançamento
+
+/** Registros da aba BillKeep para a tela. resumo "J71>23 123.45; ..." vira [{credora, devedora, valor}]. */
+function Rel_bkRegistros(dados, fmtData) {
+  return dados.map(function (r) {
+    var d = r[BK_COL.data];
+    var pares = String(r[BK_COL.resumo] || '').split(';').map(function (s) {
+      var m = /^\s*([^>\s]+)>(\S+)\s+(-?[\d.]+)\s*$/.exec(s);
+      return m ? { credora: m[1], devedora: m[2], valor: Number(m[3]) } : null;
+    }).filter(Boolean);
+    return { periodo: String(r[BK_COL.periodo]), operadora: String(r[BK_COL.operadora]),
+      k: Number(r[BK_COL.k]) || 0, l: Number(r[BK_COL.l]) || 0, total: Number(r[BK_COL.total]) || 0,
+      lote: String(r[BK_COL.lote]), status: String(r[BK_COL.status]), obs: String(r[BK_COL.obs] || ''),
+      data: d instanceof Date ? (fmtData ? fmtData(d) : d.toISOString()) : String(d || ''), pares: pares };
+  }).sort(function (a, b) { return a.periodo < b.periodo ? 1 : a.periodo > b.periodo ? -1 : (a.data < b.data ? 1 : -1); });
+}
+
+/**
+ * B&K pendentes: período × operadora (VIVO/TIM/CLARO) com só um dos lados SMP→SMP ATIVO.
+ * EMISSAO = DETRAF da brisanet; RECEBIMENTO = DETRAF da operadora. Só os últimos N períodos.
+ */
+function Rel_bkPendentes(lancs, nPeriodos) {
+  var lados = {}, periodos = {};
+  lancs.forEach(function (l) {
+    if (l.status !== 'ATIVO') return;
+    periodos[l.periodo] = 1;
+    if (l.tipoBrisa !== 'SMP' || l.tipoParceiro !== 'SMP') return;
+    var op = BK_operadoraDaHolding(l.holding);
+    if (!op) return;
+    var k = l.periodo + '|' + op;
+    (lados[k] = lados[k] || { periodo: l.periodo, operadora: op })[l.direcao] = true;
+  });
+  var recentes = Object.keys(periodos).sort().reverse().slice(0, nPeriodos || REL_PERIODOS_PENDENCIA);
+  return Object.keys(lados).map(function (k) { return lados[k]; })
+    .filter(function (x) { return recentes.indexOf(x.periodo) !== -1 && (!x.EMISSAO || !x.RECEBIMENTO); })
+    .map(function (x) { return { periodo: x.periodo, operadora: x.operadora, falta: x.EMISSAO ? 'o DETRAF da ' + x.operadora : 'o DETRAF da brisanet' }; })
+    .sort(function (a, b) { return a.periodo < b.periodo ? 1 : a.periodo > b.periodo ? -1 : (a.operadora < b.operadora ? -1 : 1); });
+}
+
+/**
+ * Projeções que tinham versão ATIVA no período anterior ao último aprovado e ainda não têm no último.
+ * Ex.: OI SMP→SMP recebimento aprovado em 202610 e nada em 202611 → "ainda não recebido".
+ */
+function Rel_faltantes(lancs) {
+  var ativos = lancs.filter(function (l) { return l.status === 'ATIVO'; });
+  if (!ativos.length) return { periodo: '', itens: [] };
+  var ultimo = ativos.map(function (l) { return l.periodo; }).sort().pop(), anterior = Persist_periodoAnterior(ultimo);
+  var proj = function (l) { return [l.tipoBrisa, l.tipoParceiro, l.holding, l.direcao].join('|'); };
+  var noUltimo = {};
+  ativos.forEach(function (l) { if (l.periodo === ultimo) noUltimo[proj(l)] = 1; });
+  var vistos = {}, itens = [];
+  ativos.forEach(function (l) {
+    var k = proj(l);
+    if (l.periodo !== anterior || noUltimo[k] || vistos[k]) return;
+    vistos[k] = 1;
+    itens.push({ periodo: ultimo, operadora: l.operadora, tipoBrisa: l.tipoBrisa, tipoParceiro: l.tipoParceiro, direcao: l.direcao });
+  });
+  return { periodo: ultimo, itens: itens };
+}
+
+/** Linhas da aba Log (na ordem de LOG_CAB) → objetos, mais recentes primeiro. */
+function Rel_linhasLog(dados, fmtData) {
+  return dados.filter(function (r) { return r[0] !== '' && r[0] !== null; }).map(function (r) {
+    var d = r[0];
+    return { data: d instanceof Date ? (fmtData ? fmtData(d) : d.toISOString()) : String(d || ''),
+      usuario: String(r[1] || ''), acao: String(r[2] || ''), lote: String(r[3] || ''), arquivos: String(r[4] || ''),
+      hashes: String(r[5] || ''), resultado: String(r[6] || ''), detalhe: String(r[7] || ''), versao: String(r[8] || '') };
+  }).reverse();
+}
+
+// ---- Acesso a planilha (fino, sem regra) ----
+
+function Rel_fmtData() { return function (d) { return Utilities.formatDate(d, 'America/Sao_Paulo', 'yyyy-MM-dd HH:mm'); }; }
+
+function Rel_lerLog(limite) {
+  var aba = Persist_sistema().getSheetByName(Config_obter('ABA_LOG'));   // só lê: não cria a aba
+  if (!aba || aba.getLastRow() < 2) return { linhas: [], total: 0 };
+  var total = aba.getLastRow() - 1, n = Math.min(total, limite), ini = aba.getLastRow() - n + 1;
+  return { linhas: Rel_linhasLog(aba.getRange(ini, 1, n, LOG_CAB.length).getValues(), Rel_fmtData()), total: total };
+}

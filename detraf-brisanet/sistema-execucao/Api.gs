@@ -278,7 +278,7 @@ function api_gfx(id) {
   try {
     Api_exigirAutorizado();
     var r = Rel_gfxLancamento(String(id));
-    Log_registrar('GFX', r.lote, r.nome, '', 'OK', r.linhas + ' linha(s), total ' + r.total.toFixed(2));
+    Log_registrar('GFX', r.lote, [r.nome], [], 'OK', r.linhas + ' linha(s), total ' + r.total.toFixed(2));
     return { ok: true, nome: r.nome, conteudo: r.conteudo, linhas: r.linhas, total: r.total, valorLancamento: r.valorLancamento };
   } catch (e) {
     return { ok: false, erro: e.message };
@@ -291,6 +291,39 @@ function api_detalheLancamento(id) {
     Api_exigirAutorizado();
     var d = Rel_detalheLancamento(String(id));
     return { ok: true, lancamento: d.lancamento, bloco: d.bloco, historico: d.historico, eots: d.eots, originais: d.originais };
+  } catch (e) {
+    return { ok: false, erro: e.message };
+  }
+}
+
+/** Painel: pendências, últimos lançamentos, versão e usuário. Só lê. */
+function api_painel() {
+  try {
+    var email = Api_exigirAutorizado();
+    var lancs = Rel_lerTodos(), falt = Rel_faltantes(lancs);
+    return { ok: true, usuario: email, versao: Config_obter('VERSAO_SISTEMA'), ultimoPeriodo: falt.periodo,
+      faltantes: falt.itens, bkPendentes: Rel_bkPendentes(lancs), ultimos: Rel_listaConsulta(lancs).linhas.slice(0, 6) };
+  } catch (e) {
+    return { ok: false, erro: e.message };
+  }
+}
+
+/** Bill & Keep: todos os registros da aba BillKeep (ATIVO, SUBSTITUIDO, ESTORNADO) + pendentes. Só lê. */
+function api_bk() {
+  try {
+    Api_exigirAutorizado();
+    return { ok: true, registros: Rel_bkRegistros(Persist_lerBK().dados, Rel_fmtData()), pendentes: Rel_bkPendentes(Rel_lerTodos()) };
+  } catch (e) {
+    return { ok: false, erro: e.message };
+  }
+}
+
+/** Log de auditoria: as últimas REL_LIMITE_LOG linhas, mais recentes primeiro. Só lê. */
+function api_log() {
+  try {
+    Api_exigirAutorizado();
+    var r = Rel_lerLog(REL_LIMITE_LOG);
+    return { ok: true, linhas: r.linhas, total: r.total, cortado: r.total > r.linhas.length };
   } catch (e) {
     return { ok: false, erro: e.message };
   }

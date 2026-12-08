@@ -1,7 +1,7 @@
 // Testes de Relatorios.gs (parte pura) sem Apps Script. Uso: node tests/relatorios.cjs
 const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
 const ctx = vm.createContext({ console });
-['Modelo.gs', 'Calculo.gs', 'Persistencia.gs', 'Relatorios.gs'].forEach(f =>
+['Modelo.gs', 'Calculo.gs', 'BillKeep.gs', 'Persistencia.gs', 'Relatorios.gs'].forEach(f =>
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
 // Api_linhaEot vive em Api.gs; carrega só a função.
 vm.runInContext(`function Api_linhaEot(e) { return { eot: e.eot, operadora: e.operadora, uf: e.uf, tipo: e.tipo, mapeada: e.mapeada,
@@ -81,6 +81,45 @@ t('GFX: 15 colunas sem CN, ";" , vírgula decimal, sem milhar, CRLF, só lote+bl
   assert.strictEqual(r.linhas, 2); assert.strictEqual(r.total, 234.36);
   assert.strictEqual(r.conteudo, '1;500;202611;202611;HRCB8585;0;NSEI;D;4599;31541,3;0,00715;225,52;8,54;0;234,06\r\n' +
                                  '1;500;202611;202611;HRCB8585;0;NSEI;D;2;0,7;0,00715;225,52;8,54;0;0,3\r\n');
+});
+
+t('B&K pendente: só um lado SMP→SMP ativo no período; dois lados = sem pendência', () => {
+  const l = (periodo, holding, direcao, status, tb, tp) => ({ periodo, holding, direcao, status: status || 'ATIVO', tipoBrisa: tb || 'SMP', tipoParceiro: tp || 'SMP' });
+  ctx.pl = [l('202610', 'TELEFONICA_MOVEL', 'EMISSAO'), l('202610', 'TELEFONICA_MOVEL', 'RECEBIMENTO'),
+            l('202610', 'TIM_SA', 'RECEBIMENTO'), l('202610', 'CLARO', 'EMISSAO'),
+            l('202610', 'CLARO', 'RECEBIMENTO', 'ESTORNADO'), l('202610', 'OI_SA', 'EMISSAO'),
+            l('202610', 'CLARO_FIXA', 'EMISSAO', 'ATIVO', 'STFC', 'SMP')];
+  const p = JSON.parse(run('JSON.stringify(Rel_bkPendentes(pl))'));
+  assert.deepStrictEqual(p.map(x => x.operadora + ':' + x.falta), ['CLARO:o DETRAF da CLARO', 'TIM:o DETRAF da brisanet']);
+});
+t('B&K pendente: períodos antigos ficam de fora', () => {
+  const l = (periodo) => ({ periodo, holding: 'TIM_SA', direcao: 'RECEBIMENTO', status: 'ATIVO', tipoBrisa: 'SMP', tipoParceiro: 'SMP' });
+  ctx.pl2 = ['202606', '202607', '202608', '202609'].map(l);
+  const p = JSON.parse(run('JSON.stringify(Rel_bkPendentes(pl2, 3))'));
+  assert.deepStrictEqual(p.map(x => x.periodo), ['202609', '202608', '202607']);
+});
+t('faltantes: projeção ativa no mês anterior e ausente no último', () => {
+  const l = (periodo, holding, direcao, status) => ({ periodo, holding, direcao, status: status || 'ATIVO', tipoBrisa: 'SMP', tipoParceiro: 'SMP', operadora: run('Calculo_nomeOperadora("' + holding + '")') });
+  ctx.fl = [l('202610', 'OI_SA', 'RECEBIMENTO'), l('202610', 'TIM_SA', 'RECEBIMENTO'), l('202611', 'TIM_SA', 'RECEBIMENTO'),
+            l('202611', 'OI_SA', 'RECEBIMENTO', 'ESTORNADO'), l('202609', 'SURF_TELECOM', 'RECEBIMENTO')];
+  const f = JSON.parse(run('JSON.stringify(Rel_faltantes(fl))'));
+  assert.strictEqual(f.periodo, '202611');
+  assert.deepStrictEqual(f.itens.map(x => x.operadora), ['OI']);   // SURF é de 202609, não conta
+  assert.deepStrictEqual(JSON.parse(run('JSON.stringify(Rel_faltantes([]))')), { periodo: '', itens: [] });
+});
+t('B&K registros: resumo vira pares; mais recente primeiro', () => {
+  const r = (periodo, op, data, status, resumo) => { const x = Array(10).fill(''); x[0] = periodo; x[1] = op; x[2] = 10; x[3] = -2; x[4] = 8; x[5] = 'L'; x[6] = data; x[7] = status; x[8] = resumo; return x; };
+  ctx.bkd = [r('202609', 'VIVO', '2026-11-01 10:00', 'ATIVO', ''), r('202610', 'TIM', '2026-12-01 10:00', 'SUBSTITUIDO', 'J71>23 12.50; 23>J72 -2.00'),
+             r('202610', 'TIM', '2026-12-02 10:00', 'ATIVO', 'J71>23 10.00')];
+  const b = JSON.parse(run('JSON.stringify(Rel_bkRegistros(bkd))'));
+  assert.deepStrictEqual(b.map(x => x.periodo + x.status), ['202610ATIVO', '202610SUBSTITUIDO', '202609ATIVO']);
+  assert.deepStrictEqual(b[1].pares, [{ credora: 'J71', devedora: '23', valor: 12.5 }, { credora: '23', devedora: 'J72', valor: -2 }]);
+});
+t('log: ignora linhas vazias e devolve a mais recente primeiro', () => {
+  ctx.lg = [['2026-12-01 10:00', 'a@x', 'CONFERIR', '', 'f.csv', 'h', 'OK', '', '0.5.0'], ['', '', '', '', '', '', '', '', ''],
+            ['2026-12-02 10:00', 'a@x', 'APROVAR', 'L1', 'f.csv', 'h', 'GRAVADO', '', '0.6.0']];
+  const g = JSON.parse(run('JSON.stringify(Rel_linhasLog(lg))'));
+  assert.deepStrictEqual(g.map(x => x.acao), ['APROVAR', 'CONFERIR']);
 });
 
 console.log(`\n${ok} testes de relatórios passaram`);

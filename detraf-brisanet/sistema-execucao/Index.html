@@ -9,272 +9,620 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- Identidade visual brisanet: laranja #FF5022 dominante, azul #2242D4 de apoio, Figtree.
+     [inferido] cinzas de texto e o cinza da lateral (#2B2B2B) não são definidos no template da marca.
+     O quadrado laranja com "b" é só um espaço reservado para o logo oficial. -->
 <style>
   :root {
-    --laranja: #FF5022;
-    --laranja-escuro: #E47D20;
-    --cinza: #E8E8E8;
-    --texto: #5E5E5E;       /* [inferido] cinza de texto: o template não define o HEX */
-    --titulo: #3F3F3F;
-    --alerta: #DA2468;
-    --apoio: #2242D4;
-    --ok: #1F7A4D;
-    --raio: 14px;
+    --laranja: #FF5022; --laranja-esc: #E47D20; --laranja-claro: #E89650; --marrom: #9F4016;
+    --azul: #2242D4; --marinho: #0B316D; --rosa: #DA2468; --cinza: #E8E8E8;
+    --fundo: #F5F5F4; --borda: #E4E4E2; --texto: #5E5E5E; --titulo: #2F2F2F; --suave: #8C8C8C;
+    --lateral: #2B2B2B; --lateral-txt: #BDBDBD;
+    --ok: #1F7A4D; --ok-bg: #E9F6EF; --aviso-bg: #FFF4E8; --erro-bg: #FDE9F0; --laranja-bg: #FFF1EC; --azul-bg: #E8ECFB;
+    --raio: 12px; --sombra: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.05);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: Figtree, Rubik, system-ui, sans-serif; color: var(--texto); background: #fff; line-height: 1.5; }
-  main { max-width: 980px; margin: 0 auto; padding: 28px 20px 80px; }
-  h1 { font-size: 28px; font-weight: 800; color: var(--titulo); margin: 12px 0 4px; }
-  h2 { font-size: 18px; font-weight: 600; color: var(--titulo); margin: 32px 0 10px; }
-  p.sub { margin: 0 0 24px; max-width: 62ch; }
-  .tag { display: inline-block; background: var(--laranja); color: #fff; font-weight: 600; font-size: 13px; padding: 3px 12px; border-radius: 6px; }
-
-  /* Área de envio */
-  #drop { border: 2px dashed var(--laranja); border-radius: var(--raio); padding: 28px; text-align: center; cursor: pointer; background: #fff; }
-  #drop.sobre { background: #FFF1EC; }
-  #drop strong { color: var(--laranja); }
-  #fila { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
-  #fila li { background: var(--cinza); border-radius: 999px; padding: 4px 6px 4px 14px; font-size: 14px; display: flex; gap: 8px; align-items: center; }
-  #fila button { border: 0; background: transparent; cursor: pointer; font-size: 16px; color: var(--texto); }
-  .linha-acoes { display: flex; gap: 12px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
-  label.campo { font-size: 14px; display: flex; gap: 8px; align-items: center; }
-  input[type=text] { font: inherit; padding: 8px 10px; border: 1px solid #C9C9C9; border-radius: 8px; width: 9em; }
-
-  button.principal { font: inherit; font-weight: 600; background: var(--laranja); color: #fff; border: 0; border-radius: 10px; padding: 11px 22px; cursor: pointer; }
-  button.principal:disabled { background: var(--cinza); color: #9a9a9a; cursor: not-allowed; }
-  button.secundario { font: inherit; background: #fff; color: var(--titulo); border: 1px solid #BDBDBD; border-radius: 10px; padding: 10px 18px; cursor: pointer; }
-  :focus-visible { outline: 3px solid var(--apoio); outline-offset: 2px; }
-
-  /* Conferência */
-  #resultado[hidden] { display: none; }
-  /* Cartões da revisão (arquivos lidos, visão global, projeções) */
-  .cartao { border: 1px solid var(--cinza); border-radius: var(--raio); padding: 18px 20px; margin: 14px 0; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
-  .cartao.topo { border-top: 5px solid var(--laranja); }
-  .cartao.proj { border-left: 6px solid var(--laranja); }
-  .cartao h3 { font-size: 16px; font-weight: 800; color: var(--titulo); margin: 0; }
-  .cartao-cab { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
-  .chip-periodo { background: var(--cinza); color: var(--titulo); font-weight: 600; font-size: 13px; padding: 3px 12px; border-radius: 999px; }
-  .pontos { margin: 8px 0 12px; padding-left: 20px; }
-  .pontos li { margin: 4px 0; }
-  .pontos strong { color: var(--titulo); }
-  .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 4px; font-size: 14px; }
-  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 12px 0 8px; }
-  .kpi { border: 1px solid var(--cinza); border-radius: 12px; padding: 12px 14px; text-align: center; background: #fff; }
-  .kpi .rot { display: block; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-  .kpi .val { display: block; font-size: 26px; font-weight: 800; color: var(--titulo); font-variant-numeric: tabular-nums; }
-  .cartao h4 { font-size: 14px; font-weight: 600; color: var(--titulo); margin: 18px 0 6px; }
-  .rolagem { overflow-x: auto; }
-  tfoot td { font-weight: 800; color: var(--titulo); border-top: 2px solid var(--laranja); border-bottom: 0; }
-  .tipo { display: inline-block; font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 6px; background: var(--cinza); color: var(--titulo); }
-  .tipo-stfc { background: #E3EAF6; color: #0B316D; }
-  .tipo-smp { background: #FFF1EC; color: #9F4016; }
-  .tipo-sms, .tipo-sme { background: #FDE9F0; color: #DA2468; }
-  .tipo.alerta { background: #FDE9F0; color: #DA2468; margin-left: 6px; }
-  .direcao { font-weight: 600; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--cinza); }
-  th { background: var(--laranja); color: #fff; font-weight: 600; }
-  tbody tr:nth-child(even) { background: #F6F6F6; }
-  td.num, th.num { text-align: right; }
-
-  .bloco { border-radius: var(--raio); padding: 14px 16px; margin: 10px 0; }
-  .bloco.erro { background: #FDE9F0; border-left: 6px solid var(--alerta); }
-  .bloco.aviso { background: #FFF4E8; border-left: 6px solid var(--laranja-escuro); }
-  .bloco.ok { background: #E9F6EF; border-left: 6px solid var(--ok); }
-  .bloco strong { color: var(--titulo); }
-  .bloco label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
-  details { margin-top: 6px; font-size: 13px; }
-  details pre { white-space: pre-wrap; word-break: break-all; background: #fff; padding: 8px; border-radius: 8px; max-height: 180px; overflow: auto; }
-
-  #aprovacao { position: sticky; bottom: 0; background: #fff; border-top: 1px solid var(--cinza); padding: 14px 0; margin-top: 24px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-  #aprovacao .estado { flex: 1; min-width: 220px; }
-
+  html, body { height: 100%; }
+  body { margin: 0; font-family: Figtree, Rubik, system-ui, sans-serif; color: var(--texto); background: var(--fundo); font-size: 14px; line-height: 1.45; }
+  button { font: inherit; }
   [hidden] { display: none !important; }
-  /* Abas */
-  .abas { display: flex; gap: 6px; margin: 18px 0 8px; border-bottom: 2px solid var(--cinza); flex-wrap: wrap; }
-  .aba { font: inherit; font-weight: 600; background: transparent; color: var(--texto); border: 0; border-bottom: 4px solid transparent; padding: 10px 18px; margin-bottom: -2px; cursor: pointer; }
-  .aba.ativa { color: var(--titulo); border-bottom-color: var(--laranja); }
-  .aba:hover:not(.ativa) { color: var(--titulo); }
-  .barra { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
-  .barra .msg { font-size: 14px; }
+  :focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ---------- estrutura ---------- */
+  .app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+  .lateral { background: var(--lateral); color: var(--lateral-txt); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
+  .marca { display: flex; align-items: center; gap: 10px; padding: 20px 20px 18px; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .marca .logo-ph { width: 34px; height: 34px; border-radius: 9px; background: var(--laranja); display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 15px; }
+  .marca b { display: block; color: #fff; font-size: 16px; font-weight: 800; letter-spacing: .02em; }
+  .marca small { font-size: 12px; color: var(--suave); }
+  .nav { padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; flex: 1; }
+  .nav .grupo { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #7A7A7A; padding: 14px 12px 6px; }
+  .nav button { display: flex; align-items: center; gap: 12px; width: 100%; background: transparent; border: 0; color: var(--lateral-txt); padding: 10px 12px; border-radius: 9px; cursor: pointer; font-weight: 500; text-align: left; position: relative; }
+  .nav button svg { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .nav button:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .nav button.ativo { background: rgba(255,80,34,.14); color: #fff; font-weight: 600; }
+  .nav button.ativo::before { content: ""; position: absolute; left: -10px; top: 8px; bottom: 8px; width: 4px; border-radius: 0 4px 4px 0; background: var(--laranja); }
+  .nav .cont { margin-left: auto; background: var(--laranja); color: #fff; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 8px; }
+  .lateral .rodape { padding: 14px 20px; border-top: 1px solid rgba(255,255,255,.07); font-size: 12px; color: #8a8a8a; }
+  .lateral .rodape b { color: var(--lateral-txt); font-weight: 600; }
+
+  .principal-area { display: flex; flex-direction: column; min-width: 0; }
+  .topo { height: 64px; background: #fff; border-bottom: 1px solid var(--borda); display: flex; align-items: center; gap: 16px; padding: 0 28px; position: sticky; top: 0; z-index: 20; }
+  .trilha { font-size: 13px; color: var(--suave); }
+  .trilha b { color: var(--titulo); font-weight: 700; font-size: 15px; }
+  .topo .espaco { flex: 1; }
+  .pilula { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--fundo); color: var(--titulo); border: 1px solid var(--borda); }
+  .pilula .ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+  .usuario { display: flex; align-items: center; gap: 10px; padding-left: 16px; border-left: 1px solid var(--borda); }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--laranja-bg); color: var(--laranja); font-weight: 800; display: grid; place-items: center; }
+  .usuario div { line-height: 1.2; } .usuario b { color: var(--titulo); font-size: 13px; display: block; } .usuario small { font-size: 12px; color: var(--suave); }
+
+  .conteudo { padding: 28px; max-width: 1320px; width: 100%; }
+  .cab-pagina { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+  .cab-pagina h1 { margin: 0; font-size: 24px; font-weight: 800; color: var(--titulo); letter-spacing: -.01em; }
+  .cab-pagina p { margin: 4px 0 0; color: var(--suave); max-width: 70ch; }
+  .acoes { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+  /* ---------- componentes ---------- */
+  .btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 9px; padding: 9px 16px; font-weight: 600; cursor: pointer; border: 1px solid transparent; white-space: nowrap; }
+  .btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .btn-pri { background: var(--laranja); color: #fff; } .btn-pri:hover { background: #EE4518; }
+  .btn-pri:disabled { background: var(--cinza); color: #9a9a9a; cursor: not-allowed; }
+  .btn-sec { background: #fff; color: var(--titulo); border-color: #D4D4D2; } .btn-sec:hover { border-color: var(--laranja); color: var(--laranja); }
+  .btn-fant { background: transparent; color: var(--texto); } .btn-fant:hover { background: var(--fundo); }
+  .btn-perigo { background: #fff; color: var(--rosa); border-color: #F0B8CC; } .btn-perigo:hover { background: var(--erro-bg); }
+  .btn-sm { padding: 6px 12px; font-size: 13px; }
+
+  .card { background: #fff; border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); }
+  .card-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--borda); flex-wrap: wrap; }
+  .card-cab h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--titulo); }
+  .card-cab .sub { font-size: 12px; color: var(--suave); }
+  .card-corpo { padding: 18px 20px; }
+  .grade { display: grid; gap: 16px; }
+  .g4 { grid-template-columns: repeat(4, minmax(0,1fr)); } .g3 { grid-template-columns: repeat(3, minmax(0,1fr)); } .g2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .g-2-1 { grid-template-columns: 2fr 1fr; }
+  .mb { margin-bottom: 16px; }
+
+  .kpi { padding: 18px 20px; position: relative; overflow: hidden; }
+  .kpi .rot { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--suave); text-transform: uppercase; letter-spacing: .05em; }
+  .kpi .ico { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; }
+  .kpi .ico svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .kpi .val { display: block; font-size: 26px; font-weight: 800; color: var(--titulo); margin-top: 10px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .kpi .rodape-kpi { font-size: 12px; margin-top: 4px; color: var(--suave); }
+  .delta-up { color: var(--ok); font-weight: 700; } .delta-down { color: var(--rosa); font-weight: 700; }
+
+  .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .b-ok { background: var(--ok-bg); color: var(--ok); }
+  .b-cinza { background: var(--cinza); color: #555; }
+  .b-erro { background: var(--erro-bg); color: var(--rosa); }
+  .b-aviso { background: var(--aviso-bg); color: var(--marrom); }
+  .b-azul { background: var(--azul-bg); color: var(--azul); }
+  .b-lar { background: var(--laranja-bg); color: var(--laranja); }
+  .tag { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px; letter-spacing: .03em; }
+  .t-stfc { background: #E3EAF6; color: var(--marinho); } .t-smp { background: var(--laranja-bg); color: var(--marrom); } .t-sms { background: var(--erro-bg); color: var(--rosa); }
+  .t-roam { background: var(--cinza); color: #555; }
+
+  .tabela-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+  thead th { position: sticky; top: 0; background: #FAFAF9; color: var(--suave); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--borda); white-space: nowrap; }
+  tbody td { padding: 11px 14px; border-bottom: 1px solid #F0F0EE; color: var(--titulo); white-space: nowrap; }
+  tbody tr:hover td { background: #FFF8F5; }
+  tbody tr.clic { cursor: pointer; }
+  tfoot td { padding: 11px 14px; font-weight: 800; color: var(--titulo); background: #FAFAF9; border-top: 2px solid var(--laranja); }
+  td.muted { color: var(--suave); }
+  .op { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+  .op i { width: 26px; height: 26px; border-radius: 7px; background: var(--fundo); border: 1px solid var(--borda); display: grid; place-items: center; font-style: normal; font-size: 10px; font-weight: 800; color: var(--texto); }
+
+  .filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--borda); }
+  .campo { display: flex; flex-direction: column; gap: 4px; }
+  .campo span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--suave); }
+  select, input[type=text] { font: inherit; padding: 8px 10px; border: 1px solid #D4D4D2; border-radius: 8px; background: #fff; color: var(--titulo); min-width: 120px; }
+  select:focus, input[type=text]:focus { outline: none; border-color: var(--laranja); box-shadow: 0 0 0 3px rgba(255,80,34,.15); }
+  .busca { position: relative; } .busca input { padding-left: 32px; min-width: 240px; }
+  .busca svg { position: absolute; left: 10px; bottom: 10px; width: 15px; height: 15px; stroke: var(--suave); fill: none; stroke-width: 2; }
+
+  /* ---------- conferência ---------- */
+  .passos { display: flex; gap: 0; margin-bottom: 20px; background: #fff; border: 1px solid var(--borda); border-radius: var(--raio); overflow: hidden; }
+  .passo { flex: 1; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-right: 1px solid var(--borda); color: var(--suave); }
+  .passo:last-child { border-right: 0; }
+  .passo .n { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #D4D4D2; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+  .passo b { display: block; color: inherit; font-size: 13px; } .passo small { font-size: 12px; }
+  .passo.feito { color: var(--ok); } .passo.feito .n { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .passo.atual { color: var(--titulo); background: var(--laranja-bg); } .passo.atual .n { background: var(--laranja); border-color: var(--laranja); color: #fff; }
+
+  .drop { border: 2px dashed #F2B39F; border-radius: var(--raio); background: #FFFBF9; padding: 34px; text-align: center; cursor: pointer; transition: background .15s; }
+  .drop:hover, .drop.sobre { background: var(--laranja-bg); }
+  .drop .circ { width: 52px; height: 52px; margin: 0 auto 10px; border-radius: 50%; background: var(--laranja); display: grid; place-items: center; }
+  .drop .circ svg { width: 24px; height: 24px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .drop b { color: var(--titulo); font-size: 15px; } .drop b em { color: var(--laranja); font-style: normal; }
+  .drop p { margin: 4px 0 0; font-size: 13px; color: var(--suave); }
+  .fila { list-style: none; margin: 0; padding: 0; }
+  .fila li { display: flex; align-items: center; gap: 12px; padding: 11px 20px; border-bottom: 1px solid #F0F0EE; }
+  .fila li:last-child { border-bottom: 0; }
+  .fila .tipo-arq { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; font-size: 10px; font-weight: 800; color: #fff; flex: none; }
+  .fila .nome { flex: 1; min-width: 0; } .fila .nome b { display: block; color: var(--titulo); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fila .nome small { color: var(--suave); font-size: 12px; }
+  .x { border: 0; background: transparent; color: var(--suave); cursor: pointer; font-size: 18px; width: 30px; height: 30px; border-radius: 6px; } .x:hover { background: var(--fundo); color: var(--rosa); }
+
+  .confere { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 10px; font-size: 13px; }
+  .confere svg { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .confere.ok { background: var(--ok-bg); color: var(--ok); } .confere.ok b { color: var(--ok); }
+
+  .proj { border-left: 4px solid var(--laranja); }
+  .proj.receb { border-left-color: var(--azul); }
+  .proj-cab { display: flex; align-items: center; gap: 14px; padding: 16px 20px; cursor: pointer; flex-wrap: wrap; }
+  .proj-cab h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--titulo); }
+  .proj-cab .meta { font-size: 12px; color: var(--suave); }
+  .proj-cab .valor { margin-left: auto; text-align: right; }
+  .proj-cab .valor b { display: block; font-size: 20px; font-weight: 800; color: var(--titulo); font-variant-numeric: tabular-nums; }
+  .proj-cab .valor small { font-size: 12px; color: var(--suave); }
+  .seta { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; transition: transform .15s; }
+  .seta svg { width: 16px; height: 16px; stroke: var(--suave); fill: none; stroke-width: 2; }
+  .proj.aberto .seta { transform: rotate(180deg); }
+  .proj-corpo { border-top: 1px solid var(--borda); }
+  .proj:not(.aberto) .proj-corpo { display: none; }
+  .mini-kpis { display: flex; gap: 28px; padding: 14px 20px; border-bottom: 1px solid var(--borda); flex-wrap: wrap; }
+  .mini-kpis div span { display: block; font-size: 11px; text-transform: uppercase; font-weight: 700; letter-spacing: .05em; color: var(--suave); }
+  .mini-kpis div b { font-size: 16px; color: var(--titulo); font-variant-numeric: tabular-nums; }
+  .subtit { font-size: 12px; font-weight: 700; color: var(--titulo); text-transform: uppercase; letter-spacing: .05em; padding: 14px 20px 8px; }
+
+  .alerta { display: flex; gap: 12px; padding: 14px 16px; border-radius: 10px; margin-bottom: 10px; align-items: flex-start; }
+  .alerta svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-top: 1px; }
+  .alerta b { color: var(--titulo); } .alerta p { margin: 2px 0 0; color: var(--texto); }
+  .alerta.erro { background: var(--erro-bg); color: var(--rosa); } .alerta.aviso { background: var(--aviso-bg); color: var(--laranja-esc); } .alerta.ok { background: var(--ok-bg); color: var(--ok); }
+  .alerta label { display: inline-flex; gap: 8px; align-items: center; margin-top: 8px; font-weight: 600; color: var(--titulo); cursor: pointer; font-size: 13px; }
+  .alerta input { accent-color: var(--laranja); width: 16px; height: 16px; }
+
+  .barra-aprov { position: sticky; bottom: 0; z-index: 15; margin: 20px -28px -28px; padding: 14px 28px; background: rgba(255,255,255,.96); backdrop-filter: blur(6px); border-top: 1px solid var(--borda); display: flex; align-items: center; gap: 16px; box-shadow: 0 -6px 20px rgba(0,0,0,.05); }
+  .barra-aprov .estado { flex: 1; display: flex; align-items: center; gap: 10px; }
+  .barra-aprov .estado b { color: var(--titulo); }
+  .barra-aprov .total { text-align: right; padding-right: 8px; } .barra-aprov .total small { display: block; font-size: 11px; color: var(--suave); text-transform: uppercase; font-weight: 700; letter-spacing: .05em; } .barra-aprov .total b { font-size: 18px; color: var(--titulo); }
+
+  /* ---------- gráfico ---------- */
+  .chart { width: 100%; height: auto; display: block; }
+  .chart text { font-family: inherit; fill: var(--suave); font-size: 11px; }
+  .legenda { display: flex; gap: 16px; font-size: 12px; flex-wrap: wrap; } .legenda span { display: inline-flex; align-items: center; }
+  .barra-h { display: grid; grid-template-columns: 90px 1fr 90px; align-items: center; gap: 10px; padding: 7px 0; }
+  .barra-h .trilho { height: 10px; background: var(--fundo); border-radius: 999px; overflow: hidden; display: flex; }
+  .barra-h .trilho span { display: block; height: 100%; }
+  .barra-h b { color: var(--titulo); font-weight: 600; } .barra-h .num { font-weight: 700; color: var(--titulo); }
+
+  /* ---------- B&K ---------- */
+  .bk-card .topo-bk { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--borda); }
+  .bk-card .valores { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .bk-card .valores div { padding: 16px 20px; border-right: 1px solid var(--borda); } .bk-card .valores div:last-child { border-right: 0; }
+  .bk-card .valores span { display: block; font-size: 11px; text-transform: uppercase; font-weight: 700; letter-spacing: .05em; color: var(--suave); }
+  .bk-card .valores b { font-size: 19px; color: var(--titulo); font-variant-numeric: tabular-nums; }
+  .bk-card .origem { padding: 12px 20px; font-size: 12px; color: var(--suave); background: #FAFAF9; border-top: 1px solid var(--borda); border-radius: 0 0 var(--raio) var(--raio); }
+  .bk-pend { padding: 22px 20px; display: flex; gap: 14px; align-items: center; color: var(--texto); }
+  .bk-pend .circ { width: 40px; height: 40px; border-radius: 50%; background: var(--aviso-bg); color: var(--laranja-esc); display: grid; place-items: center; flex: none; }
+  .bk-pend svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+  /* ---------- gaveta ---------- */
+  .veu { position: fixed; inset: 0; background: rgba(20,20,20,.35); z-index: 40; }
+  .gaveta { position: fixed; top: 0; right: 0; bottom: 0; width: min(680px, 100%); background: var(--fundo); z-index: 41; box-shadow: -12px 0 40px rgba(0,0,0,.2); display: flex; flex-direction: column; }
+  .gaveta-cab { background: #fff; padding: 20px 24px; border-bottom: 1px solid var(--borda); border-top: 4px solid var(--laranja); }
+  .gaveta-cab h2 { margin: 6px 0 2px; font-size: 19px; color: var(--titulo); font-weight: 800; }
+  .gaveta-cab .linha { display: flex; justify-content: space-between; align-items: center; }
+  .gaveta-corpo { padding: 20px 24px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 16px; }
+  .ficha { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
+  .ficha div { padding: 12px 16px; border-right: 1px solid var(--borda); border-bottom: 1px solid var(--borda); }
+  .ficha div:nth-child(3n) { border-right: 0; } .ficha div:nth-last-child(-n+3) { border-bottom: 0; }
+  .ficha span { display: block; font-size: 11px; text-transform: uppercase; font-weight: 700; letter-spacing: .05em; color: var(--suave); }
+  .ficha b { color: var(--titulo); font-weight: 600; font-size: 13px; word-break: break-word; }
+  .gfx { display: flex; align-items: center; gap: 14px; padding: 16px 20px; }
+  .gfx .circ { width: 42px; height: 42px; border-radius: 10px; background: var(--laranja); display: grid; place-items: center; flex: none; }
+  .gfx .circ svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .gfx div { flex: 1; } .gfx b { color: var(--titulo); display: block; } .gfx small { color: var(--suave); }
+  .arq-link { display: flex; align-items: center; gap: 10px; padding: 10px 20px; border-bottom: 1px solid #F0F0EE; color: var(--azul); text-decoration: none; font-weight: 600; }
+  .arq-link:last-child { border-bottom: 0; } .arq-link:hover { background: #FAFAF9; }
+  .arq-link svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+  .linha-tempo { list-style: none; margin: 0; padding: 6px 20px 14px; }
+  .linha-tempo li { position: relative; padding: 10px 0 10px 26px; border-left: 2px solid var(--borda); margin-left: 6px; }
+  .linha-tempo li::before { content: ""; position: absolute; left: -7px; top: 14px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid var(--suave); }
+  .linha-tempo li.ok::before { border-color: var(--ok); background: var(--ok); }
+  .linha-tempo li.err::before { border-color: var(--rosa); }
+  .linha-tempo b { color: var(--titulo); } .linha-tempo small { display: block; color: var(--suave); font-size: 12px; }
+
+  .vazio { text-align: center; padding: 40px 20px; color: var(--suave); }
+
+  @media (max-width: 1100px) { .g4 { grid-template-columns: repeat(2, 1fr); } .g-2-1, .g3 { grid-template-columns: 1fr; } }
+
+  /* ---------- complementos do sistema ---------- */
+  .nota { font-size: 12.5px; color: var(--suave); }
+  .msg-linha { font-size: 12.5px; color: var(--suave); }
+  .contador { margin-left: auto; font-size: 12px; color: var(--suave); align-self: flex-end; padding-bottom: 9px; }
+  .rot-filtro { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--suave); }
+  .secao { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--suave); margin: 24px 0 10px; }
+  .pontos { margin: 0; padding: 14px 20px 14px 38px; border-bottom: 1px solid var(--borda); font-size: 13px; }
+  .pontos li { margin: 3px 0; } .pontos strong { color: var(--titulo); }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-  .chip { display: inline-flex; gap: 6px; align-items: center; background: var(--cinza); color: var(--titulo); border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .chip { display: inline-flex; gap: 6px; align-items: center; background: var(--laranja-bg); color: var(--marrom); border: 1px solid #F8C9B8; border-radius: 999px; padding: 3px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
   .chip input { accent-color: var(--laranja); margin: 0; }
-  .chip.off { background: #fff; border: 1px solid #C9C9C9; color: var(--texto); }
-  .kpis4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 12px 0; }
-  .kpi small { display: block; font-size: 12px; margin-top: 2px; }
-  .kpi .pto { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: baseline; }
+  .chip.off { background: #fff; border-color: #D4D4D2; color: var(--suave); }
+  .det { margin-top: 8px; font-size: 13px; }
+  .det summary { cursor: pointer; color: var(--azul); font-weight: 600; padding: 6px 0; }
+  .det pre { white-space: pre-wrap; word-break: break-all; background: #fff; border: 1px solid var(--borda); padding: 8px; border-radius: 8px; max-height: 200px; overflow: auto; font-size: 12px; }
+  .ok-circ { width: 64px; height: 64px; border-radius: 50%; background: var(--ok-bg); color: var(--ok); display: grid; place-items: center; margin: 0 auto 14px; }
+  .ok-circ svg { width: 30px; height: 30px; stroke: currentColor; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  .lote-grande { display: inline-block; margin-top: 16px; padding: 8px 16px; background: var(--fundo); border-radius: 8px; font-weight: 800; color: var(--titulo); font-size: 18px; letter-spacing: .03em; user-select: all; }
+  .linha-det td { background: #FAFAF9; white-space: normal; }
+  .linha-det pre { margin: 0; white-space: pre-wrap; font-size: 12px; max-height: 200px; overflow: auto; }
+  td.quebra { white-space: normal; min-width: 220px; max-width: 360px; }
+  .bk-card.clicavel { cursor: pointer; transition: box-shadow .15s, border-color .15s; }
+  .bk-card.clicavel:hover, .bk-card.sel { border-color: var(--laranja); box-shadow: 0 0 0 3px rgba(255,80,34,.12); }
+  .gaveta .card h4 { margin: 0; }
+  .proj .bloco-tit { font-size: 12px; color: var(--suave); }
+
+  /* gráficos (herdados da versão anterior) */
   .grafico { width: 100%; height: auto; display: block; }
-  .grafico text { font-family: inherit; fill: var(--texto); font-size: 12px; }
-  .grafico .eixo { stroke: #C9C9C9; stroke-width: 1; }
-  .grafico .grade { stroke: var(--cinza); stroke-width: 1; }
+  .grafico text { font-family: inherit; fill: var(--suave); font-size: 12px; }
+  .grafico .eixo { stroke: #D4D4D2; stroke-width: 1; }
+  .grafico .gradeh { stroke: #EFEFED; stroke-width: 1; }
   .grafico .rotulo { fill: var(--titulo); font-weight: 600; }
   .grafico .hit { fill: transparent; }
   .grafico .hit:hover { fill: rgba(255, 80, 34, .06); }
-  .legenda { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; margin: 4px 0 8px; }
-  .legenda span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
-  #tip { position: fixed; z-index: 50; pointer-events: none; background: #fff; color: var(--titulo); border: 1px solid #C9C9C9; border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.15); max-width: 260px; }
+  .legenda span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+  #tip { position: fixed; z-index: 60; pointer-events: none; background: #fff; color: var(--titulo); border: 1px solid #D4D4D2; border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.15); max-width: 260px; }
   #tip b { display: block; margin-bottom: 2px; }
-  .var-alta { font-weight: 600; } .var-baixa { font-weight: 600; }
-  .grade2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .st { display: inline-block; font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 6px; }
-  .st-ativo { background: #E9F6EF; color: #1F7A4D; }
-  .st-substituido { background: var(--cinza); color: var(--titulo); }
-  .st-estornado { background: #FDE9F0; color: #DA2468; }
-  select, input.busca { font: inherit; padding: 7px 10px; border: 1px solid #C9C9C9; border-radius: 8px; background: #fff; color: var(--titulo); }
-  input.busca { width: 15em; }
-  table.clicavel { font-size: 13px; } table.clicavel th, table.clicavel td { padding: 6px 7px; white-space: nowrap; }
-  table.clicavel tbody tr { cursor: pointer; }
-  table.clicavel tbody tr:hover { background: #FFF1EC; }
-  #gaveta { position: fixed; top: 0; right: 0; bottom: 0; width: min(640px, 100%); background: #fff; z-index: 40; box-shadow: -8px 0 28px rgba(0,0,0,.18); padding: 20px 22px 40px; overflow-y: auto; border-top: 5px solid var(--laranja); }
-  #gaveta h3 { margin: 0 0 4px; font-size: 18px; color: var(--titulo); font-weight: 800; }
-  #gaveta .fechar { float: right; }
-  .ficha { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 12px 0; font-size: 14px; }
-  .ficha dt { font-weight: 600; color: var(--titulo); } .ficha dd { margin: 0; word-break: break-word; }
-
-  @media (prefers-reduced-motion: no-preference) {
-    #aprovacao.liberado button { transition: transform .15s; }
-    #aprovacao.liberado button:active { transform: scale(.98); }
-  }
-  @media (max-width: 640px) { main { padding: 18px 14px 80px; } .kpis, .kpis4, .grade2 { grid-template-columns: 1fr; } .kpi .val { font-size: 22px; } table { font-size: 13px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<main>
-  <span class="tag">DETRAF</span>
-  <h1>Execução DETRAF</h1>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-painel" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-lista" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></symbol>
+  <symbol id="i-balanca" viewBox="0 0 24 24"><path d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0zM8 21h8"/></symbol>
+  <symbol id="i-desfazer" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></symbol>
+  <symbol id="i-erro" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></symbol>
+  <symbol id="i-seta" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></symbol>
+  <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-arq" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9"/></symbol>
+  <symbol id="i-dn" viewBox="0 0 24 24"><path d="M7 7l10 10M17 8v9H8"/></symbol>
+  <symbol id="i-fone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></symbol>
+</svg>
 
-  <div class="abas" role="tablist">
-    <button class="aba ativa" role="tab" id="tab-conferir" aria-selected="true">Conferência</button>
-    <button class="aba" role="tab" id="tab-dashboard" aria-selected="false">Dashboard</button>
-    <button class="aba" role="tab" id="tab-consulta" aria-selected="false">Consultar relatórios</button>
-  </div>
-
-  <section id="vConferir">
-  <h2>Conferência de faturamento</h2>
-  <p class="sub">Envie os arquivos do período, confira os valores e aprove. Nada é gravado antes da sua aprovação.</p>
-  <div id="drop" tabindex="0" role="button" aria-label="Escolher arquivos">
-    <strong>Escolha os arquivos</strong> ou arraste aqui
-    <div style="font-size:13px;margin-top:4px">CSV, ZIP (com a carta da operadora), XLS e XLSX. Um período por vez.</div>
-    <input id="arquivo" type="file" multiple accept=".csv,.zip,.xls,.xlsx" hidden>
-  </div>
-  <ul id="fila"></ul>
-
-  <div class="linha-acoes">
-    <label class="campo">Período esperado <input id="periodo" type="text" inputmode="numeric" maxlength="6" placeholder="AAAAMM"></label>
-    <button id="btnConferir" class="principal" disabled>Conferir arquivos</button>
-    <span id="msg" role="status"></span>
-  </div>
-
-  <section id="resultado" hidden>
-    <h2>Revisão do lote</h2>
-    <p class="sub">A brisanet leu os seus arquivos. Abaixo estão as projeções do faturamento.</p>
-
-    <div class="cartao topo">
-      <div class="cartao-cab"><h3>Arquivos lidos</h3><span class="chip-periodo" id="infoPeriodo"></span></div>
-      <ul class="pontos" id="resumoLote"></ul>
-      <div id="arquivos"></div>
+<div class="app">
+  <!-- ================= LATERAL ================= -->
+  <aside class="lateral">
+    <div class="marca">
+      <div class="logo-ph" aria-hidden="true">b</div>
+      <div><b>DETRAF</b><small>Execução · telefonia</small></div>
     </div>
+    <nav class="nav" id="nav" aria-label="Menu">
+      <div class="grupo">Visão geral</div>
+      <button type="button" data-tela="painel"><svg><use href="#i-painel"/></svg>Painel</button>
+      <div class="grupo">Operação</div>
+      <button type="button" data-tela="conferir"><svg><use href="#i-upload"/></svg>Nova conferência</button>
+      <button type="button" data-tela="consulta"><svg><use href="#i-lista"/></svg>Relatórios</button>
+      <button type="button" data-tela="bk"><svg><use href="#i-balanca"/></svg>Bill &amp; Keep<span class="cont" id="navBk" hidden></span></button>
+      <div class="grupo">Controle</div>
+      <button type="button" data-tela="estorno"><svg><use href="#i-desfazer"/></svg>Estornos</button>
+      <button type="button" data-tela="log"><svg><use href="#i-log"/></svg>Log de auditoria</button>
+    </nav>
+    <div class="rodape">Versão <b id="versao">—</b><br>Fuso America/Sao_Paulo</div>
+  </aside>
 
-    <div class="cartao">
-      <h3>Visão global (todo o lote)</h3>
-      <div class="kpis">
-        <div class="kpi"><span class="rot">Valor total</span><span class="val" id="totalGeral"></span></div>
-        <div class="kpi"><span class="rot">Chamadas</span><span class="val" id="chamadasGeral"></span></div>
-        <div class="kpi"><span class="rot">Minutos</span><span class="val" id="minutosGeral"></span></div>
+  <div class="principal-area">
+    <header class="topo">
+      <div class="trilha">DETRAF / <b id="titTopo">Painel</b></div>
+      <div class="espaco"></div>
+      <span class="pilula" id="pilPeriodo" hidden>Último período aprovado <b id="ultPeriodo" style="margin-left:4px"></b></span>
+      <div class="usuario"><div class="avatar" id="avatar">·</div><div><b id="usuarioNome">—</b><small id="usuarioEmail"></small></div></div>
+    </header>
+
+    <main class="conteudo">
+
+<!-- ======================================================= PAINEL -->
+<section id="vPainel">
+  <div class="cab-pagina">
+    <div><h1>Painel</h1><p>Versões vigentes de cada projeção aprovada. Lotes estornados e versões substituídas não entram.</p></div>
+    <div class="acoes">
+      <span id="dashMsg" class="msg-linha" role="status"></span>
+      <button type="button" class="btn btn-sec" id="dashAtualizar"><svg><use href="#i-refresh"/></svg>Atualizar</button>
+      <button type="button" class="btn btn-pri" data-ir="conferir"><svg><use href="#i-upload"/></svg>Nova conferência</button>
+    </div>
+  </div>
+
+  <div id="dashTopo" hidden>
+    <div class="card mb"><div class="filtros" style="border-bottom:0">
+      <span class="rot-filtro">Meses</span><div class="chips" id="dashMeses"></div>
+      <button type="button" id="dashTodos" class="btn btn-fant btn-sm">Todos</button><button type="button" id="dashNenhum" class="btn btn-fant btn-sm">Limpar</button>
+    </div></div>
+    <div class="grade g4 mb" id="dashKpis"></div>
+  </div>
+
+  <div class="grade g-2-1 mb">
+    <div class="card">
+      <div class="card-cab"><h3>Últimos lançamentos</h3><button type="button" class="btn btn-fant btn-sm" data-ir="consulta">Ver todos</button></div>
+      <div class="tabela-wrap"><table>
+        <thead><tr><th>Período</th><th>Operadora</th><th>Tipo</th><th>Direção</th><th class="num">Valor (R$)</th><th>Situação</th><th>Lote</th></tr></thead>
+        <tbody id="ultimos"><tr><td colspan="7" class="muted">Carregando…</td></tr></tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <div class="card-cab"><h3>Pendências</h3><span id="pendCont"></span></div>
+      <div id="pendencias"><p class="vazio">Carregando…</p></div>
+    </div>
+  </div>
+
+  <div id="dashGraficos" hidden>
+    <div class="card mb">
+      <div class="card-cab"><h3>Evolução mensal</h3><div class="legenda" id="legMensal"></div></div>
+      <div class="card-corpo"><div id="gMensal"></div>
+        <details class="det"><summary>Ver como tabela</summary><div class="tabela-wrap" id="tMensal"></div></details></div>
+    </div>
+    <div class="grade g2 mb">
+      <div class="card"><div class="card-cab"><h3>Por operadora</h3><div class="legenda" id="legOp"></div></div><div class="card-corpo" id="gOp"></div></div>
+      <div class="card"><div class="card-cab"><h3>Por tipo de serviço (brisanet)</h3><div class="legenda" id="legTipo"></div></div><div class="card-corpo" id="gTipo"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= CONFERÊNCIA -->
+<section id="vConferir" hidden>
+  <div class="cab-pagina">
+    <div><h1>Nova conferência</h1><p>Envie os arquivos do período, confira os valores e aprove. Nada é gravado antes da sua aprovação.</p></div>
+    <div class="acoes"><button type="button" class="btn btn-fant" id="btnRecomecar">Recomeçar</button></div>
+  </div>
+
+  <div class="passos" id="passos">
+    <div class="passo atual" data-p="1"><span class="n">1</span><div><b>Envio</b><small>Arquivos e período</small></div></div>
+    <div class="passo" data-p="2"><span class="n">2</span><div><b>Conferência</b><small>Totais, projeções e checagens</small></div></div>
+    <div class="passo" data-p="3"><span class="n">3</span><div><b>Aprovação</b><small>Gravação e log</small></div></div>
+  </div>
+
+  <!-- passo 1 -->
+  <div id="etapaEnvio">
+    <div class="grade g-2-1">
+      <div class="card">
+        <div class="card-corpo">
+          <div class="drop" id="drop" tabindex="0" role="button" aria-label="Escolher arquivos">
+            <div class="circ"><svg><use href="#i-upload"/></svg></div>
+            <b><em>Escolha os arquivos</em> ou arraste aqui</b>
+            <p>CSV, ZIP (com a carta da operadora), XLS e XLSX · um período por vez</p>
+            <input id="arquivo" type="file" multiple accept=".csv,.zip,.xls,.xlsx" hidden>
+          </div>
+        </div>
+        <div class="card-cab" style="border-top:1px solid var(--borda)"><h3>Fila de envio</h3><span class="sub" id="filaInfo">nenhum arquivo</span></div>
+        <ul class="fila" id="fila"></ul>
+      </div>
+      <div class="card" style="align-self:start">
+        <div class="card-cab"><h3>Parâmetros</h3></div>
+        <div class="card-corpo" style="display:flex;flex-direction:column;gap:14px">
+          <label class="campo"><span>Período esperado</span><input id="periodo" type="text" inputmode="numeric" maxlength="6" placeholder="AAAAMM"></label>
+          <div class="nota">Se o arquivo vier de outro período, a conferência mostra um aviso.</div>
+          <button type="button" class="btn btn-pri" id="btnConferir" style="justify-content:center" disabled><svg><use href="#i-check"/></svg><span>Conferir arquivos</span></button>
+          <div id="msg" class="nota" role="status"></div>
+        </div>
       </div>
     </div>
+  </div>
 
-    <h2>Projeções</h2>
-    <div id="projecoes"></div>
+  <!-- passo 2 -->
+  <section id="resultado" hidden>
+    <div class="grade g4 mb">
+      <div class="card kpi"><div class="rot">Valor total do lote</div><span class="val" id="totalGeral"></span><div class="rodape-kpi" id="infoPeriodo"></div></div>
+      <div class="card kpi"><div class="rot">Linhas validadas</div><span class="val" id="kLinhas"></span><div class="rodape-kpi" id="kLinhasSub"></div></div>
+      <div class="card kpi"><div class="rot">Chamadas</div><span class="val" id="chamadasGeral"></span><div class="rodape-kpi"><span id="minutosGeral"></span> minutos</div></div>
+      <div class="card kpi"><div class="rot">Checagens</div><span class="val" id="kChecagens"></span><div class="rodape-kpi" id="kChecagensSub"></div></div>
+    </div>
+
+    <div class="card mb">
+      <div class="card-cab"><h3>Arquivos lidos</h3><span class="sub">total do arquivo × soma das linhas</span></div>
+      <ul class="pontos" id="resumoLote"></ul>
+      <div class="tabela-wrap"><table>
+        <thead><tr><th>Arquivo</th><th class="num">Linhas</th><th class="num">Descart.</th><th class="num">Soma das linhas</th><th class="num">Total declarado</th><th>Fonte do total</th><th>Resultado</th></tr></thead>
+        <tbody id="arquivos"></tbody>
+      </table></div>
+    </div>
+
+    <h3 class="secao">Projeções do faturamento</h3>
+    <div id="projecoes" class="grade" style="gap:12px"></div>
 
     <div id="bkSecao" hidden>
-      <h2>Bill &amp; Keep (SMP × SMP)</h2>
-      <p class="sub">Mesma conta da aba Desbalanceamento: minutos da brisanet × minutos da operadora, por CN, EOT e tarifa. Na aprovação, K e L do Controle recebem os totais.</p>
-      <div id="bk"></div>
+      <h3 class="secao">Bill &amp; Keep (SMP × SMP)</h3>
+      <p class="nota" style="margin:-4px 0 10px">Mesma conta da aba Desbalanceamento: minutos da brisanet × minutos da operadora, por CN, EOT e tarifa. Na aprovação, K e L do Controle recebem os totais.</p>
+      <div class="grade g2" id="bk"></div>
     </div>
 
-    <h2>Erros e avisos</h2>
+    <h3 class="secao">Erros e avisos</h3>
     <div id="checagens"></div>
 
-    <div id="aprovacao">
+    <div class="barra-aprov" id="aprovacao">
       <div class="estado" id="estadoAprovacao"></div>
-      <button id="btnAprovar" class="principal" disabled>Aprovar e gravar</button>
+      <div class="total"><small>Total a gravar</small><b id="totalAprovar"></b></div>
+      <button type="button" class="btn btn-pri" id="btnAprovar" disabled><svg><use href="#i-check"/></svg><span>Aprovar e gravar</span></button>
     </div>
   </section>
 
+  <!-- passo 3 -->
   <section id="sucesso" hidden>
-    <h2>Gravado</h2>
-    <div class="bloco ok" id="sucessoTexto"></div>
-  </section>
-
-  <h2>Estornar um lote</h2>
-  <p class="sub">Marca os lançamentos do lote como estornados e registra o motivo. O histórico é mantido.</p>
-  <div class="linha-acoes">
-    <label class="campo">Lote <input id="loteEstorno" type="text" placeholder="20261119-153000" style="width:13em"></label>
-    <label class="campo">Motivo <input id="motivoEstorno" type="text" style="width:22em"></label>
-    <button id="btnEstornar" class="secundario">Estornar lote</button>
-    <span id="msgEstorno" role="status"></span>
-  </div>
-  </section>
-
-  <section id="vDashboard" hidden>
-    <h2>Dashboard</h2>
-    <p class="sub">Valores das versões vigentes de cada projeção aprovada. Lotes estornados e versões substituídas não entram.</p>
-    <div class="barra">
-      <button id="dashAtualizar" class="secundario">Atualizar</button>
-      <span id="dashMsg" class="msg" role="status"></span>
-    </div>
-    <div id="dashConteudo" hidden>
-      <div class="barra"><strong style="color:var(--titulo)">Meses</strong><div class="chips" id="dashMeses"></div>
-        <button id="dashTodos" class="secundario" style="padding:4px 12px">Todos</button><button id="dashNenhum" class="secundario" style="padding:4px 12px">Limpar</button></div>
-      <div class="kpis4" id="dashKpis"></div>
-      <div class="cartao"><h3>Evolução mensal</h3><div class="legenda" id="legMensal"></div><div id="gMensal"></div>
-        <details open><summary>Ver como tabela</summary><div class="rolagem" id="tMensal"></div></details></div>
-      <div class="grade2">
-        <div class="cartao"><h3>Por operadora</h3><div class="legenda" id="legOp"></div><div id="gOp"></div></div>
-        <div class="cartao"><h3>Por tipo de serviço (brisanet)</h3><div class="legenda" id="legTipo"></div><div id="gTipo"></div></div>
+    <div class="card" style="max-width:760px;margin:0 auto">
+      <div class="card-corpo" style="text-align:center;padding:36px 28px">
+        <div class="ok-circ"><svg><use href="#i-check"/></svg></div>
+        <h2 style="margin:0;color:var(--titulo);font-size:22px">Lote gravado</h2>
+        <p style="margin:6px 0 0">Guarde o número do lote para um eventual estorno.</p>
+        <div class="lote-grande" id="sucessoLote"></div>
+      </div>
+      <div class="ficha" id="sucessoFicha" style="border-top:1px solid var(--borda)"></div>
+      <div class="card-corpo nota" id="sucessoTexto" style="border-top:1px solid var(--borda)"></div>
+      <div class="card-corpo" style="display:flex;gap:10px;justify-content:center;border-top:1px solid var(--borda)">
+        <button type="button" class="btn btn-sec" data-ir="consulta">Ver nos relatórios</button><button type="button" class="btn btn-pri" id="btnNovo">Nova conferência</button>
       </div>
     </div>
   </section>
+</section>
 
-  <section id="vConsulta" hidden>
-    <h2>Consultar relatórios</h2>
-    <p class="sub">Todos os lançamentos aprovados, inclusive versões substituídas e lotes estornados. Clique numa linha para ver o detalhe por EOT, as versões e os arquivos originais.</p>
-    <div class="barra">
-      <label class="campo">Período <select id="fPeriodo"></select></label>
-      <label class="campo">Operadora <select id="fOperadora"></select></label>
-      <label class="campo">Tipo <select id="fTipo"></select></label>
-      <label class="campo">Direção <select id="fDirecao"><option value="">Todas</option><option value="EMISSAO">Emissão</option><option value="RECEBIMENTO">Recebimento</option></select></label>
-      <label class="campo">Situação <select id="fStatus"><option value="ATIVO">Vigentes</option><option value="">Todas</option><option value="SUBSTITUIDO">Substituídas</option><option value="ESTORNADO">Estornadas</option></select></label>
-      <label class="campo">Busca <input id="fBusca" class="busca" type="text" placeholder="lote, arquivo ou usuário"></label>
+<!-- ======================================================= RELATÓRIOS -->
+<section id="vConsulta" hidden>
+  <div class="cab-pagina">
+    <div><h1>Relatórios</h1><p>Todos os lançamentos aprovados, inclusive versões substituídas e lotes estornados. Clique numa linha para ver o detalhe por EOT, as versões, os arquivos originais e gerar o CSV do GFX.</p></div>
+    <div class="acoes">
+      <button type="button" id="consAtualizar" class="btn btn-sec"><svg><use href="#i-refresh"/></svg>Atualizar</button>
+      <button type="button" id="consCsv" class="btn btn-sec"><svg><use href="#i-down"/></svg>Baixar CSV</button>
     </div>
-    <div class="barra"><button id="consAtualizar" class="secundario">Atualizar</button><button id="consCsv" class="secundario">Baixar CSV</button><span id="consMsg" class="msg" role="status"></span></div>
-    <div class="rolagem"><table class="clicavel">
+  </div>
+  <div class="card">
+    <div class="filtros">
+      <label class="campo"><span>Período</span><select id="fPeriodo"></select></label>
+      <label class="campo"><span>Operadora</span><select id="fOperadora"></select></label>
+      <label class="campo"><span>Tipo</span><select id="fTipo"></select></label>
+      <label class="campo"><span>Direção</span><select id="fDirecao"><option value="">Todas</option><option value="EMISSAO">Emissão</option><option value="RECEBIMENTO">Recebimento</option></select></label>
+      <label class="campo"><span>Situação</span><select id="fStatus"><option value="ATIVO">Vigentes</option><option value="">Todas</option><option value="SUBSTITUIDO">Substituídas</option><option value="ESTORNADO">Estornadas</option></select></label>
+      <label class="campo busca"><span>Busca</span><input id="fBusca" type="text" placeholder="lote, arquivo ou usuário"><svg><use href="#i-busca"/></svg></label>
+      <span id="consMsg" class="contador" role="status"></span>
+    </div>
+    <div class="tabela-wrap"><table>
       <thead><tr><th>Período</th><th>Operadora</th><th>Tipo</th><th>Direção</th><th class="num">Chamadas</th><th class="num">Minutos</th><th class="num">Valor (R$)</th><th class="num">Versão</th><th>Situação</th><th>Lote</th><th>Data</th></tr></thead>
       <tbody id="consLinhas"></tbody>
     </table></div>
-  </section>
+  </div>
+</section>
 
-  <aside id="gaveta" hidden aria-label="Detalhe do lançamento"></aside>
-  <div id="tip" hidden></div>
-</main>
+<!-- ======================================================= B&K -->
+<section id="vBk" hidden>
+  <div class="cab-pagina">
+    <div><h1>Bill &amp; Keep</h1><p>Valores gravados em K e L do Controle (aba BillKeep), por período e operadora. O cálculo acontece na conferência, quando os dois lados SMP → SMP do mês estão aprovados.</p></div>
+    <div class="acoes">
+      <label class="campo"><span>Período</span><select id="bkPeriodo"></select></label>
+      <button type="button" id="bkAtualizar" class="btn btn-sec" style="align-self:flex-end"><svg><use href="#i-refresh"/></svg>Atualizar</button>
+    </div>
+  </div>
+  <p id="bkMsg" class="nota" role="status"></p>
+  <div id="bkPend"></div>
+  <div class="grade g3 mb" id="bkCards"></div>
+  <div class="grade g2">
+    <div class="card"><div class="card-cab"><h3 id="bkParesTit">Faturamento por par de EOT</h3></div><div id="bkPares"><p class="vazio">Escolha uma operadora acima.</p></div></div>
+    <div class="card"><div class="card-cab"><h3>Histórico do período</h3><span class="sub">inclui substituídos e estornados</span></div><div class="tabela-wrap"><table>
+      <thead><tr><th>Operadora</th><th class="num">K</th><th class="num">L</th><th class="num">Saldo</th><th>Situação</th><th>Lote</th><th>Data</th></tr></thead>
+      <tbody id="bkHist"></tbody></table></div></div>
+  </div>
+</section>
+
+<!-- ======================================================= ESTORNO -->
+<section id="vEstorno" hidden>
+  <div class="cab-pagina">
+    <div><h1>Estornos</h1><p>Marca os lançamentos do lote como estornados e registra o motivo. O histórico é mantido e a versão anterior de cada projeção volta a valer.</p></div>
+  </div>
+  <div class="grade g-2-1">
+    <div class="card">
+      <div class="card-cab"><h3>Estornar um lote</h3></div>
+      <div class="card-corpo" style="display:flex;flex-direction:column;gap:14px">
+        <label class="campo"><span>Lote</span><input id="loteEstorno" type="text" placeholder="20261119-153000"></label>
+        <label class="campo"><span>Motivo</span><input id="motivoEstorno" type="text" placeholder="Ex.: operadora reenviou o arquivo (V01)"></label>
+        <div class="alerta aviso" style="margin:0"><svg><use href="#i-alerta"/></svg><div><b>Antes de estornar</b><p>Confira o lote em Relatórios. Os valores saem do Controle e do Devedor, e a versão anterior da projeção volta a valer.</p></div></div>
+        <div class="acoes"><button type="button" id="btnEstornar" class="btn btn-perigo"><svg><use href="#i-desfazer"/></svg>Estornar lote</button><span id="msgEstorno" class="nota" role="status"></span></div>
+      </div>
+    </div>
+    <div class="card" style="align-self:start">
+      <div class="card-cab"><h3>Últimos estornos</h3><span class="sub">do Log</span></div>
+      <div id="ultEstornos"><p class="vazio">Carregando…</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= LOG -->
+<section id="vLog" hidden>
+  <div class="cab-pagina">
+    <div><h1>Log de auditoria</h1><p>Quem subiu, quando, arquivo, hash, resultado e versão do sistema. Somente leitura.</p></div>
+    <div class="acoes"><button type="button" id="logAtualizar" class="btn btn-sec"><svg><use href="#i-refresh"/></svg>Atualizar</button></div>
+  </div>
+  <div class="card">
+    <div class="filtros">
+      <label class="campo"><span>Ação</span><select id="lAcao"><option value="">Todas</option></select></label>
+      <label class="campo"><span>Resultado</span><select id="lResultado"><option value="">Todos</option></select></label>
+      <label class="campo busca"><span>Busca</span><input id="lBusca" type="text" placeholder="lote, arquivo, usuário ou hash"><svg><use href="#i-busca"/></svg></label>
+      <span id="logMsg" class="contador" role="status"></span>
+    </div>
+    <div class="tabela-wrap"><table>
+      <thead><tr><th>Data</th><th>Usuário</th><th>Ação</th><th>Lote</th><th>Arquivo(s)</th><th>Hash</th><th>Resultado</th><th>Detalhe</th><th>Versão</th></tr></thead>
+      <tbody id="logLinhas"></tbody>
+    </table></div>
+  </div>
+</section>
+
+    </main>
+  </div>
+</div>
+
+<div class="veu" id="veu" hidden></div>
+<aside class="gaveta" id="gaveta" hidden aria-label="Detalhe do lançamento"></aside>
+<div id="tip" hidden></div>
 
 <script>
 (function () {
-  var fila = [];            // [{nome, base64}]
+  var fila = [];            // [{nome, base64, extras}]
+  var lendo = 0;            // arquivos ainda sendo lidos no navegador
   var ultimoResultado = null;
   var $ = function (id) { return document.getElementById(id); };
   var brl = function (n) { return Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
   function el(tag, props, filhos) {
     var e = document.createElement(tag);
     Object.keys(props || {}).forEach(function (k) { if (k === 'text') e.textContent = props[k]; else e.setAttribute(k, props[k]); });
-    (filhos || []).forEach(function (f) { e.appendChild(f); });
+    (filhos || []).forEach(function (f) { e.appendChild(typeof f === 'string' ? document.createTextNode(f) : f); });
     return e;
   }
+  var NS = 'http://www.w3.org/2000/svg';
+  function icone(id) { var s = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use'); u.setAttribute('href', '#' + id); s.appendChild(u); return s; }
 
-  // ---- fila de arquivos
+  // ---- utilitários de exibição
+  var nomeMes = function (m) { return m ? m.substring(4, 6) + '/' + m.substring(0, 4) : ''; };
+  var dataBR = function (s) { var m = /^(\d{4})-(\d{2})-(\d{2}) (.*)$/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] + ' ' + m[4] : (s || ''); };
+  function fmt2(n) { return Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function fmtMin(n) { return Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+  var SIT = { ATIVO: ['b-ok', 'Vigente'], SUBSTITUIDO: ['b-cinza', 'Substituído'], ESTORNADO: ['b-erro', 'Estornado'] };
+  function badgeSit(st, extra) { var s = SIT[st] || ['b-cinza', st]; return el('span', { class: 'badge ' + s[0], text: s[1] + (extra || '') }); }
+  function badge(cls, txt) { return el('span', { class: 'badge ' + cls, text: txt }); }
+  function tagTipo(txt) { var c = /STFC/i.test(txt) ? 't-stfc' : /SMS|SME/i.test(txt) ? 't-sms' : /ROAM/i.test(txt) ? 't-roam' : 't-smp'; return el('span', { class: 'tag ' + c, text: txt }); }
+  function celOp(nome) { return el('span', { class: 'op' }, [el('i', { text: String(nome || '—').substring(0, 2) }), String(nome || '—')]); }
+  function celDirecao(d) {
+    var emi = d === 'EMISSAO';
+    return el('span', {}, [el('span', { style: 'font-weight:800;color:var(--' + (emi ? 'laranja' : 'azul') + ')', text: emi ? '↑ ' : '↓ ' }), emi ? 'Emissão' : 'Recebimento']);
+  }
+  function vazio(txt) { return el('p', { class: 'vazio', text: txt }); }
+  function linhaVazia(cols, txt) { return el('tr', {}, [el('td', { colspan: cols, class: 'muted', text: txt })]); }
+  function baixar(nome, conteudo) {
+    var blob = new Blob([conteudo], { type: 'text/csv;charset=utf-8' });
+    var a = el('a', { href: URL.createObjectURL(blob), download: nome });
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  }
+
+  // ======================= navegação =======================
+  var telas = { painel: ['vPainel', 'Painel'], conferir: ['vConferir', 'Nova conferência'], consulta: ['vConsulta', 'Relatórios'],
+                bk: ['vBk', 'Bill & Keep'], estorno: ['vEstorno', 'Estornos'], log: ['vLog', 'Log de auditoria'] };
+  var carregou = { dashboard: false, painel: false, consulta: false, bk: false, log: false };
+  function irPara(nome) {
+    Object.keys(telas).forEach(function (k) { $(telas[k][0]).hidden = k !== nome; });
+    Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) {
+      var ativo = b.getAttribute('data-tela') === nome;
+      b.classList.toggle('ativo', ativo);
+      if (ativo) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    $('titTopo').textContent = telas[nome][1];
+    fecharGaveta(); window.scrollTo(0, 0);
+    if (nome === 'painel') { if (!carregou.dashboard) carregarDashboard(); if (!carregou.painel) carregarPainel(); }
+    if (nome === 'consulta' && !carregou.consulta) carregarConsulta();
+    if (nome === 'bk' && !carregou.bk) carregarBK();
+    if ((nome === 'log' || nome === 'estorno') && !carregou.log) carregarLog();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) { b.addEventListener('click', function () { irPara(b.getAttribute('data-tela')); }); });
+  document.addEventListener('click', function (e) { var a = e.target.closest ? e.target.closest('[data-ir]') : null; if (a) irPara(a.getAttribute('data-ir')); });
+  function recarregarTudo() { Object.keys(carregou).forEach(function (k) { carregou[k] = false; }); }
+
+  // ======================= conferência: fila de arquivos =======================
   $('drop').addEventListener('click', function () { $('arquivo').click(); });
   $('drop').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('arquivo').click(); } });
   ['dragover', 'dragenter'].forEach(function (ev) { $('drop').addEventListener(ev, function (e) { e.preventDefault(); $('drop').classList.add('sobre'); }); });
@@ -329,150 +677,207 @@
   function adicionar(lista) {
     Array.prototype.forEach.call(lista, function (f) {
       var r = new FileReader();
+      lendo++; desenharFila();
       r.onload = async function () {
         var buf = r.result;
         var extras = await extrasDe(f, buf);
         fila.push({ nome: f.name, base64: bufParaBase64(buf), extras: extras });
-        desenharFila();
+        lendo--; desenharFila();
       };
-      r.onerror = function () { $('msg').textContent = 'Não foi possível ler ' + f.name + '.'; };
+      r.onerror = function () { lendo--; $('msg').textContent = 'Não foi possível ler ' + f.name + '.'; desenharFila(); };
       r.readAsArrayBuffer(f);
     });
   }
+  function kb(base64) { return Math.round(base64.length * 3 / 4 / 1024 * 10) / 10; }
   function desenharFila() {
     var ul = $('fila'); ul.textContent = '';
+    var total = 0;
     fila.forEach(function (a, i) {
-      var b = el('button', { type: 'button', 'aria-label': 'Remover ' + a.nome, text: '×' });
+      var ext = (/\.(\w+)$/.exec(a.nome) || ['', '?'])[1].toUpperCase();
+      var cor = ext === 'ZIP' ? 'var(--marinho)' : ext === 'CSV' ? 'var(--ok)' : 'var(--laranja)';
+      var b = el('button', { type: 'button', class: 'x', 'aria-label': 'Remover ' + a.nome, text: '×' });
       b.addEventListener('click', function () { fila.splice(i, 1); desenharFila(); });
-      ul.appendChild(el('li', {}, [el('span', { text: a.nome }), b]));
+      var obs = a.extras && a.extras.erroLeitura ? 'aviso na leitura: ' + a.extras.erroLeitura
+        : a.extras && a.extras.totalCT !== undefined ? 'carta CT lida no navegador'
+        : a.extras && a.extras.planilha ? 'abas: ' + Object.keys(a.extras.planilha.abas).join(', ') : '';
+      total += kb(a.base64);
+      ul.appendChild(el('li', {}, [el('span', { class: 'tipo-arq', style: 'background:' + cor, text: ext.substring(0, 4) }),
+        el('div', { class: 'nome' }, [el('b', { text: a.nome, title: a.nome }), el('small', { text: kb(a.base64).toLocaleString('pt-BR') + ' KB' + (obs ? ' · ' + obs : '') })]),
+        a.extras && a.extras.erroLeitura ? badge('b-aviso', 'Leitura parcial') : badge('b-ok', 'Pronto'), b]));
     });
-    $('btnConferir').disabled = fila.length === 0;
+    if (lendo) ul.appendChild(el('li', {}, [el('span', { class: 'tipo-arq', style: 'background:var(--cinza);color:var(--texto)', text: '…' }),
+      el('div', { class: 'nome' }, [el('b', { text: 'Lendo ' + lendo + ' arquivo(s)…' })]), badge('b-lar', 'Lendo')]));
+    if (!fila.length && !lendo) ul.appendChild(el('li', {}, [el('div', { class: 'nome' }, [el('small', { text: 'Nenhum arquivo na fila.' })])]));
+    $('filaInfo').textContent = fila.length ? fila.length + ' arquivo(s) · ' + Math.round(total * 10) / 10 + ' KB' : 'nenhum arquivo';
+    $('btnConferir').disabled = fila.length === 0 || lendo > 0;
   }
+  desenharFila();
+
+  // ---- etapas
+  function etapa(n) {
+    $('etapaEnvio').hidden = n !== 1; $('resultado').hidden = n !== 2; $('sucesso').hidden = n !== 3;
+    Array.prototype.forEach.call(document.querySelectorAll('#passos .passo'), function (p) {
+      var k = +p.getAttribute('data-p'); p.className = 'passo' + (k < n ? ' feito' : k === n ? ' atual' : '');
+    });
+    window.scrollTo(0, 0);
+  }
+  $('btnRecomecar').addEventListener('click', function () { fila = []; ultimoResultado = null; $('msg').textContent = ''; desenharFila(); etapa(1); });
+  $('btnNovo').addEventListener('click', function () { etapa(1); });
 
   // ---- conferir
   $('btnConferir').addEventListener('click', function () {
-    $('btnConferir').disabled = true; $('msg').textContent = 'Conferindo…'; $('sucesso').hidden = true;
+    $('btnConferir').disabled = true; $('btnConferir').lastChild.textContent = 'Conferindo…'; $('msg').textContent = '';
+    var fim = function () { $('btnConferir').lastChild.textContent = 'Conferir arquivos'; desenharFila(); };
     google.script.run
-      .withSuccessHandler(function (r) { $('msg').textContent = ''; $('btnConferir').disabled = false; mostrar(r); })
-      .withFailureHandler(function (e) { $('msg').textContent = 'Falha na conferência: ' + e.message; $('btnConferir').disabled = false; })
+      .withSuccessHandler(function (r) { fim(); mostrar(r); })
+      .withFailureHandler(function (e) { fim(); $('msg').textContent = 'Falha na conferência: ' + e.message; })
       .api_conferir({ arquivos: fila, periodoEsperado: $('periodo').value.trim() });
   });
 
-  function fmt2(n) { return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function tabelaEots(titulo, lista) {
     var tc = 0, tm = 0, tv = 0;
     var corpo = el('tbody');
     lista.forEach(function (e) {
       tc += e.chamadas; tm += e.minutos; tv += e.valor;
-      var t = el('span', { class: 'tipo tipo-' + String(e.tipo || '').toLowerCase(), text: e.tipo || '—' });
-      var cel = el('td', {}, [t]);
-      if (!e.mapeada) cel.appendChild(el('span', { class: 'tipo alerta', text: 'fora do mapa' }));
+      var cel = el('td', {}, [tagTipo(e.tipo || '—')]);
+      if (!e.mapeada) cel.appendChild(el('span', { class: 'tag t-sms', style: 'margin-left:6px', text: 'fora do mapa' }));
       corpo.appendChild(el('tr', {}, [el('td', { text: e.eot }), el('td', { text: e.operadora || '—' }), el('td', { text: e.uf || '—' }), cel,
-        el('td', { class: 'num', text: e.chamadas.toLocaleString('pt-BR') }), el('td', { class: 'num', text: e.minutos.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }),
+        el('td', { class: 'num', text: e.chamadas.toLocaleString('pt-BR') }), el('td', { class: 'num', text: fmtMin(e.minutos) }),
         el('td', { class: 'num', text: fmt2(e.valor) })]));
     });
+    if (!lista.length) corpo.appendChild(linhaVazia(7, 'Nenhuma linha.'));
     var rod = el('tfoot', {}, [el('tr', {}, [el('td', { text: 'Total', colspan: 4 }), el('td', { class: 'num', text: tc.toLocaleString('pt-BR') }),
-      el('td', { class: 'num', text: tm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), el('td', { class: 'num', text: fmt2(tv) })])]);
+      el('td', { class: 'num', text: fmtMin(tm) }), el('td', { class: 'num', text: fmt2(tv) })])]);
     var tab = el('table', {}, [el('thead', {}, [el('tr', {}, ['EOT', 'Operadora', 'UF', 'Tipo', 'Chamadas', 'Minutos', 'Valor total (R$)'].map(function (h, i) { return el('th', { class: i > 3 ? 'num' : '', text: h }); }))]), corpo, rod]);
-    return [el('h4', { text: titulo + ' (' + lista.length + ')' }), el('div', { class: 'rolagem' }, [tab])];
+    return [el('div', { class: 'subtit', text: titulo + ' (' + lista.length + ')' }), el('div', { class: 'tabela-wrap' }, [tab])];
   }
 
   function mostrar(r) {
     if (!r.ok) { $('msg').textContent = r.erro; return; }
     ultimoResultado = r;
-    $('resultado').hidden = false;
+    etapa(2);
     $('totalGeral').textContent = brl(r.totalGeral);
+    $('totalAprovar').textContent = brl(r.totalGeral);
     $('chamadasGeral').textContent = (r.chamadasGeral || 0).toLocaleString('pt-BR');
-    $('minutosGeral').textContent = (r.minutosGeral || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-    $('infoPeriodo').textContent = r.periodo ? 'Período: ' + r.periodo : 'Período não identificado';
+    $('minutosGeral').textContent = fmtMin(r.minutosGeral || 0);
 
     var linhasOk = 0, descartadas = 0, lidos = 0;
     r.arquivos.forEach(function (a) { if (a.ok) { lidos++; linhasOk += a.linhas; descartadas += a.totalRejeitadas; } });
+    $('infoPeriodo').textContent = r.arquivos.length + ' arquivo(s) · ' + (r.periodo ? 'período ' + nomeMes(r.periodo) : 'período não identificado');
+    $('kLinhas').textContent = linhasOk.toLocaleString('pt-BR');
+    $('kLinhasSub').textContent = descartadas.toLocaleString('pt-BR') + ' descartada(s) (cabeçalho/soma)';
+    var ne = r.erros.length, na = r.avisos.length;
+    $('kChecagens').textContent = ne ? ne + ' erro(s)' : na ? na + ' aviso(s)' : 'Tudo certo';
+    $('kChecagens').style.color = ne ? 'var(--rosa)' : na ? 'var(--laranja-esc)' : 'var(--ok)';
+    $('kChecagensSub').textContent = ne ? na + ' aviso(s) · aprovação bloqueada' : na ? '0 erros · aprovação liberada após o aceite' : 'nenhum erro ou aviso';
+
+    // EMISSAO = brisanet credora (a receber); RECEBIMENTO = brisanet devedora (a pagar).
     var rel = {};
-    r.grupos.forEach(function (g) { rel[g.holding + ' ' + (g.direcao === 'EMISSAO' ? '→ brisanet devedora' : '→ brisanet credora')] = 1; });
+    r.grupos.forEach(function (g) { rel[g.holding + ' ' + (g.direcao === 'EMISSAO' ? '→ brisanet credora' : '→ brisanet devedora')] = 1; });
     var res = $('resumoLote'); res.textContent = '';
-    res.appendChild(el('li', {}, [el('strong', { text: linhasOk.toLocaleString('pt-BR') + ' linhas validadas' }), document.createTextNode(' em ' + lidos + ' arquivo(s) lido(s).')]));
-    res.appendChild(el('li', {}, [el('strong', { text: 'Relação: ' }), document.createTextNode(Object.keys(rel).join(' · ') || '—')]));
-    res.appendChild(el('li', {}, [el('strong', { text: descartadas + ' linha(s) descartada(s)' }), document.createTextNode(' (cabeçalho/soma) — detalhe em cada arquivo.')]));
+    res.appendChild(el('li', {}, [el('strong', { text: linhasOk.toLocaleString('pt-BR') + ' linhas validadas' }), ' em ' + lidos + ' arquivo(s) lido(s).']));
+    res.appendChild(el('li', {}, [el('strong', { text: 'Relação: ' }), Object.keys(rel).join(' · ') || '—']));
     res.appendChild(el('li', { text: r.eotsNaoMapeadas && r.eotsNaoMapeadas.length ? r.eotsNaoMapeadas.length + ' EOT(s) fora do mapa: ' + r.eotsNaoMapeadas.slice(0, 15).join(', ') : 'Nenhuma EOT nova identificada.' }));
 
+    var arq = $('arquivos'); arq.textContent = '';
+    r.arquivos.forEach(function (a) {
+      if (!a.ok) {
+        arq.appendChild(el('tr', {}, [el('td', { text: a.nome }), el('td', { colspan: 5, class: 'quebra', style: 'color:var(--rosa)', text: a.erro || 'Falha na leitura' }), el('td', {}, [badge('b-erro', 'Erro')])]));
+        return;
+      }
+      var temTotal = a.totalDeclarado !== null && a.totalDeclarado !== undefined;
+      var confere = temTotal && Math.abs(a.totalDeclarado - a.somaLinhas) < 0.015;
+      var resultado = el('td', {}, [!temTotal ? badge('b-cinza', 'Sem total') : confere ? badge('b-ok', 'Confere') : badge('b-erro', 'Não confere')]);
+      var tr = el('tr', {}, [el('td', { text: a.nome, title: a.nome }), el('td', { class: 'num', text: a.linhas.toLocaleString('pt-BR') }),
+        el('td', { class: 'num', text: a.totalRejeitadas.toLocaleString('pt-BR') }), el('td', { class: 'num', text: fmt2(a.somaLinhas) }),
+        el('td', { class: 'num', text: temTotal ? fmt2(a.totalDeclarado) : '—' }), el('td', { class: 'muted', text: a.fonteTotal || '—' }), resultado]);
+      arq.appendChild(tr);
+      if (a.rejeitadas && a.rejeitadas.length) {
+        var det = el('tr', { class: 'linha-det', hidden: '' }, [el('td', { colspan: 7 }, [el('pre', { text: a.rejeitadas.map(function (x) { return 'linha ' + x.linha + ': ' + x.motivo; }).join('\n') })])]);
+        var ver = el('button', { type: 'button', class: 'btn btn-fant btn-sm', style: 'margin-left:6px', text: 'Ver descartadas' });
+        ver.addEventListener('click', function () { det.hidden = !det.hidden; ver.textContent = det.hidden ? 'Ver descartadas' : 'Ocultar'; });
+        resultado.appendChild(ver);
+        arq.appendChild(det);
+      }
+    });
+
     var pj = $('projecoes'); pj.textContent = '';
-    r.grupos.forEach(function (g) {
-      var cab = el('div', { class: 'cartao-cab' }, [el('h3', { text: 'Projeção: ' + g.tipoBrisa + ' (' + g.holding + ')' }),
-        el('span', { class: 'direcao', text: g.direcao === 'EMISSAO' ? 'Emissão' : 'Recebimento' })]);
-      var meta = el('div', { class: 'meta' }, [el('span', { class: 'tipo', text: g.bloco }), el('span', { text: 'Parceiro: ' + g.tipoParceiro + ' · ' + g.linhas + ' linha(s)' })]);
-      var kp = el('div', { class: 'kpis' }, [
-        el('div', { class: 'kpi' }, [el('span', { class: 'rot', text: 'Subtotal' }), el('span', { class: 'val', text: brl(g.total) })]),
-        el('div', { class: 'kpi' }, [el('span', { class: 'rot', text: 'Chamadas' }), el('span', { class: 'val', text: g.chamadas.toLocaleString('pt-BR') })]),
-        el('div', { class: 'kpi' }, [el('span', { class: 'rot', text: 'Minutos' }), el('span', { class: 'val', text: g.minutos.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })])]);
-      var c = el('div', { class: 'cartao proj' }, [cab, meta, kp]);
-      tabelaEots('EOT credora', g.credoras || []).concat(tabelaEots('EOT devedora', g.devedoras || [])).forEach(function (n) { c.appendChild(n); });
+    r.grupos.forEach(function (g, i) {
+      var emi = g.direcao === 'EMISSAO';
+      var cab = el('div', { class: 'proj-cab', role: 'button', tabindex: '0', 'aria-expanded': i === 0 ? 'true' : 'false' }, [
+        el('div', {}, [el('h3', { text: g.holding + ' · ' + g.tipoBrisa + ' → ' + g.tipoParceiro }),
+          el('div', { class: 'meta' }, [badge(emi ? 'b-lar' : 'b-azul', emi ? 'Emissão · a receber' : 'Recebimento · a pagar'), ' ', el('span', { class: 'bloco-tit', text: g.bloco + ' · ' + g.linhas + ' linha(s)' })])]),
+        el('div', { class: 'valor' }, [el('b', { text: brl(g.total) }), el('small', { text: 'subtotal' })]),
+        el('span', { class: 'seta' }, [icone('i-seta')])]);
+      var corpo = el('div', { class: 'proj-corpo' }, [el('div', { class: 'mini-kpis' }, [
+        el('div', {}, [el('span', { text: 'Chamadas' }), el('b', { text: g.chamadas.toLocaleString('pt-BR') })]),
+        el('div', {}, [el('span', { text: 'Minutos' }), el('b', { text: fmtMin(g.minutos) })]),
+        el('div', {}, [el('span', { text: 'Parceiro' }), el('b', { text: g.tipoParceiro })])])]);
+      tabelaEots('EOT credora', g.credoras || []).concat(tabelaEots('EOT devedora', g.devedoras || [])).forEach(function (n) { corpo.appendChild(n); });
+      var c = el('div', { class: 'card proj' + (emi ? '' : ' receb') + (i === 0 ? ' aberto' : '') }, [cab, corpo]);
+      var alternar = function () { c.classList.toggle('aberto'); cab.setAttribute('aria-expanded', c.classList.contains('aberto') ? 'true' : 'false'); };
+      cab.addEventListener('click', alternar);
+      cab.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); } });
       pj.appendChild(c);
     });
 
     desenharBK(r.bk || []);
 
-    var arq = $('arquivos'); arq.textContent = '';
-    r.arquivos.forEach(function (a) {
-      var conf = a.totalDeclarado === null ? 'sem total para conferir'
-        : (Math.abs(a.totalDeclarado - a.somaLinhas) < 0.015 ? 'total confere: ' : 'total NÃO confere: ') + brl(a.somaLinhas) + ' × ' + brl(a.totalDeclarado) + ' (' + a.fonteTotal + ')';
-      var corpo = [el('strong', { text: a.nome }),
-        el('span', { text: a.ok ? ' — ' + a.linhas + ' linhas, ' + a.totalRejeitadas + ' descartadas; ' + conf : ' — ' + a.erro })];
-      var bloco = el('div', { class: 'bloco ' + (a.ok ? 'ok' : 'erro') }, corpo);
-      if (a.rejeitadas && a.rejeitadas.length) {
-        var pre = el('pre', { text: a.rejeitadas.map(function (x) { return 'linha ' + x.linha + ': ' + x.motivo; }).join('\n') });
-        bloco.appendChild(el('details', {}, [el('summary', { text: 'Ver linhas descartadas' }), pre]));
-      }
-      arq.appendChild(bloco);
-    });
-
     var ch = $('checagens'); ch.textContent = '';
-    r.erros.forEach(function (e) { ch.appendChild(el('div', { class: 'bloco erro' }, [el('strong', { text: 'Erro: ' }), el('span', { text: e.mensagem })])); });
+    r.erros.forEach(function (e) { ch.appendChild(el('div', { class: 'alerta erro' }, [icone('i-erro'), el('div', {}, [el('b', { text: 'Erro' }), el('p', { text: e.mensagem })])])); });
     r.avisos.forEach(function (a) {
       var cb = el('input', { type: 'checkbox', 'data-aviso': a.id });
       cb.addEventListener('change', atualizarAprovacao);
-      var txt = el('span', {}, [el('strong', { text: 'Aviso: ' }), document.createTextNode(a.mensagem + ' ')]);
-      var lab = el('label', {}, [cb, el('span', {}, [txt, el('em', { text: ' Li e aceito.' })])]);
-      var bloco = el('div', { class: 'bloco aviso' }, [lab]);
-      if (a.detalhe) bloco.appendChild(el('details', {}, [el('summary', { text: 'Detalhes' }), el('pre', { text: JSON.stringify(a.detalhe, null, 2) })]));
-      ch.appendChild(bloco);
+      var corpo = el('div', {}, [el('b', { text: 'Aviso' }), el('p', { text: a.mensagem }), el('label', {}, [cb, 'Li e aceito'])]);
+      if (a.detalhe) corpo.appendChild(el('details', { class: 'det' }, [el('summary', { text: 'Detalhes' }), el('pre', { text: JSON.stringify(a.detalhe, null, 2) })]));
+      ch.appendChild(el('div', { class: 'alerta aviso' }, [icone('i-alerta'), corpo]));
     });
-    if (!r.erros.length && !r.avisos.length) ch.appendChild(el('div', { class: 'bloco ok', text: 'Nenhum erro ou aviso.' }));
+    if (!r.erros.length && !r.avisos.length) ch.appendChild(el('div', { class: 'alerta ok' }, [icone('i-check'), el('div', {}, [el('b', { text: 'Nenhum erro ou aviso.' })])]));
     atualizarAprovacao();
-    $('resultado').scrollIntoView({ behavior: 'auto' });
   }
 
+  function cardBK(b, origemTxt) {
+    var c = el('div', { class: 'card bk-card' }, [el('div', { class: 'topo-bk' }, [el('b', { style: 'color:var(--titulo)', text: 'B&K ' + b.operadora + ' · SMP → SMP' }),
+      b.status === 'CALCULADO' ? badge('b-ok', 'Calculado') : badge('b-aviso', 'Pendente')])]);
+    if (b.status !== 'CALCULADO') {
+      c.appendChild(el('div', { class: 'bk-pend' }, [el('span', { class: 'circ' }, [icone('i-relogio')]),
+        el('div', { text: 'Ainda falta ' + b.falta + ' deste período. Quando os dois lados estiverem aprovados, o B&K é calculado e K/L do Controle são preenchidos. Nada muda em K/L agora.' })]));
+      return c;
+    }
+    c.appendChild(el('div', { class: 'valores' }, [
+      el('div', {}, [el('span', { text: 'K · B&K brisanet' }), el('b', { text: fmt2(b.k) })]),
+      el('div', {}, [el('span', { text: 'L · B&K relacionada' }), el('b', { text: fmt2(b.l) })]),
+      el('div', {}, [el('span', { text: 'Saldo' }), el('b', { text: fmt2(b.total) })])]));
+    if (origemTxt) c.appendChild(el('div', { class: 'origem', text: origemTxt }));
+    return c;
+  }
+  function tabelaPares(pares) {
+    var corpo = el('tbody');
+    pares.forEach(function (x) {
+      corpo.appendChild(el('tr', {}, [el('td', { text: x.credora }), el('td', { text: x.devedora }), el('td', { text: x.lado || (x.valor < 0 ? 'Relacionada' : 'Brisanet') }), el('td', { class: 'num', text: fmt2(x.valor) })]));
+    });
+    if (!pares.length) corpo.appendChild(linhaVazia(4, 'Sem pares registrados.'));
+    return el('div', { class: 'tabela-wrap' }, [el('table', {}, [el('thead', {}, [el('tr', {}, ['Credora', 'Devedora', 'Lado', 'Valor (R$)'].map(function (h, i) { return el('th', { class: i === 3 ? 'num' : '', text: h }); }))]), corpo])]);
+  }
   function desenharBK(lista) {
     var box = $('bk'); box.textContent = '';
     $('bkSecao').hidden = !lista.length;
     lista.forEach(function (b) {
-      var cab = el('div', { class: 'cartao-cab' }, [el('h3', { text: 'B&K ' + b.operadora + ' (SMP → SMP)' }),
-        el('span', { class: 'direcao', text: b.status === 'CALCULADO' ? 'Calculado' : 'Pendente' })]);
-      var c = el('div', { class: 'cartao proj' }, [cab]);
-      if (b.status !== 'CALCULADO') {
-        c.appendChild(el('p', { text: 'Ainda falta ' + b.falta + ' deste período. Quando os dois lados estiverem aprovados, o B&K é calculado e K/L do Controle são preenchidos. Nada muda em K/L agora.' }));
-        box.appendChild(c); return;
+      var c = cardBK(b, b.origem ? 'Lado brisanet: ' + b.origem.brisa + ' · Lado ' + b.operadora + ': ' + b.origem.operadora : '');
+      if (b.status === 'CALCULADO') {
+        var det = el('div', { class: 'card-corpo', style: 'border-top:1px solid var(--borda);padding-top:4px' });
+        det.appendChild(el('details', { class: 'det' }, [el('summary', { text: 'Faturamento por par de EOT (' + b.resumo.length + ')' }), tabelaPares(b.resumo)]));
+        var cm = el('tbody');
+        b.linhas.forEach(function (x) {
+          cm.appendChild(el('tr', {}, [x.cn, x.eotBrisa, x.eotOp, String(x.tarifa).replace('.', ','),
+            x.minBrisa.toLocaleString('pt-BR'), x.minOp.toLocaleString('pt-BR'), x.minBalanceados.toLocaleString('pt-BR'),
+            fmt2(x.liquido), fmt2(x.pisCofins), fmt2(x.icms), fmt2(x.total)].map(function (v, i) { return el('td', { class: i > 2 ? 'num' : '', text: v }); })));
+        });
+        var mem = el('table', {}, [el('thead', {}, [el('tr', {}, ['CN', 'EOT brisanet', 'EOT ' + b.operadora, 'Tarifa', 'Min. brisanet', 'Min. ' + b.operadora,
+          'Min. balanceados', 'Líquido', 'PIS/COFINS', 'ICMS', 'Total'].map(function (h, i) { return el('th', { class: i > 2 ? 'num' : '', text: h }); }))]), cm]);
+        det.appendChild(el('details', { class: 'det' }, [el('summary', { text: 'Memória de cálculo (' + b.linhas.length + ' linhas)' }), el('div', { class: 'tabela-wrap' }, [mem])]));
+        c.appendChild(det);
       }
-      c.appendChild(el('div', { class: 'meta' }, [el('span', { text: 'Lado brisanet: ' + b.origem.brisa + ' · Lado ' + b.operadora + ': ' + b.origem.operadora })]));
-      c.appendChild(el('div', { class: 'kpis' }, [
-        el('div', { class: 'kpi' }, [el('span', { class: 'rot', text: 'K · B&K brisanet' }), el('span', { class: 'val', text: brl(b.k) })]),
-        el('div', { class: 'kpi' }, [el('span', { class: 'rot', text: 'L · B&K relacionada' }), el('span', { class: 'val', text: brl(b.l) })]),
-        el('div', { class: 'kpi' }, [el('span', { class: 'rot', text: 'Saldo' }), el('span', { class: 'val', text: brl(b.total) })])]));
-      var corpo = el('tbody');
-      b.resumo.forEach(function (x) {
-        corpo.appendChild(el('tr', {}, [el('td', { text: x.credora }), el('td', { text: x.devedora }), el('td', { text: x.lado }), el('td', { class: 'num', text: fmt2(x.valor) })]));
-      });
-      c.appendChild(el('h4', { text: 'Faturamento por par de EOT' }));
-      c.appendChild(el('div', { class: 'rolagem' }, [el('table', {}, [el('thead', {}, [el('tr', {}, ['Credora', 'Devedora', 'Lado', 'Valor (R$)'].map(function (h, i) { return el('th', { class: i === 3 ? 'num' : '', text: h }); }))]), corpo])]));
-      var cm = el('tbody');
-      b.linhas.forEach(function (x) {
-        cm.appendChild(el('tr', {}, [x.cn, x.eotBrisa, x.eotOp, String(x.tarifa).replace('.', ','),
-          x.minBrisa.toLocaleString('pt-BR'), x.minOp.toLocaleString('pt-BR'), x.minBalanceados.toLocaleString('pt-BR'),
-          fmt2(x.liquido), fmt2(x.pisCofins), fmt2(x.icms), fmt2(x.total)].map(function (v, i) { return el('td', { class: i > 2 ? 'num' : '', text: v }); })));
-      });
-      var mem = el('table', {}, [el('thead', {}, [el('tr', {}, ['CN', 'EOT brisanet', 'EOT ' + b.operadora, 'Tarifa', 'Min. brisanet', 'Min. ' + b.operadora,
-        'Min. balanceados', 'Líquido', 'PIS/COFINS', 'ICMS', 'Total'].map(function (h, i) { return el('th', { class: i > 2 ? 'num' : '', text: h }); }))]), cm]);
-      c.appendChild(el('details', {}, [el('summary', { text: 'Memória de cálculo (' + b.linhas.length + ' linhas)' }), el('div', { class: 'rolagem' }, [mem])]));
       box.appendChild(c);
     });
   }
@@ -483,24 +888,31 @@
     var pendentes = Array.prototype.filter.call(cbs, function (c) { return !c.checked; }).length;
     var pode = r.podeAprovar && pendentes === 0;
     $('btnAprovar').disabled = !pode;
-    $('aprovacao').className = pode ? 'liberado' : '';
-    $('estadoAprovacao').textContent = !r.podeAprovar
-      ? 'Há erros: corrija os arquivos e confira de novo.'
-      : pendentes ? pendentes + ' aviso(s) esperando "li e aceito".' : 'Tudo conferido. Pronto para gravar.';
+    $('aprovacao').classList.toggle('liberado', pode);
+    var est = $('estadoAprovacao'); est.textContent = '';
+    if (!r.podeAprovar) { est.appendChild(badge('b-erro', 'Bloqueado')); est.appendChild(el('span', { text: 'Há erros: corrija os arquivos e confira de novo.' })); }
+    else if (pendentes) { est.appendChild(badge('b-aviso', 'Pendente')); est.appendChild(el('span', {}, [el('b', { text: pendentes + ' aviso(s)' }), ' esperando "li e aceito".'])); }
+    else { est.appendChild(badge('b-ok', 'Liberado')); est.appendChild(el('span', {}, [el('b', { text: 'Tudo conferido.' }), ' Pronto para gravar.'])); }
   }
 
   // ---- aprovar
   $('btnAprovar').addEventListener('click', function () {
     var aceites = Array.prototype.map.call(document.querySelectorAll('[data-aviso]:checked'), function (c) { return c.getAttribute('data-aviso'); });
-    $('btnAprovar').disabled = true; $('estadoAprovacao').textContent = 'Gravando…';
+    $('btnAprovar').disabled = true;
+    var est = $('estadoAprovacao'); est.textContent = ''; est.appendChild(badge('b-lar', 'Gravando…')); est.appendChild(el('span', { text: 'Não feche esta página.' }));
     google.script.run
       .withSuccessHandler(function (r) {
-        if (!r.ok) { $('estadoAprovacao').textContent = r.erro; atualizarAprovacao(); return; }
-        $('resultado').hidden = true; $('sucesso').hidden = false; fila = []; desenharFila(); ultimoResultado = null;
-        $('sucessoTexto').textContent = 'Lote ' + r.lote + ' gravado: ' + r.lancamentos + ' lançamento(s), ' + r.linhasDetalhe + ' linha(s) no detalhe mensal, total ' + brl(r.total) +
-          '. Controle: ' + (r.controle || []).join(' | ') + ' Devedor: ' + (r.devedor || []).join(' | ') + ' Guarde o número do lote para um eventual estorno.';
+        if (!r.ok) { atualizarAprovacao(); est.appendChild(el('span', { style: 'color:var(--rosa);margin-left:8px', text: r.erro })); return; }
+        fila = []; desenharFila(); ultimoResultado = null; recarregarTudo();
+        $('sucessoLote').textContent = r.lote;
+        var ficha = $('sucessoFicha'); ficha.textContent = '';
+        [['Lançamentos', String(r.lancamentos)], ['Linhas no detalhe', String(r.linhasDetalhe)], ['Total', brl(r.total)]].forEach(function (p) {
+          ficha.appendChild(el('div', {}, [el('span', { text: p[0] }), el('b', { text: p[1] })]));
+        });
+        $('sucessoTexto').textContent = 'Controle: ' + ((r.controle || []).join(' | ') || '—') + ' · Devedor: ' + ((r.devedor || []).join(' | ') || '—');
+        etapa(3);
       })
-      .withFailureHandler(function (e) { $('estadoAprovacao').textContent = 'Falha ao gravar: ' + e.message; atualizarAprovacao(); })
+      .withFailureHandler(function (e) { atualizarAprovacao(); est.appendChild(el('span', { style: 'color:var(--rosa);margin-left:8px', text: 'Falha ao gravar: ' + e.message })); })
       .api_aprovar({ arquivos: fila, aceites: aceites, periodoEsperado: $('periodo').value.trim() });
   });
 
@@ -508,28 +920,18 @@
   $('btnEstornar').addEventListener('click', function () {
     var lote = $('loteEstorno').value.trim(), motivo = $('motivoEstorno').value.trim();
     if (!confirm('Estornar o lote ' + lote + '?')) return;
+    $('btnEstornar').disabled = true; $('msgEstorno').textContent = 'Estornando…';
     google.script.run
-      .withSuccessHandler(function (r) { $('msgEstorno').textContent = r.ok ? r.estornados + ' lançamento(s) estornado(s).' + ((r.reativadas || []).length ? ' ' + r.reativadas.length + ' versão(ões) anterior(es) voltou(aram) a valer.' : '') : r.erro; })
-      .withFailureHandler(function (e) { $('msgEstorno').textContent = 'Falha: ' + e.message; })
+      .withSuccessHandler(function (r) {
+        $('btnEstornar').disabled = false;
+        $('msgEstorno').textContent = r.ok ? r.estornados + ' lançamento(s) estornado(s).' + ((r.reativadas || []).length ? ' ' + r.reativadas.length + ' versão(ões) anterior(es) voltou(aram) a valer.' : '') : r.erro;
+        if (r.ok) { recarregarTudo(); carregarLog(); }
+      })
+      .withFailureHandler(function (e) { $('btnEstornar').disabled = false; $('msgEstorno').textContent = 'Falha: ' + e.message; })
       .api_estornar(lote, motivo);
   });
-  // ======================= abas =======================
-  var abas = { conferir: 'vConferir', dashboard: 'vDashboard', consulta: 'vConsulta' };
-  var carregou = { dashboard: false, consulta: false };
-  function irPara(nome) {
-    Object.keys(abas).forEach(function (k) {
-      $(abas[k]).hidden = k !== nome;
-      $('tab-' + k).setAttribute('aria-selected', k === nome ? 'true' : 'false');
-      $('tab-' + k).className = 'aba' + (k === nome ? ' ativa' : '');
-    });
-    fecharGaveta();
-    if (nome === 'dashboard' && !carregou.dashboard) carregarDashboard();
-    if (nome === 'consulta' && !carregou.consulta) carregarConsulta();
-  }
-  Object.keys(abas).forEach(function (k) { $('tab-' + k).addEventListener('click', function () { irPara(k); }); });
 
-  // ======================= utilitários de tela =======================
-  var NS = 'http://www.w3.org/2000/svg';
+  // ======================= gráficos =======================
   function svg(tag, attrs, filhos) {
     var e = document.createElementNS(NS, tag);
     Object.keys(attrs || {}).forEach(function (k) { if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); });
@@ -538,8 +940,6 @@
   }
   // Duas séries fixas: identidade nunca pelo rank. Validadas (ΔE normal 44,9; CVD 31,1) no validador de paleta.
   var SERIES = [{ nome: 'A receber (emissão)', cor: '#FF5022' }, { nome: 'A pagar (recebimento)', cor: '#2242D4' }];
-  var nomeMes = function (m) { return m.substring(4, 6) + '/' + m.substring(0, 4); };
-  var dataBR = function (s) { var m = /^(\d{4})-(\d{2})-(\d{2}) (.*)$/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] + ' ' + m[4] : (s || ''); };
   function compacto(n) {
     var a = Math.abs(n), f = function (x, c) { return x.toLocaleString('pt-BR', { maximumFractionDigits: c }); };
     return a >= 1e6 ? f(n / 1e6, 2) + ' mi' : a >= 1e3 ? f(n / 1e3, 1) + ' mil' : f(n, 0);
@@ -568,23 +968,21 @@
     return svg('path', { d: 'M' + x + ',' + (y + h) + ' L' + x + ',' + (y + r) + ' Q' + x + ',' + y + ' ' + (x + r) + ',' + y +
       ' L' + (x + w - r) + ',' + y + ' Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) + ' L' + (x + w) + ',' + (y + h) + ' Z', fill: cor });
   }
-
-  // Colunas agrupadas (uma categoria = duas barras: a receber e a pagar).
   function graficoColunas(alvo, cats, rotulos, v1, v2) {
     alvo.textContent = '';
-    var W = 720, H = 300, L = 62, R = 10, T = 14, B = 34, n = cats.length;
+    var W = 900, H = 300, L = 62, R = 10, T = 14, B = 34, n = cats.length;
     var teto = numeroBonito(Math.max.apply(null, v1.concat(v2, [0]))), ph = H - T - B, pw = W - L - R, gw = pw / n;
     var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'grafico', role: 'img', 'aria-label': 'Evolução mensal: a receber e a pagar' });
     for (var i = 0; i <= 4; i++) {
       var v = teto * i / 4, y = T + ph - ph * i / 4;
-      s.appendChild(svg('line', { x1: L, x2: W - R, y1: y, y2: y, class: i ? 'grade' : 'eixo' }));
+      s.appendChild(svg('line', { x1: L, x2: W - R, y1: y, y2: y, class: i ? 'gradeh' : 'eixo' }));
       s.appendChild(svg('text', { x: L - 8, y: y + 4, 'text-anchor': 'end', text: compacto(v) }));
     }
-    var bw = Math.min(34, gw * 0.34), passo = Math.ceil(n / 12);
+    var bw = Math.min(30, gw * 0.3), passo = Math.ceil(n / 12);
     cats.forEach(function (c, k) {
       var cx = L + gw * k + gw / 2;
       [v1[k], v2[k]].forEach(function (val, j) {
-        var h = ph * val / teto, x = cx + (j ? 1 : -bw - 1);
+        var h = ph * val / teto, x = cx + (j ? 2 : -bw - 2);
         if (h > 0) s.appendChild(barraArredondada(x, T + ph - h, bw, h, SERIES[j].cor));
       });
       if (k % passo === 0) s.appendChild(svg('text', { x: cx, y: H - 12, 'text-anchor': 'middle', text: rotulos[k] }));
@@ -595,12 +993,10 @@
     });
     alvo.appendChild(s);
   }
-
-  // Barras horizontais agrupadas, com rótulo de valor direto (poucas categorias).
   function graficoBarras(alvo, nomes, v1, v2, rotuloAria) {
     alvo.textContent = '';
-    if (!nomes.length) { alvo.appendChild(el('p', { text: 'Sem dados nos meses escolhidos.' })); return; }
-    var W = 360, L = 84, R = 70, linha = 44, T = 6, H = T + linha * nomes.length + 6;
+    if (!nomes.length) { alvo.appendChild(vazio('Sem dados nos meses escolhidos.')); return; }
+    var W = 460, L = 84, R = 70, linha = 44, T = 6, H = T + linha * nomes.length + 6;
     var teto = Math.max.apply(null, v1.concat(v2, [0.01])), pw = W - L - R;
     var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'grafico', role: 'img', 'aria-label': rotuloAria });
     s.appendChild(svg('line', { x1: L, x2: L, y1: T, y2: H - 6, class: 'eixo' }));
@@ -620,9 +1016,9 @@
     alvo.appendChild(s);
   }
 
-  // ======================= Dashboard =======================
+  // ======================= Painel (dashboard) =======================
   var dash = null, mesesSel = {};
-  $('dashAtualizar').addEventListener('click', carregarDashboard);
+  $('dashAtualizar').addEventListener('click', function () { carregarDashboard(); carregarPainel(); });
   $('dashTodos').addEventListener('click', function () { Object.keys(mesesSel).forEach(function (m) { mesesSel[m] = true; }); marcarChips(); desenharDashboard(); });
   $('dashNenhum').addEventListener('click', function () { Object.keys(mesesSel).forEach(function (m) { mesesSel[m] = false; }); marcarChips(); desenharDashboard(); });
 
@@ -634,11 +1030,11 @@
         if (!r.ok) { $('dashMsg').textContent = 'Falha ao ler: ' + r.erro; return; }
         carregou.dashboard = true; dash = r;
         var meses = Object.keys(r.meses).sort();
-        if (!meses.length) { $('dashConteudo').hidden = true; $('dashMsg').textContent = 'Ainda não há lotes aprovados. Aprove um lote na aba Conferência.'; return; }
+        if (!meses.length) { $('dashTopo').hidden = $('dashGraficos').hidden = true; $('dashMsg').textContent = 'Ainda não há lotes aprovados.'; return; }
         var antigas = mesesSel; mesesSel = {};
         meses.forEach(function (m) { mesesSel[m] = antigas.hasOwnProperty(m) ? antigas[m] : true; });
         $('dashMsg').textContent = 'Atualizado em ' + r.geradoEm;
-        desenharChips(meses); $('dashConteudo').hidden = false; desenharDashboard();
+        desenharChips(meses); $('dashTopo').hidden = $('dashGraficos').hidden = false; desenharDashboard();
       })
       .withFailureHandler(function (e) { $('dashAtualizar').disabled = false; $('dashMsg').textContent = 'Falha ao ler: ' + e.message; })
       .api_dashboard();
@@ -649,7 +1045,7 @@
       var cb = el('input', { type: 'checkbox', 'data-mes': m });
       cb.checked = mesesSel[m];
       cb.addEventListener('change', function () { mesesSel[m] = cb.checked; marcarChips(); desenharDashboard(); });
-      box.appendChild(el('label', { class: 'chip' + (cb.checked ? '' : ' off') }, [cb, document.createTextNode(nomeMes(m))]));
+      box.appendChild(el('label', { class: 'chip' + (cb.checked ? '' : ' off') }, [cb, nomeMes(m)]));
     });
   }
   function marcarChips() {
@@ -666,7 +1062,8 @@
 
   function desenharDashboard() {
     if (!dash) return;
-    var meses = Object.keys(dash.meses).sort().filter(function (m) { return mesesSel[m]; });
+    var todos = Object.keys(dash.meses).sort();
+    var meses = todos.filter(function (m) { return mesesSel[m]; });
     var emi = 0, rec = 0, cham = 0, min = 0, ops = {}, tipos = {};
     meses.forEach(function (m) {
       var d = dash.meses[m]; emi += d.emissao; rec += d.recebimento; cham += d.chamadas; min += d.minutos;
@@ -678,19 +1075,22 @@
       });
     });
     var saldo = Math.round((emi - rec) * 100) / 100;
-    var kpi = function (rotulo, valor, sub, cor) {
-      var r = el('span', { class: 'rot' }); if (cor) r.appendChild(el('span', { class: 'pto', style: 'background:' + cor })); r.appendChild(document.createTextNode(rotulo));
-      return el('div', { class: 'kpi' }, [r, el('span', { class: 'val', text: valor }), el('small', { text: sub })]);
+    // Variação do último mês escolhido contra o mês anterior que existe no histórico.
+    var ult = meses[meses.length - 1], ant = ult ? todos[todos.indexOf(ult) - 1] : null;
+    var varTxt = function (campo) { return ult && ant ? nomeMes(ult) + ': ' + variacao(dash.meses[ult][campo], dash.meses[ant][campo]) + ' vs ' + nomeMes(ant) : ''; };
+    var kpi = function (rotulo, icoId, icoFundo, icoCor, valor, sub) {
+      return el('div', { class: 'card kpi' }, [el('div', { class: 'rot' }, [el('span', { class: 'ico', style: 'background:' + icoFundo + ';color:' + icoCor }, [icone(icoId)]), rotulo]),
+        el('span', { class: 'val', text: valor }), el('div', { class: 'rodape-kpi', text: sub })]);
     };
     var k = $('dashKpis'); k.textContent = '';
-    k.appendChild(kpi('A receber (emissão)', brl(emi), 'brisanet credora', SERIES[0].cor));
-    k.appendChild(kpi('A pagar (recebimento)', brl(rec), 'brisanet devedora', SERIES[1].cor));
-    k.appendChild(kpi('Saldo', brl(saldo), saldo > 0 ? '▲ a favor da brisanet' : saldo < 0 ? '▼ a pagar pela brisanet' : 'zerado'));
-    k.appendChild(kpi('Chamadas · minutos', cham.toLocaleString('pt-BR'), min.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' minutos'));
+    k.appendChild(kpi('A receber', 'i-up', 'var(--laranja-bg)', 'var(--laranja)', brl(emi), 'emissão · brisanet credora' + (varTxt('emissao') ? ' · ' + varTxt('emissao') : '')));
+    k.appendChild(kpi('A pagar', 'i-dn', 'var(--azul-bg)', 'var(--azul)', brl(rec), 'recebimento · brisanet devedora' + (varTxt('recebimento') ? ' · ' + varTxt('recebimento') : '')));
+    k.appendChild(kpi('Saldo', 'i-balanca', 'var(--ok-bg)', 'var(--ok)', brl(saldo), saldo > 0 ? '▲ a favor da brisanet' : saldo < 0 ? '▼ a pagar pela brisanet' : 'zerado'));
+    k.appendChild(kpi('Tráfego', 'i-fone', 'var(--fundo)', 'var(--texto)', cham.toLocaleString('pt-BR'), 'chamadas · ' + min.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' minutos'));
 
     legenda($('legMensal')); legenda($('legOp')); legenda($('legTipo'));
     var rot = meses.map(nomeMes), v1 = meses.map(function (m) { return dash.meses[m].emissao; }), v2 = meses.map(function (m) { return dash.meses[m].recebimento; });
-    if (meses.length) graficoColunas($('gMensal'), meses, rot, v1, v2); else $('gMensal').textContent = 'Escolha ao menos um mês.';
+    if (meses.length) graficoColunas($('gMensal'), meses, rot, v1, v2); else { $('gMensal').textContent = ''; $('gMensal').appendChild(vazio('Escolha ao menos um mês.')); }
 
     var tb = el('tbody');
     meses.forEach(function (m, i) {
@@ -711,7 +1111,48 @@
     graficoBarras($('gTipo'), nt, nt.map(function (x) { return tipos[x].emissao; }), nt.map(function (x) { return tipos[x].recebimento; }), 'A receber e a pagar por tipo de serviço');
   }
 
-  // ======================= Consulta =======================
+  // ---- pendências, últimos lançamentos, usuário e versão
+  function carregarPainel() {
+    google.script.run
+      .withSuccessHandler(function (r) {
+        if (!r.ok) { $('pendencias').textContent = ''; $('pendencias').appendChild(vazio('Falha ao ler: ' + r.erro)); $('ultimos').textContent = ''; $('ultimos').appendChild(linhaVazia(7, 'Falha ao ler: ' + r.erro)); return; }
+        carregou.painel = true;
+        $('versao').textContent = 'v' + r.versao;
+        var nome = String(r.usuario || '').split('@')[0];
+        $('usuarioNome').textContent = nome || '—'; $('usuarioEmail').textContent = r.usuario || '';
+        $('avatar').textContent = (nome || '·').charAt(0).toUpperCase();
+        if (r.ultimoPeriodo) { $('ultPeriodo').textContent = nomeMes(r.ultimoPeriodo); $('pilPeriodo').hidden = false; }
+        $('navBk').hidden = !r.bkPendentes.length; $('navBk').textContent = r.bkPendentes.length;
+
+        var lista = el('ul', { class: 'linha-tempo' });
+        r.bkPendentes.forEach(function (p) {
+          lista.appendChild(el('li', {}, [el('b', { text: 'B&K ' + p.operadora + ' ' + nomeMes(p.periodo) }), el('small', { text: 'Falta ' + p.falta + ' (SMP → SMP). K/L do Controle não foram calculados.' })]));
+        });
+        r.faltantes.forEach(function (f) {
+          lista.appendChild(el('li', {}, [el('b', { text: f.operadora + ' ' + f.tipoBrisa + ' → ' + f.tipoParceiro + ' · ' + (f.direcao === 'EMISSAO' ? 'Emissão' : 'Recebimento') }),
+            el('small', { text: 'Tinha lançamento no mês anterior e ainda não tem em ' + nomeMes(f.periodo) + '.' })]));
+        });
+        var n = r.bkPendentes.length + r.faltantes.length;
+        $('pendencias').textContent = '';
+        $('pendencias').appendChild(n ? lista : vazio('Nada pendente.'));
+        $('pendCont').textContent = ''; $('pendCont').appendChild(n ? badge('b-aviso', n + ' item(ns)') : badge('b-ok', 'em dia'));
+
+        var tb = $('ultimos'); tb.textContent = '';
+        r.ultimos.forEach(function (l) {
+          var tr = el('tr', { class: 'clic', tabindex: '0' }, [el('td', { text: nomeMes(l.periodo) }), el('td', {}, [celOp(l.operadora)]),
+            el('td', {}, [tagTipo(l.tipoBrisa + ' → ' + l.tipoParceiro)]), el('td', {}, [celDirecao(l.direcao)]),
+            el('td', { class: 'num', style: 'font-weight:700', text: fmt2(l.valor) }), el('td', {}, [badgeSit(l.status)]), el('td', { class: 'muted', text: l.lote })]);
+          tr.addEventListener('click', function () { abrirDetalhe(l.id); });
+          tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') abrirDetalhe(l.id); });
+          tb.appendChild(tr);
+        });
+        if (!r.ultimos.length) tb.appendChild(linhaVazia(7, 'Ainda não há lotes aprovados.'));
+      })
+      .withFailureHandler(function (e) { $('pendencias').textContent = ''; $('pendencias').appendChild(vazio('Falha ao ler: ' + e.message)); })
+      .api_painel();
+  }
+
+  // ======================= Relatórios (consulta) =======================
   var cons = [], filtradas = [], LIMITE_TELA = 500;
   ['fPeriodo', 'fOperadora', 'fTipo', 'fDirecao', 'fStatus'].forEach(function (id) { $(id).addEventListener('change', filtrarConsulta); });
   $('fBusca').addEventListener('input', filtrarConsulta);
@@ -749,19 +1190,19 @@
     });
     var tb = $('consLinhas'); tb.textContent = '';
     filtradas.slice(0, LIMITE_TELA).forEach(function (l) {
-      var tr = el('tr', { tabindex: '0' }, [
-        el('td', { text: nomeMes(l.periodo) }), el('td', { text: l.operadora }),
-        el('td', { style: 'white-space:nowrap', text: l.tipoBrisa + ' → ' + l.tipoParceiro }), el('td', { text: l.direcao === 'EMISSAO' ? 'Emissão' : 'Recebimento' }),
+      var tr = el('tr', { class: 'clic', tabindex: '0' }, [
+        el('td', { text: nomeMes(l.periodo) }), el('td', {}, [celOp(l.operadora)]),
+        el('td', {}, [tagTipo(l.tipoBrisa + ' → ' + l.tipoParceiro)]), el('td', {}, [celDirecao(l.direcao)]),
         el('td', { class: 'num', text: l.chamadas.toLocaleString('pt-BR') }), el('td', { class: 'num', text: l.minutos.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) }),
-        el('td', { class: 'num', text: l.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) }), el('td', { class: 'num', text: 'v' + l.versao }),
-        el('td', {}, [el('span', { class: 'st st-' + l.status.toLowerCase(), text: l.status })]), el('td', { text: l.lote }), el('td', { text: dataBR(l.data).split(' ')[0] })]);
+        el('td', { class: 'num', style: 'font-weight:700', text: l.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) }), el('td', { class: 'num muted', text: 'v' + l.versao }),
+        el('td', {}, [badgeSit(l.status)]), el('td', { class: 'muted', text: l.lote }), el('td', { class: 'muted', text: dataBR(l.data).split(' ')[0] })]);
       var abrir = function () { abrirDetalhe(l.id); };
       tr.addEventListener('click', abrir);
       tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') abrir(); });
       tb.appendChild(tr);
     });
     $('consMsg').textContent = filtradas.length + ' de ' + cons.length + ' lançamento(s)' + (filtradas.length > LIMITE_TELA ? ' · mostrando os ' + LIMITE_TELA + ' mais recentes, refine os filtros' : '');
-    if (!filtradas.length) tb.appendChild(el('tr', {}, [el('td', { colspan: 11, text: cons.length ? 'Nada com esses filtros.' : 'Ainda não há lotes aprovados.' })]));
+    if (!filtradas.length) tb.appendChild(linhaVazia(11, cons.length ? 'Nada com esses filtros.' : 'Ainda não há lotes aprovados.'));
   }
 
   function baixarCsv() {
@@ -770,80 +1211,215 @@
     var linhas = [cab.join(';')].concat(filtradas.map(function (l) {
       return [l.periodo, l.operadora, l.tipoBrisa, l.tipoParceiro, l.direcao, l.chamadas, String(l.minutos).replace('.', ','), l.valor.toFixed(2).replace('.', ','), l.versao, l.status, l.lote, l.data, l.arquivos, l.usuario].map(esc).join(';');
     }));
-    var blob = new Blob(['﻿' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    var a = el('a', { href: URL.createObjectURL(blob), download: 'detraf-lancamentos.csv' });
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    baixar('detraf-lancamentos.csv', '﻿' + linhas.join('\r\n'));
   }
 
   // ---- gaveta de detalhe
-  function fecharGaveta() { $('gaveta').hidden = true; }
+  function fecharGaveta() { $('gaveta').hidden = true; $('veu').hidden = true; }
+  $('veu').addEventListener('click', fecharGaveta);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fecharGaveta(); });
+  function cabGaveta(g, filhos) {
+    var fechar = el('button', { class: 'x', type: 'button', 'aria-label': 'Fechar', text: '×' }); fechar.addEventListener('click', fecharGaveta);
+    var cab = el('div', { class: 'gaveta-cab' }, [el('div', { class: 'linha' }, [filhos[0] || el('span'), fechar])].concat(filhos.slice(1)));
+    g.appendChild(cab);
+    var corpo = el('div', { class: 'gaveta-corpo' }); g.appendChild(corpo);
+    return corpo;
+  }
   function abrirDetalhe(id) {
-    var g = $('gaveta'); g.textContent = ''; g.hidden = false;
-    var fechar = el('button', { class: 'secundario fechar', type: 'button', text: 'Fechar' }); fechar.addEventListener('click', fecharGaveta);
-    g.appendChild(fechar); g.appendChild(el('p', { text: 'Carregando o detalhe…' }));
+    var g = $('gaveta'); g.textContent = ''; g.hidden = false; $('veu').hidden = false;
+    cabGaveta(g, [badge('b-lar', 'Carregando'), el('h2', { text: 'Carregando o detalhe…' })]);
     google.script.run
-      .withSuccessHandler(function (r) { g.textContent = ''; g.appendChild(fechar); if (!r.ok) { g.appendChild(el('p', { text: 'Falha: ' + r.erro })); return; } desenharDetalhe(g, r); })
-      .withFailureHandler(function (e) { g.textContent = ''; g.appendChild(fechar); g.appendChild(el('p', { text: 'Falha: ' + e.message })); })
+      .withSuccessHandler(function (r) {
+        g.textContent = '';
+        if (!r.ok) { cabGaveta(g, [badge('b-erro', 'Falha'), el('h2', { text: 'Não foi possível abrir' }), el('p', { text: r.erro })]); return; }
+        desenharDetalhe(g, r);
+      })
+      .withFailureHandler(function (e) { g.textContent = ''; cabGaveta(g, [badge('b-erro', 'Falha'), el('h2', { text: 'Não foi possível abrir' }), el('p', { text: e.message })]); })
       .api_detalheLancamento(id);
   }
   function desenharDetalhe(g, r) {
     var l = r.lancamento;
-    g.appendChild(el('h3', { text: r.bloco }));
-    g.appendChild(el('span', { class: 'st st-' + l.status.toLowerCase(), text: l.status + ' · versão ' + l.versao }));
-    var ficha = el('dl', { class: 'ficha' });
-    [['Período', nomeMes(l.periodo)], ['Valor', brl(l.valor)], ['Chamadas', l.chamadas.toLocaleString('pt-BR')],
-     ['Minutos', l.minutos.toLocaleString('pt-BR', { maximumFractionDigits: 1 })], ['Linhas', String(l.linhas)], ['Lote', l.lote],
-     ['Aprovado por', l.usuario + ' em ' + dataBR(l.data)], ['Arquivos', l.arquivos], ['Parser', l.parser], ['Observação', l.obs || '—']
-    ].forEach(function (p) { ficha.appendChild(el('dt', { text: p[0] })); ficha.appendChild(el('dd', { text: p[1] })); });
-    g.appendChild(ficha);
+    var corpo = cabGaveta(g, [badgeSit(l.status, ' · versão ' + l.versao), el('h2', { text: r.bloco }),
+      el('div', { style: 'font-size:13px;color:var(--suave)', text: 'Período ' + nomeMes(l.periodo) + ' · lote ' + l.lote + ' · ' + (l.direcao === 'EMISSAO' ? 'Emissão (a receber)' : 'Recebimento (a pagar)') })]);
+    var ficha = el('div', { class: 'ficha' });
+    [['Valor', brl(l.valor)], ['Chamadas', l.chamadas.toLocaleString('pt-BR')], ['Minutos', l.minutos.toLocaleString('pt-BR', { maximumFractionDigits: 1 })],
+     ['Linhas', String(l.linhas)], ['Aprovado por', l.usuario], ['Em', dataBR(l.data)],
+     ['Parser', l.parser], ['Arquivos', l.arquivos], ['Observação', l.obs || '—']
+    ].forEach(function (p) { ficha.appendChild(el('div', {}, [el('span', { text: p[0] }), el('b', { text: p[1] })])); });
+    corpo.appendChild(el('div', { class: 'card' }, [ficha]));
 
-    if (l.status === 'ATIVO') {
-      var est = el('button', { class: 'secundario', type: 'button', text: 'Estornar este lote' });
-      est.addEventListener('click', function () { fecharGaveta(); irPara('conferir'); $('loteEstorno').value = l.lote; $('motivoEstorno').focus(); $('loteEstorno').scrollIntoView(); });
-      g.appendChild(est);
-    }
     if (l.tipoBrisa !== 'ROAMING' && l.tipoParceiro !== 'ROAMING') {
-      var gfx = el('button', { class: 'secundario', type: 'button', text: 'Baixar CSV para o GFX' });
-      var gfxMsg = el('p', { class: 'nota' });
+      var gfx = el('button', { class: 'btn btn-pri', type: 'button', text: 'Baixar' });
+      var gfxMsg = el('div', { class: 'confere ok', hidden: '' });
       gfx.addEventListener('click', function () {
-        gfx.disabled = true; gfxMsg.textContent = 'Gerando o arquivo…';
+        gfx.disabled = true; gfx.textContent = 'Gerando…'; gfxMsg.hidden = true;
         google.script.run
           .withSuccessHandler(function (x) {
-            gfx.disabled = false;
-            if (!x.ok) { gfxMsg.textContent = 'Falha: ' + x.erro; return; }
-            var blob = new Blob([x.conteudo], { type: 'text/csv;charset=utf-8' });
-            var a = el('a', { href: URL.createObjectURL(blob), download: x.nome });
-            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            gfx.disabled = false; gfx.textContent = 'Baixar'; gfxMsg.hidden = false; gfxMsg.textContent = '';
+            if (!x.ok) { gfxMsg.className = 'alerta erro'; gfxMsg.appendChild(el('span', { text: 'Falha: ' + x.erro })); return; }
+            baixar(x.nome, x.conteudo);
             var bate = Math.abs(x.total - x.valorLancamento) < 0.005;
-            gfxMsg.textContent = x.nome + ' · ' + x.linhas + ' linha(s) · total ' + brl(x.total) +
-              (bate ? ' (bate com o lançamento)' : ' · ATENÇÃO: o lançamento tem ' + brl(x.valorLancamento));
+            gfxMsg.className = bate ? 'confere ok' : 'alerta aviso';
+            gfxMsg.appendChild(icone(bate ? 'i-check' : 'i-alerta'));
+            gfxMsg.appendChild(el('span', {}, [el('b', { text: x.nome }), ' · ' + x.linhas + ' linha(s) · total ' + brl(x.total) +
+              (bate ? ' (bate com o lançamento)' : ' · ATENÇÃO: o lançamento tem ' + brl(x.valorLancamento))]));
           })
-          .withFailureHandler(function (e) { gfx.disabled = false; gfxMsg.textContent = 'Falha: ' + e.message; })
+          .withFailureHandler(function (e) { gfx.disabled = false; gfx.textContent = 'Baixar'; gfxMsg.hidden = false; gfxMsg.className = 'alerta erro'; gfxMsg.textContent = 'Falha: ' + e.message; })
           .api_gfx(l.id);
       });
-      g.appendChild(gfx); g.appendChild(gfxMsg);
+      corpo.appendChild(el('div', { class: 'card gfx' }, [el('span', { class: 'circ' }, [icone('i-down')]),
+        el('div', {}, [el('b', { text: 'CSV para o GFX' }), el('small', { text: '15 colunas · ";" · vírgula decimal · sem cabeçalho' })]), gfx]));
+      corpo.appendChild(gfxMsg);
     }
-    g.appendChild(el('h4', { text: 'Arquivos originais' }));
-    if (r.originais.length) {
-      var ul = el('ul', { class: 'pontos' });
-      r.originais.forEach(function (o) { ul.appendChild(el('li', {}, [el('a', { href: o.url, target: '_blank', rel: 'noopener', text: o.nome })])); });
-      g.appendChild(ul);
-    } else g.appendChild(el('p', { text: 'Nenhum arquivo encontrado na pasta Originais (operadora › Detraf Credor/Devedor › período).' }));
 
-    g.appendChild(el('h4', { text: 'Versões desta projeção' }));
+    var orig = el('div', { class: 'card' }, [el('div', { class: 'card-cab' }, [el('h3', { text: 'Arquivos originais' }), el('span', { class: 'sub', text: 'Originais › operadora › Detraf Credor/Devedor › ' + l.periodo })])]);
+    if (r.originais.length) r.originais.forEach(function (o) { orig.appendChild(el('a', { class: 'arq-link', href: o.url, target: '_blank', rel: 'noopener' }, [icone('i-arq'), o.nome])); });
+    else orig.appendChild(vazio('Nenhum arquivo encontrado na pasta Originais.'));
+    corpo.appendChild(orig);
+
     var tb = el('tbody');
     r.historico.forEach(function (h) {
-      tb.appendChild(el('tr', {}, [el('td', { text: 'v' + h.versao }), el('td', {}, [el('span', { class: 'st st-' + h.status.toLowerCase(), text: h.status })]),
+      tb.appendChild(el('tr', {}, [el('td', { text: 'v' + h.versao }), el('td', {}, [badgeSit(h.status)]),
         el('td', { class: 'num', text: h.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) }), el('td', { text: h.lote }), el('td', { text: dataBR(h.data) })]));
     });
-    g.appendChild(el('div', { class: 'rolagem' }, [el('table', {}, [el('thead', {}, [el('tr', {}, ['Versão', 'Situação', 'Valor (R$)', 'Lote', 'Data'].map(function (h, i) { return el('th', { class: i === 2 ? 'num' : '', text: h }); }))]), tb])]));
+    corpo.appendChild(el('div', { class: 'card' }, [el('div', { class: 'card-cab' }, [el('h3', { text: 'Versões desta projeção' })]),
+      el('div', { class: 'tabela-wrap' }, [el('table', {}, [el('thead', {}, [el('tr', {}, ['Versão', 'Situação', 'Valor (R$)', 'Lote', 'Data'].map(function (h, i) { return el('th', { class: i === 2 ? 'num' : '', text: h }); }))]), tb])])]));
 
-    if (r.eots.aviso) g.appendChild(el('p', { text: r.eots.aviso }));
-    else {
-      tabelaEots('EOT credora', r.eots.credoras).concat(tabelaEots('EOT devedora', r.eots.devedoras)).forEach(function (n) { g.appendChild(n); });
+    var eot = el('div', { class: 'card' }, [el('div', { class: 'card-cab' }, [el('h3', { text: 'Detalhe por EOT' })])]);
+    if (r.eots.aviso) eot.appendChild(vazio(r.eots.aviso));
+    else tabelaEots('EOT credora', r.eots.credoras).concat(tabelaEots('EOT devedora', r.eots.devedoras)).forEach(function (n) { eot.appendChild(n); });
+    corpo.appendChild(eot);
+
+    if (l.status === 'ATIVO') {
+      var est = el('button', { class: 'btn btn-perigo', type: 'button' }, [icone('i-desfazer'), 'Estornar este lote']);
+      est.addEventListener('click', function () { irPara('estorno'); $('loteEstorno').value = l.lote; $('motivoEstorno').focus(); });
+      corpo.appendChild(el('div', {}, [est]));
     }
   }
+
+  // ======================= Bill & Keep =======================
+  var bkDados = null, bkSel = '';
+  $('bkAtualizar').addEventListener('click', carregarBK);
+  $('bkPeriodo').addEventListener('change', function () { bkSel = ''; desenharBKPagina(); });
+  function carregarBK() {
+    $('bkMsg').textContent = 'Lendo a aba BillKeep…'; $('bkAtualizar').disabled = true;
+    google.script.run
+      .withSuccessHandler(function (r) {
+        $('bkAtualizar').disabled = false;
+        if (!r.ok) { $('bkMsg').textContent = 'Falha ao ler: ' + r.erro; return; }
+        carregou.bk = true; bkDados = r; $('bkMsg').textContent = '';
+        var per = {};
+        r.registros.forEach(function (x) { per[x.periodo] = 1; });
+        r.pendentes.forEach(function (x) { per[x.periodo] = 1; });
+        var lista = Object.keys(per).sort().reverse(), sel = $('bkPeriodo'), atual = sel.value;
+        sel.textContent = '';
+        lista.forEach(function (p) { sel.appendChild(el('option', { value: p, text: nomeMes(p) })); });
+        var comValor = r.registros.filter(function (x) { return x.status === 'ATIVO'; }).map(function (x) { return x.periodo; }).sort().reverse()[0];
+        sel.value = lista.indexOf(atual) !== -1 ? atual : (comValor || lista[0] || '');
+        if (!lista.length) $('bkMsg').textContent = 'Ainda não há B&K calculado. Ele é calculado na conferência quando os dois lados SMP → SMP do mês estão aprovados.';
+        desenharBKPagina();
+      })
+      .withFailureHandler(function (e) { $('bkAtualizar').disabled = false; $('bkMsg').textContent = 'Falha ao ler: ' + e.message; })
+      .api_bk();
+  }
+  function desenharBKPagina() {
+    if (!bkDados) return;
+    var p = $('bkPeriodo').value;
+    var doPer = bkDados.registros.filter(function (x) { return x.periodo === p; });
+    var ativos = doPer.filter(function (x) { return x.status === 'ATIVO'; });
+    var pend = bkDados.pendentes.filter(function (x) { return x.periodo === p; });
+
+    var bp = $('bkPend'); bp.textContent = '';
+    pend.forEach(function (x) {
+      bp.appendChild(el('div', { class: 'alerta aviso' }, [icone('i-relogio'), el('div', {}, [el('b', { text: 'B&K ' + x.operadora + ' pendente' }),
+        el('p', { text: 'Falta ' + x.falta + ' (SMP → SMP) em ' + nomeMes(x.periodo) + '. K/L do Controle só são preenchidos quando os dois lados estiverem aprovados.' })])]));
+    });
+
+    var cards = $('bkCards'); cards.textContent = '';
+    if (!bkSel && ativos.length) bkSel = ativos[0].operadora;
+    ativos.forEach(function (x) {
+      var c = cardBK({ operadora: x.operadora, status: 'CALCULADO', k: x.k, l: x.l, total: x.total }, 'Lote ' + x.lote + ' · ' + dataBR(x.data));
+      c.classList.add('clicavel'); if (x.operadora === bkSel) c.classList.add('sel');
+      c.setAttribute('tabindex', '0');
+      var escolher = function () { bkSel = x.operadora; desenharBKPagina(); };
+      c.addEventListener('click', escolher); c.addEventListener('keydown', function (e) { if (e.key === 'Enter') escolher(); });
+      cards.appendChild(c);
+    });
+    if (!ativos.length && p) cards.appendChild(el('div', { class: 'card' }, [vazio('Nenhum B&K vigente em ' + nomeMes(p) + '.')]));
+
+    var sel = ativos.filter(function (x) { return x.operadora === bkSel; })[0];
+    $('bkParesTit').textContent = sel ? 'Faturamento por par de EOT · ' + sel.operadora : 'Faturamento por par de EOT';
+    var bpares = $('bkPares'); bpares.textContent = '';
+    bpares.appendChild(sel ? tabelaPares(sel.pares) : vazio('Escolha uma operadora acima.'));
+
+    var hist = $('bkHist'); hist.textContent = '';
+    doPer.forEach(function (x) {
+      hist.appendChild(el('tr', {}, [el('td', {}, [celOp(x.operadora)]), el('td', { class: 'num', text: fmt2(x.k) }), el('td', { class: 'num', text: fmt2(x.l) }),
+        el('td', { class: 'num', style: 'font-weight:700', text: fmt2(x.total) }), el('td', {}, [badgeSit(x.status)]), el('td', { class: 'muted', text: x.lote }), el('td', { class: 'muted', text: dataBR(x.data) })]));
+    });
+    if (!doPer.length) hist.appendChild(linhaVazia(7, 'Sem registros neste período.'));
+  }
+
+  // ======================= Log =======================
+  var logLinhas = [];
+  $('logAtualizar').addEventListener('click', carregarLog);
+  ['lAcao', 'lResultado'].forEach(function (id) { $(id).addEventListener('change', filtrarLog); });
+  $('lBusca').addEventListener('input', filtrarLog);
+  var COR_ACAO = { CONFERIR: 't-stfc', APROVAR: 't-smp', ESTORNAR: 't-sms', GFX: 't-roam' };
+  function corResultado(r) { return /^(OK|GRAVADO|ESTORNADO)$/.test(r) ? 'b-ok' : /ERRO/.test(r) ? 'b-erro' : 'b-aviso'; }
+  function carregarLog() {
+    $('logMsg').textContent = 'Lendo o Log…'; $('logAtualizar').disabled = true;
+    google.script.run
+      .withSuccessHandler(function (r) {
+        $('logAtualizar').disabled = false;
+        if (!r.ok) { $('logMsg').textContent = 'Falha ao ler: ' + r.erro; $('ultEstornos').textContent = ''; $('ultEstornos').appendChild(vazio('Falha ao ler: ' + r.erro)); return; }
+        carregou.log = true; logLinhas = r.linhas;
+        var opcoes = function (id, campo) {
+          var sel = $(id), atual = sel.value, m = {}; logLinhas.forEach(function (l) { if (l[campo]) m[l[campo]] = 1; });
+          while (sel.options.length > 1) sel.remove(1);
+          Object.keys(m).sort().forEach(function (v) { sel.appendChild(el('option', { value: v, text: v })); });
+          sel.value = m[atual] ? atual : '';
+        };
+        opcoes('lAcao', 'acao'); opcoes('lResultado', 'resultado');
+        filtrarLog();
+        if (r.cortado) $('logMsg').textContent += ' (últimas ' + r.linhas.length + ' de ' + r.total + ')';
+        desenharEstornos();
+      })
+      .withFailureHandler(function (e) { $('logAtualizar').disabled = false; $('logMsg').textContent = 'Falha ao ler: ' + e.message; })
+      .api_log();
+  }
+  function filtrarLog() {
+    var a = $('lAcao').value, res = $('lResultado').value, busca = $('lBusca').value.trim().toLowerCase();
+    var lista = logLinhas.filter(function (l) {
+      if (a && l.acao !== a) return false;
+      if (res && l.resultado !== res) return false;
+      return !busca || (l.lote + ' ' + l.arquivos + ' ' + l.usuario + ' ' + l.hashes + ' ' + l.detalhe).toLowerCase().indexOf(busca) !== -1;
+    });
+    var tb = $('logLinhas'); tb.textContent = '';
+    lista.forEach(function (l) {
+      var hash = l.hashes ? l.hashes.split(',').map(function (h) { return h.length > 12 ? h.substring(0, 6) + '…' + h.slice(-4) : h; }).join(', ') : '—';
+      tb.appendChild(el('tr', {}, [el('td', { text: dataBR(l.data) }), el('td', { text: l.usuario.split('@')[0], title: l.usuario }),
+        el('td', {}, [el('span', { class: 'tag ' + (COR_ACAO[l.acao] || 't-roam'), text: l.acao })]), el('td', { text: l.lote || '—' }),
+        el('td', { class: 'quebra', text: l.arquivos || '—' }), el('td', { class: 'muted', text: hash, title: l.hashes }),
+        el('td', {}, [badge(corResultado(l.resultado), l.resultado || '—')]), el('td', { class: 'quebra muted', text: l.detalhe || '—' }), el('td', { class: 'muted', text: l.versao })]));
+    });
+    if (!lista.length) tb.appendChild(linhaVazia(9, logLinhas.length ? 'Nada com esses filtros.' : 'O Log ainda está vazio.'));
+    $('logMsg').textContent = lista.length + ' de ' + logLinhas.length + ' registro(s)';
+  }
+  function desenharEstornos() {
+    var box = $('ultEstornos'); box.textContent = '';
+    var est = logLinhas.filter(function (l) { return l.acao === 'ESTORNAR'; }).slice(0, 10);
+    if (!est.length) { box.appendChild(vazio('Nenhum estorno registrado.')); return; }
+    var ul = el('ul', { class: 'linha-tempo' });
+    est.forEach(function (l) {
+      ul.appendChild(el('li', { class: l.resultado === 'ESTORNADO' ? 'err' : '' }, [el('b', { text: (l.lote || '—') + ' · ' + l.resultado }),
+        el('small', { text: l.usuario.split('@')[0] + ' · ' + dataBR(l.data) }), el('small', { text: l.detalhe })]));
+    });
+    box.appendChild(ul);
+  }
+
+  // ======================= início =======================
+  irPara('painel');
 })();
 </script>
 </body>
