@@ -67,9 +67,19 @@ Reproduz as fórmulas da aba `Desbalanceamento` das planilhas de cada operadora 
 - Mesmas travas de I/J: linha SMP→SMP ausente = erro; valor em K/L que não veio do sistema = aviso "li e aceito". Estorno recalcula o B&K a partir do detalhe ATIVO (ou zera K/L se ficou sem um lado), só alterando a célula que ainda vale o que o sistema gravou.
 - Histórico não é recalculado: meses já lançados no Controle ficam como estão (ex.: CLARO 202610 tem 7.762,74 / −2.685,89 lançado à mão, diferente do que a fórmula atual dá).
 
+## Contestações e Encontro de Contas (M–T do Controle) — tela "Contestações"
+Reproduz as fórmulas do Controle (conferido contra 140 linhas reais de 202605–202611: Q, R, S, T e totais iguais).
+- `Q = (E = "B&K" ? K+L : I+J) + (N = "Sim" ? M : 0) + (P = "Sim" ? O : 0)`. Contestação com retenção "Não" não desconta: só alerta.
+- `R` = soma de Q por grupo: CLARO em 3 grupos (`EC_GRUPOS` no Config: [STFC×STFC + SMP×STFC], [STFC×SMP] sozinho porque a Claro não faz o B&K do nosso DETRAF, [SMP×SMS + SMP×SMP]); demais operadoras = 1 grupo cada.
+- `S` = status por I/J (PENDENTE / ENVIADO / RECEBIDO / ENVIADO E RECEBIDO); `T` = idem por K/L, "NÃO POSSUI" quando E = "-".
+- O sistema **não grava Q–T** (são fórmulas da planilha); só calcula para conferência e mostra a diferença se a planilha divergir.
+- Cadastro: cada contestação vira registro versionado na aba `Contestacoes` (planilha do sistema). Lado BRISANET grava M (positivo) e N; lado RELACIONADA grava O (negativo) e P. Valor da célula = soma das contestações com retenção "Sim" da linha; se nenhuma tem, soma de todas com N/P = "Não". Mistura gera aviso. CANCELADA sai da soma (histórico fica).
+- A aba `BAs de Contestação` do Controle recebe/atualiza a linha do protocolo (só lado BRISANET).
+- Travas: protocolo repetido = erro; linha do mês ausente no Controle = erro; valor digitado à mão em M–P que vai ser trocado = aviso "li e aceito"; protocolo já existente na aba BAs = aviso.
+
 ## Testes
 - `node tests/run.cjs` — Modelo, Parsers (CSV, Vivo, SURF, OI, XLS), CT, Cálculo, Validação, Bill & Keep.
-- `node tests/persistencia.cjs` — Persistência, Controle (I/J/K/L), Devedor e B&K (gravação e estorno) contra planilhas simuladas em memória.
+- `node tests/persistencia.cjs` — Persistência, Controle (I/J/K/L), Devedor, B&K (gravação e estorno) e Contestações/Encontro de Contas contra planilhas simuladas em memória.
 - `node tests/relatorios.cjs` — Dashboard e Consulta.
 Dados de teste são sintéticos (nenhum arquivo de operadora é versionado).
 **Não testado ainda:** Apps Script de verdade (SpreadsheetApp/DriveApp), pdf.js dentro do HtmlService, limite de upload, tela no navegador.
