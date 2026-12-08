@@ -36,10 +36,12 @@ function Api_analisar(payload) {
   leituras.forEach(function (l) { if (l.ok) registros = registros.concat(l.registros); });
 
   var agrupado = Calculo_agrupar(registros, Eot_carregarMapa());
-  // Pasta do original no Drive: Originais/<PROVEDOR>/<AAAAMM>.
+  // Pasta do original no Drive: Originais/<PROVEDOR>/<Detraf Credor|Detraf Devedor>/<AAAAMM>.
   var provPorArquivo = Calculo_provedoresPorArquivo(agrupado.grupos);
   expandidos.forEach(function (e) {
-    e.upload.provedor = Calculo_pastaProvedor(e.logicos.map(function (x) { return x.nome; }), provPorArquivo);
+    var nomes = e.logicos.map(function (x) { return x.nome; });
+    e.upload.provedor = Calculo_pastaProvedor(nomes, provPorArquivo);
+    e.upload.subpasta = Calculo_pastaDirecao(nomes, agrupado.grupos);
   });
   var periodo = registros.length ? registros[0].periodo : '';
   var contexto = Persist_contextoValidacao(periodo);
@@ -266,6 +268,18 @@ function api_consulta() {
     Api_exigirAutorizado();
     var l = Rel_listaConsulta(Rel_lerTodos());
     return { ok: true, linhas: l.linhas, total: l.total, cortado: l.cortado };
+  } catch (e) {
+    return { ok: false, erro: e.message };
+  }
+}
+
+/** CSV do lançamento no layout aceito pelo GFX (nome padrão GFX). Só lê. */
+function api_gfx(id) {
+  try {
+    Api_exigirAutorizado();
+    var r = Rel_gfxLancamento(String(id));
+    Log_registrar('GFX', r.lote, r.nome, '', 'OK', r.linhas + ' linha(s), total ' + r.total.toFixed(2));
+    return { ok: true, nome: r.nome, conteudo: r.conteudo, linhas: r.linhas, total: r.total, valorLancamento: r.valorLancamento };
   } catch (e) {
     return { ok: false, erro: e.message };
   }

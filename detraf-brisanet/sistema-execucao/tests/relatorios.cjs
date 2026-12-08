@@ -62,4 +62,25 @@ t('detalhe: soma por EOT só do lote+bloco pedidos', () => {
   assert.strictEqual(r.credoras[0].chamadas, 8); assert.strictEqual(r.credoras[0].minutos, 3.5);
   assert.strictEqual(r.credoras[0].valor, 10.3); assert.strictEqual(r.devedoras[0].operadora, 'CLARO');
 });
+
+t('GFX: nome por tipo (SMP×SMP = ITX_SME, SMP×SMS = SMS, demais ITX); roaming recusado', () => {
+  const n = (tb, tp, h) => run('Rel_nomeGfx({ holding: "' + h + '", periodo: "202611", tipoBrisa: "' + tb + '", tipoParceiro: "' + tp + '" }, "20261207153103")');
+  assert.strictEqual(n('STFC', 'STFC', 'CLARO_FIXA'), 'CLARO_FIXA_202611_C_ITX_20261207153103.csv');
+  assert.strictEqual(n('SMP', 'STFC', 'CLARO_FIXA'), 'CLARO_FIXA_202611_C_ITX_20261207153103.csv');
+  assert.strictEqual(n('STFC', 'SMP', 'TELEFONICA_MOVEL'), 'TELEFONICA_MOVEL_202611_C_ITX_20261207153103.csv');
+  assert.strictEqual(n('SMP', 'SMP', 'CLARO'), 'CLARO_202611_C_ITX_SME_20261207153103.csv');
+  assert.strictEqual(n('SMP', 'SMS', 'OI_SA'), 'OI_SA_202611_C_SMS_20261207153103.csv');
+  assert.throws(() => n('ROAMING', 'ROAMING', 'TIM_SA'), /Roaming/);
+});
+
+t('GFX: 15 colunas sem CN, ";" , vírgula decimal, sem milhar, CRLF, só lote+bloco pedidos', () => {
+  const det = (lote, bloco, cham, min, bruto) => [1, 500, 202611, 202611, 'HRCB8585', 0, 'NSEI', 'D', cham, min, 0.00715, 225.52, 8.54, 0, bruto, 81, bloco, lote, 1, 'ATIVO', 'x.csv'];
+  ctx.dg = [det('L1', 'CLARO STFC - brisanet STFC', 4599, 31541.3, 234.06), det('L1', 'CLARO STFC - brisanet STFC', 2, 0.7, 0.1 + 0.2),
+            det('L1', 'outro bloco', 1, 1, 99), det('L0', 'CLARO STFC - brisanet STFC', 1, 1, 99)];
+  const r = run('Rel_csvGfx(dg, "L1", "CLARO STFC - brisanet STFC")');
+  assert.strictEqual(r.linhas, 2); assert.strictEqual(r.total, 234.36);
+  assert.strictEqual(r.conteudo, '1;500;202611;202611;HRCB8585;0;NSEI;D;4599;31541,3;0,00715;225,52;8,54;0;234,06\r\n' +
+                                 '1;500;202611;202611;HRCB8585;0;NSEI;D;2;0,7;0,00715;225,52;8,54;0;0,3\r\n');
+});
+
 console.log(`\n${ok} testes de relatórios passaram`);

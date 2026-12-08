@@ -101,7 +101,7 @@ function Rel_lerTodos() {
 /**
  * Links dos arquivos originais do lançamento. Reconhece o arquivo pelo hash na descrição
  * ("sha256:<hash>", padrão atual, nome original) ou pelo prefixo <hash8>_ no nome (cargas antigas).
- * Procura em Originais/<PROVEDOR>/AAAAMM e em Originais/AAAAMM (legado).
+ * Procura em Originais/<PROVEDOR>/<subpasta>/AAAAMM (atual), Originais/<PROVEDOR>/AAAAMM e Originais/AAAAMM (legado).
  */
 function Rel_linksOriginais(periodo, hashes) {
   var out = [], faltam = String(hashes).split(',').filter(Boolean);
@@ -112,7 +112,14 @@ function Rel_linksOriginais(periodo, hashes) {
       var f = it.next();
       if (f.getName() === String(periodo)) { pastas.push(f); continue; }          // legado
       var sub = f.getFoldersByName(String(periodo));
-      if (sub.hasNext()) pastas.push(sub.next());
+      if (sub.hasNext()) pastas.push(sub.next());                                 // legado
+      var dirs = f.getFolders();                                                  // Detraf Credor / Detraf Devedor
+      while (dirs.hasNext()) {
+        var d = dirs.next();
+        if (d.getName() === String(periodo)) continue;
+        var m = d.getFoldersByName(String(periodo));
+        if (m.hasNext()) pastas.push(m.next());
+      }
     }
     pastas.forEach(function (pasta) {
       var arqs = pasta.getFiles();
@@ -149,4 +156,59 @@ function Rel_detalheLancamento(id) {
   }
   return { lancamento: alvo, bloco: bloco, historico: Rel_historicoChave(todos, alvo.chave), eots: eots,
            originais: Rel_linksOriginais(alvo.periodo, alvo.hashes) };
+}
+
+// ---- Exportação GFX --------------------------------------------------------------
+// Layout do arquivo aceito pelo GFX (amostra CLARO_FIXA_202611_C_ITX_...): CSV ";" sem cabeçalho,
+// 15 colunas (as 15 primeiras do DETRAF, sem CN), decimal com vírgula, sem separador de milhar, CRLF.
+// Nome: <HOLDING>_<AAAAMM>_C_<SERVIÇO>_<AAAAMMDDHHMMSS> (hora da geração, fuso de São Paulo).
+
+/** Serviço no nome do GFX pelo par tipo brisanet × tipo relacionada. */
+function Rel_servicoGfx(tipoBrisa, tipoParceiro) {
+  var b = String(tipoBrisa).toUpperCase(), p = String(tipoParceiro).toUpperCase();
+  if (b === 'ROAMING' || p === 'ROAMING') return '';
+  if (b === 'SMP' && p === 'SMS') return 'SMS';
+  if (b === 'SMP' && p === 'SMP') return 'ITX_SME';
+  return 'ITX';
+}
+
+function Rel_nomeGfx(l, carimbo) {
+  var serv = Rel_servicoGfx(l.tipoBrisa, l.tipoParceiro);
+  if (!serv) throw new Error('Roaming não tem arquivo GFX.');
+  return l.holding + '_' + l.periodo + '_C_' + serv + '_' + carimbo + '.csv';
+}
+
+/** Valor de célula → texto do GFX: número com vírgula decimal, sem milhar; texto fica como está. */
+function Rel_celGfx(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'number') {
+    var t = String(Math.round(v * 1e8) / 1e8);
+    if (/e/i.test(t)) t = v.toFixed(8).replace(/0+$/, '').replace(/\.$/, '');
+    return t.replace('.', ',');
+  }
+  return String(v).replace(/[;\r\n]/g, ' ').trim();
+}
+
+/** Linhas do detalhe do lançamento (lote + bloco) → { conteudo, linhas, total }. Função pura. */
+function Rel_csvGfx(linhasDet, lote, bloco) {
+  var out = [], total = 0;
+  linhasDet.forEach(function (c) {
+    if (String(c[DET_COL.LOTE]) !== lote || String(c[DET_COL.BLOCO]) !== bloco) return;
+    out.push(c.slice(0, 15).map(Rel_celGfx).join(';'));
+    total += Modelo_numeroBR(c[14]) || 0;
+  });
+  return { conteudo: out.join('\r\n') + (out.length ? '\r\n' : ''), linhas: out.length, total: Math.round(total * 100) / 100 };
+}
+
+/** CSV GFX de um lançamento (acesso à planilha). */
+function Rel_gfxLancamento(id) {
+  var alvo = Rel_lerTodos().filter(function (l) { return l.id === id; })[0];
+  if (!alvo) throw new Error('Lançamento não encontrado: ' + id);
+  var bloco = Calculo_tituloBloco({ holding: alvo.holding, direcao: alvo.direcao, tipoBrisa: alvo.tipoBrisa, tipoParceiro: alvo.tipoParceiro });
+  var nome = Rel_nomeGfx(alvo, Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMddHHmmss'));
+  var aba = Persist_detalhe().getSheetByName(alvo.periodo);
+  if (!aba || aba.getLastRow() < 2) throw new Error('A aba ' + alvo.periodo + ' do detalhe mensal não tem linhas.');
+  var r = Rel_csvGfx(aba.getRange(2, 1, aba.getLastRow() - 1, DET_CAB.length).getValues(), alvo.lote, bloco);
+  if (!r.linhas) throw new Error('Nenhuma linha deste lote no detalhe mensal.');
+  return { nome: nome, conteudo: r.conteudo, linhas: r.linhas, total: r.total, valorLancamento: alvo.valor, lote: alvo.lote };
 }

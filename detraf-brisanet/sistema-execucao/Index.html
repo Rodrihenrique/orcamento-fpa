@@ -803,12 +803,33 @@
       est.addEventListener('click', function () { fecharGaveta(); irPara('conferir'); $('loteEstorno').value = l.lote; $('motivoEstorno').focus(); $('loteEstorno').scrollIntoView(); });
       g.appendChild(est);
     }
+    if (l.tipoBrisa !== 'ROAMING' && l.tipoParceiro !== 'ROAMING') {
+      var gfx = el('button', { class: 'secundario', type: 'button', text: 'Baixar CSV para o GFX' });
+      var gfxMsg = el('p', { class: 'nota' });
+      gfx.addEventListener('click', function () {
+        gfx.disabled = true; gfxMsg.textContent = 'Gerando o arquivo…';
+        google.script.run
+          .withSuccessHandler(function (x) {
+            gfx.disabled = false;
+            if (!x.ok) { gfxMsg.textContent = 'Falha: ' + x.erro; return; }
+            var blob = new Blob([x.conteudo], { type: 'text/csv;charset=utf-8' });
+            var a = el('a', { href: URL.createObjectURL(blob), download: x.nome });
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            var bate = Math.abs(x.total - x.valorLancamento) < 0.005;
+            gfxMsg.textContent = x.nome + ' · ' + x.linhas + ' linha(s) · total ' + brl(x.total) +
+              (bate ? ' (bate com o lançamento)' : ' · ATENÇÃO: o lançamento tem ' + brl(x.valorLancamento));
+          })
+          .withFailureHandler(function (e) { gfx.disabled = false; gfxMsg.textContent = 'Falha: ' + e.message; })
+          .api_gfx(l.id);
+      });
+      g.appendChild(gfx); g.appendChild(gfxMsg);
+    }
     g.appendChild(el('h4', { text: 'Arquivos originais' }));
     if (r.originais.length) {
       var ul = el('ul', { class: 'pontos' });
       r.originais.forEach(function (o) { ul.appendChild(el('li', {}, [el('a', { href: o.url, target: '_blank', rel: 'noopener', text: o.nome })])); });
       g.appendChild(ul);
-    } else g.appendChild(el('p', { text: 'Nenhum arquivo encontrado na pasta Originais (provedor › período).' }));
+    } else g.appendChild(el('p', { text: 'Nenhum arquivo encontrado na pasta Originais (operadora › Detraf Credor/Devedor › período).' }));
 
     g.appendChild(el('h4', { text: 'Versões desta projeção' }));
     var tb = el('tbody');

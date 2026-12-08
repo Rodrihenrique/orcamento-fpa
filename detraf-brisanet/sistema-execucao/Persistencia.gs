@@ -92,7 +92,7 @@ function Persist_contextoValidacao(periodo) {
 // ---- Drive: originais ---------------------------------------------------------
 
 /**
- * Guarda o arquivo original, intacto e com o NOME ORIGINAL, em Originais/<PROVEDOR>/<AAAAMM>.
+ * Guarda o arquivo original, intacto e com o NOME ORIGINAL, em Originais/<PROVEDOR>/<Detraf Credor|Detraf Devedor>/<AAAAMM>.
  * O hash SHA-256 vai na descrição do arquivo no Drive ("sha256:<hash>"): é ele que garante a idempotência
  * (mesmo arquivo de novo = reaproveita) e que a Consulta usa para achar o original.
  * Nome igual com conteúdo diferente na mesma pasta: o novo ganha " (2)", " (3)"… antes da extensão.
@@ -100,7 +100,8 @@ function Persist_contextoValidacao(periodo) {
  */
 function Persist_guardarOriginal(periodo, upload) {
   var raiz = DriveApp.getFolderById(Config_obter('ID_PASTA_ORIGINAIS'));
-  var pasta = Persist_pasta(Persist_pasta(raiz, upload.provedor || 'SEM_PROVEDOR'), periodo);
+  var prov = Persist_pasta(raiz, upload.provedor || 'SEM_PROVEDOR');
+  var pasta = Persist_pasta(upload.subpasta ? Persist_pasta(prov, upload.subpasta) : prov, periodo);
   var marca = 'sha256:' + upload.hash, nome = upload.nome, n = 1;
   while (true) {
     var it = pasta.getFilesByName(nome), ocupado = false;

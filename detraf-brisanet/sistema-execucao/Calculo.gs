@@ -90,6 +90,23 @@ function Calculo_pastaProvedor(nomesLogicos, provedoresPorArquivo) {
   return lista.length ? lista.join('+') : 'SEM_PROVEDOR';
 }
 
+/**
+ * Subpasta do original dentro da pasta da operadora, pela direção dos grupos de cada arquivo:
+ * EMISSAO (brisanet credora) → "Detraf Credor"; RECEBIMENTO (brisanet devedora) → "Detraf Devedor";
+ * arquivo com as duas → "Detraf Credor e Devedor"; sem linha válida → "Sem direcao".
+ */
+function Calculo_pastaDirecao(nomesLogicos, grupos) {
+  var quer = {}, dirs = {};
+  (nomesLogicos || []).forEach(function (n) { quer[n] = true; });
+  (grupos || []).forEach(function (g) {
+    if (g.registros.some(function (r) { return quer[r.arquivo]; })) dirs[g.direcao] = true;
+  });
+  if (dirs.EMISSAO && dirs.RECEBIMENTO) return 'Detraf Credor e Devedor';
+  if (dirs.EMISSAO) return 'Detraf Credor';
+  if (dirs.RECEBIMENTO) return 'Detraf Devedor';
+  return 'Sem direcao';
+}
+
 /** Título do bloco no detalhe mensal: credora primeiro (EMISSAO = brisanet credora). */
 function Calculo_tituloBloco(g) {
   var op = Calculo_nomeOperadora(g.holding);

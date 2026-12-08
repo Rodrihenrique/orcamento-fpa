@@ -244,6 +244,17 @@ t('pasta do original: provedor por arquivo (Originais/<PROVEDOR>/AAAAMM)', () =>
   assert.strictEqual(run('Calculo_pastaProvedor(["vazio.csv"], pp)'), 'SEM_PROVEDOR');
 });
 
+t('pasta do original: Detraf Credor (EMISSAO) / Detraf Devedor (RECEBIMENTO) por arquivo', () => {
+  ctx.gd = [
+    { direcao: 'EMISSAO', registros: [{ arquivo: 'brisa.csv' }, { arquivo: 'misto.csv' }] },
+    { direcao: 'RECEBIMENTO', registros: [{ arquivo: 'claro.csv' }, { arquivo: 'misto.csv' }] }
+  ];
+  assert.strictEqual(run('Calculo_pastaDirecao(["brisa.csv"], gd)'), 'Detraf Credor');
+  assert.strictEqual(run('Calculo_pastaDirecao(["claro.csv"], gd)'), 'Detraf Devedor');
+  assert.strictEqual(run('Calculo_pastaDirecao(["misto.csv"], gd)'), 'Detraf Credor e Devedor');
+  assert.strictEqual(run('Calculo_pastaDirecao(["nada.csv"], gd)'), 'Sem direcao');
+});
+
 t('entrada com erro vira erro do arquivo, não derruba os demais', () => {
   ctx.e = { nome: 'x.zip', hash: 'e', erroEntrada: 'ZIP sem CSV de bilhetagem.' };
   const r = run('Parsers_ler(e)');

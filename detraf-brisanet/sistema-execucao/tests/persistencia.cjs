@@ -279,12 +279,13 @@ t('Drive: original guardado com o nome original; mesmo arquivo não duplica; nom
   props.ID_PASTA_ORIGINAIS = 'o';
   ctx.DriveApp = { getFolderById: () => raiz };
   ctx.Utilities.base64Decode = x => x; ctx.Utilities.newBlob = (d, m, nome) => ({ nome });
-  const up = h => ({ nome: 'DETRAF_FINAL_202611_BRISANET_CLARO FIXA_ITX_C_1.csv', hash: h, base64: 'x', provedor: 'CLARO' });
+  const up = h => ({ nome: 'DETRAF_FINAL_202611_BRISANET_CLARO FIXA_ITX_C_1.csv', hash: h, base64: 'x', provedor: 'CLARO', subpasta: 'Detraf Credor' });
   ctx.u1 = up('a'.repeat(64)); ctx.u2 = up('b'.repeat(64));
   assert.strictEqual(run('Persist_guardarOriginal("202611", u1)'), 'url:DETRAF_FINAL_202611_BRISANET_CLARO FIXA_ITX_C_1.csv');
   run('Persist_guardarOriginal("202611", u1)');
   assert.strictEqual(run('Persist_guardarOriginal("202611", u2)'), 'url:DETRAF_FINAL_202611_BRISANET_CLARO FIXA_ITX_C_1 (2).csv');
-  const mes = raiz.p.find(x => x.n === 'CLARO').p[0];
+  const mes = raiz.p.find(x => x.n === 'CLARO').p.find(x => x.n === 'Detraf Credor').p[0];
+  assert.strictEqual(mes.n, '202611');
   assert.strictEqual(mes.a.length, 2); assert.strictEqual(mes.a[0].d, 'sha256:' + 'a'.repeat(64));
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Relatorios.gs'), 'utf8'), ctx, { filename: 'Relatorios.gs' });
   const l = run('Rel_linksOriginais("202611", "' + 'b'.repeat(64) + ',' + 'a'.repeat(64) + '")');
