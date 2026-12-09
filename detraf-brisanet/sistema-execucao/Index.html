@@ -343,7 +343,9 @@
   .auto-tab td.c, .auto-tab th.c { text-align: center; width: 40px; }
   .auto-tab td.motivo { white-space: normal; font-size: 12px; color: var(--suave); }
   .auto-tab tr.aviso td { background: #FFFBF5; }
-  .auto-tab .arqs { display: block; font-size: 11.5px; color: var(--suave); white-space: normal; max-width: 360px; }
+  .auto-tab .arqs { display: block; font-size: 11.5px; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; margin-top: 3px; }
+  .auto-tab .fonte b { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--titulo); }
+  .auto-tab .sit-motivo { font-size: 12px; color: var(--suave); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px; }
   /* ---------- telas sem janela: largura toda ---------- */
   .filtros.solto { padding: 0 0 12px; border-bottom: 0; }
   .plano { background: #fff; border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); }
@@ -583,7 +585,7 @@
       <div id="autoRes" hidden>
         <div class="auto-resumo" id="autoResumo"></div>
         <div class="tabela-wrap"><table class="auto-tab">
-          <thead><tr><th class="c"><input type="checkbox" id="autoTodos" aria-label="Marcar todas"></th><th>Linha</th><th>Operadora</th><th>Tipo</th><th class="num">Na planilha</th><th class="num">Achado no e-mail</th><th>Fonte</th><th>Situação</th></tr></thead>
+          <thead><tr><th class="c"><input type="checkbox" id="autoTodos" aria-label="Marcar todas"></th><th>Linha</th><th>Operadora</th><th>Tipo</th><th class="num">Na planilha</th><th class="num">Valor encontrado</th><th>Fonte (arquivo)</th><th>Situação</th></tr></thead>
           <tbody id="autoLinhas"></tbody>
         </table></div>
         <div class="faixa" style="padding:12px 20px 16px">
@@ -971,7 +973,7 @@
     });
     window.scrollTo(0, 0);
   }
-  $('btnRecomecar').addEventListener('click', function () { fila = []; ultimoResultado = null; $('msg').textContent = ''; desenharFila(); etapa(1); });
+  $('btnRecomecar').addEventListener('click', function () { fila = []; ultimoResultado = null; $('msg').textContent = ''; desenharFila(); etapa(1); limparAuto(''); });
   $('btnNovo').addEventListener('click', function () { etapa(1); });
 
   // ---- conferir
@@ -1296,6 +1298,7 @@
     var p = ($('autoPeriodo').value || $('periodo').value || '').trim();
     if (!/^\d{6}$/.test(p)) { $('autoStatus').textContent = 'Informe o período no formato AAAAMM.'; return; }
     $('autoPeriodo').value = p; $('autoBuscar').disabled = true; $('autoRes').hidden = true; $('autoMesNovo').hidden = true;
+    $('autoStatus').style.color = '';
     $('autoStatus').textContent = 'Procurando os e-mails de ' + nomeMes(p) + '… pode levar até um minuto.';
     google.script.run
       .withSuccessHandler(function (r) {
@@ -1312,6 +1315,19 @@
     Array.prototype.forEach.call(document.querySelectorAll('#autoLinhas input[type=checkbox]'), function (c) { c.checked = $('autoTodos').checked; });
     contarAuto();
   });
+  // Motivo em uma linha; o texto completo (diagnóstico) fica no title, ao passar o mouse.
+  function motivoCurto(l) {
+    if (l.status === 'NAO_ACHOU') return l.email ? 'E-mail achado, mas sem arquivo para esta linha.' : 'Sem e-mail e sem arquivo do mês no Drive.';
+    if (l.status === 'JA_PREENCHIDA') return l.atual !== null && l.valor !== undefined && Math.abs(l.atual - l.valor) < 0.005 ? 'Já tinha R$ ' + fmt2(l.atual) + ' (igual ao arquivo).' : 'Já tinha R$ ' + fmt2(l.atual) + '; o arquivo traz R$ ' + fmt2(l.valor) + '. Não será alterada.';
+    return l.motivo || '';
+  }
+  // Tira a prévia da tela (depois de gravar ou no Recomeçar). msg vai para a linha de status do cartão.
+  function limparAuto(msg) {
+    autoDados = null; $('autoRes').hidden = true; $('autoMesNovo').hidden = true;
+    $('autoLinhas').textContent = ''; $('autoResumo').textContent = ''; $('autoMsg').textContent = '';
+    $('autoBuscar').disabled = false; $('autoStatus').textContent = msg || '';
+    $('autoStatus').style.color = msg && msg.charAt(0) === '✓' ? 'var(--ok)' : '';
+  }
   function desenharMesNovo(m) {
     var box = $('autoMesNovo'); box.textContent = '';
     var txt = el('div', { style: 'flex:1;min-width:320px' });
@@ -1348,13 +1364,16 @@
       var cb = el('input', { type: 'checkbox', 'data-i': String(i), 'aria-label': 'Gravar linha ' + l.linha });
       cb.checked = l.status === 'PREENCHER'; if (l.status !== 'PREENCHER') cb.disabled = true;
       cb.addEventListener('change', contarAuto);
-      var achado = l.valor === undefined || l.valor === null ? el('td', { class: 'num muted', text: '—' })
-        : el('td', { class: 'num', style: 'font-weight:700' }, [fmt2(l.valor), l.arquivos && l.arquivos.length ? el('span', { class: 'arqs', text: l.arquivos.join(', ') }) : '']);
+      var achado = l.valor === undefined || l.valor === null ? el('td', { class: 'num muted', text: '—' }) : el('td', { class: 'num', style: 'font-weight:700', text: fmt2(l.valor) });
+      var arqs = (l.arquivos || []).join(', ');
+      var fonte = l.fonte ? el('td', { class: 'fonte' }, [el('b', { text: l.fonte + (l.arquivos && l.arquivos.length > 1 ? ' · ' + l.arquivos.length + ' arquivos' : '') }), arqs ? el('span', { class: 'arqs', title: arqs, text: arqs }) : ''])
+        : el('td', { class: 'muted', text: '—' });
       var sit = el('td', {}, [badge(AUTO_ST[l.status][0], AUTO_ST[l.status][1])]);
-      if (l.motivo) sit.appendChild(el('div', { class: 'motivo', style: 'font-size:12px;color:var(--suave);white-space:normal;margin-top:3px', text: l.motivo }));
+      var curto = motivoCurto(l);
+      if (curto) sit.appendChild(el('div', { class: 'sit-motivo', title: l.motivo || curto, text: curto }));
       tb.appendChild(el('tr', { class: l.status === 'JA_PREENCHIDA' ? 'aviso' : '' }, [el('td', { class: 'c' }, [cb]), el('td', { class: 'muted', text: String(l.linha) }), el('td', {}, [celOp(l.operadora)]),
         el('td', {}, [tagTipo(l.tipoBrisa + ' → ' + l.tipoRel)]), el('td', { class: 'num', text: l.vazia ? 'em branco' : fmt2(l.atual) }), achado,
-        el('td', { class: 'muted', text: l.fonte || '—' }), sit]));
+        fonte, sit]));
     });
     if (!autoDados.linhas.length) tb.appendChild(linhaVazia(8, 'O Controle não tem linhas de ' + nomeMes(autoDados.periodo) + '.'));
     $('autoRes').hidden = false; $('autoMsg').textContent = ''; contarAuto();
@@ -1375,8 +1394,7 @@
       .withSuccessHandler(function (r) {
         if (!r.ok) { $('autoMsg').textContent = 'Falha: ' + r.erro; contarAuto(); return; }
         recarregarTudo();
-        $('autoMsg').textContent = r.gravadas.length + ' linha(s) gravada(s)' + (r.puladas.length ? ', ' + r.puladas.length + ' pulada(s): ' + r.puladas.join(' · ') : '') + '. Registrado no Log.';
-        $('autoGravar').disabled = true;
+        limparAuto('✓ ' + nomeMes(autoDados.periodo) + ': ' + r.gravadas.length + ' linha(s) gravada(s) na coluna I' + (r.puladas.length ? ', ' + r.puladas.length + ' pulada(s): ' + r.puladas.join(' · ') : '') + '. Registrado no Log. Pode fazer uma nova busca.');
       })
       .withFailureHandler(function (e) { $('autoMsg').textContent = 'Falha: ' + e.message; contarAuto(); })
       .api_autoGravar(autoDados.periodo, lista);
