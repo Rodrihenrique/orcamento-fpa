@@ -24,6 +24,7 @@
 
 var CTRL_PRIM = 3;         // primeira linha lida (1-based)
 var CTRL_COL_I = 9, CTRL_COL_J = 10, CTRL_COL_K = 11, CTRL_COL_L = 12;
+var CTRL_COL_ULT_FORMULA = 20;   // T: última coluna do bloco de fórmulas (Q–T); daqui para a direita, só fórmula é copiada no mês novo
 var CTRL_COL_F = 6;        // "Data" (grupo Informação): data da aprovação nas linhas que o sistema gravar
 
 function Controle_norm(s) {
@@ -217,6 +218,20 @@ function Controle_criarBloco(periodo) {
   aba.getRange(ops, CTRL_COL_F, nOps, 1).clearContent();
   aba.getRange(ops, CTRL_COL_I, nOps, 4).clearContent();
   aba.getRange(ops, 13, nOps, 4).setValues(rep([0, 'Não', 0, 'Não']));
+  // Colunas depois de T (U em diante: tickets, NFs etc.): só as fórmulas vêm do mês anterior; o que foi digitado fica em branco.
+  if (nCol > CTRL_COL_ULT_FORMULA) {
+    var faixa = aba.getRange(destino, CTRL_COL_ULT_FORMULA + 1, n, nCol - CTRL_COL_ULT_FORMULA);
+    faixa.setValues(faixa.getFormulas());
+  }
+  // Agrupamento: as linhas inseridas logo abaixo do grupo do mês anterior entram nele. Cada linha nova recebe
+  // a profundidade da linha equivalente do modelo, e assim o mês novo fica com o seu próprio grupo.
+  var alvoDepth = [];
+  if (extra) alvoDepth.push(aba.getRowGroupDepth(linhaAno));
+  for (var q = 0; q < n; q++) alvoDepth.push(aba.getRowGroupDepth(CTRL_PRIM + iniModelo + q));
+  alvoDepth.forEach(function (dep, k) {
+    var linhaNova = depoisDe + 1 + k, delta = dep - aba.getRowGroupDepth(linhaNova);
+    if (delta) aba.getRange(linhaNova, 1).shiftRowGroupDepth(delta);
+  });
   return 'Controle: mês ' + periodo + ' criado nas linhas ' + (depoisDe + 1) + ' a ' + (destino + n - 1) + ' (cópia de ' + m.periodo + (extra ? ', com a linha do ano ' + anoNovo : '') + ').';
 }
 

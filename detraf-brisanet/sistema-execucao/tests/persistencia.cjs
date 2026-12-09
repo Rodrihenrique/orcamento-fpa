@@ -3,13 +3,14 @@
 const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
 
 class Aba {
-  constructor(nome, linhas = 1, colunas = 40) { this.nome = nome; this.cols = colunas; this.g = []; this.f = []; this.merges = []; for (let i = 0; i < linhas; i++) this._nova(this.g.length); }
-  _nova(pos) { this.g.splice(pos, 0, Array(this.cols).fill('')); this.f.splice(pos, 0, Array(this.cols).fill('')); }
+  constructor(nome, linhas = 1, colunas = 40) { this.nome = nome; this.cols = colunas; this.g = []; this.f = []; this.merges = []; this.dep = []; for (let i = 0; i < linhas; i++) this._nova(this.g.length); }
+  _nova(pos) { this.g.splice(pos, 0, Array(this.cols).fill('')); this.f.splice(pos, 0, Array(this.cols).fill('')); this.dep.splice(pos, 0, pos > 0 ? (this.dep[pos - 1] || 0) : 0); }
+  getRowGroupDepth(r) { return this.dep[r - 1] || 0; }
   getName() { return this.nome; } setName(n) { this.nome = n; return this; }
   getMaxRows() { return this.g.length; }
   getLastRow() { let u = 0; this.g.forEach((l, i) => { if (l.some(x => x !== '')) u = i + 1; }); return u; }
   insertRowsAfter(r, n) { for (let i = 0; i < n; i++) this._nova(r); }
-  deleteRows(r, n) { this.g.splice(r - 1, n); this.f.splice(r - 1, n); }
+  deleteRows(r, n) { this.g.splice(r - 1, n); this.f.splice(r - 1, n); this.dep.splice(r - 1, n); }
   setFrozenRows() {} setTabColor() {}
   getLastColumn() { return this.cols; } getIndex() { return 1; }
   getRange(r, c, nr = 1, nc = 1) {
@@ -21,6 +22,7 @@ class Aba {
       setValue: (x) => self.setValues([[x]]), getValue: () => s.g[r - 1][c - 1],
       clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) s.g[r - 1 + i][c - 1 + j] = ''; return self; },
       merge: () => { s.merges.push([r, c, nr, nc]); return self; },
+      shiftRowGroupDepth: (d) => { for (let i = 0; i < nr; i++) s.dep[r - 1 + i] = Math.max(0, (s.dep[r - 1 + i] || 0) + d); return self; },
       _s: s, _r: r, _c: c,
       copyTo: (dst) => { for (let i = 0; i < nr; i++) { while (dst._s.g.length < dst._r + i) dst._s._nova(dst._s.g.length);
         for (let j = 0; j < nc; j++) { dst._s.g[dst._r - 1 + i][dst._c - 1 + j] = s.g[r - 1 + i][c - 1 + j]; dst._s.f[dst._r - 1 + i][dst._c - 1 + j] = s.f[r - 1 + i][c - 1 + j]; } } },
@@ -411,6 +413,7 @@ t('mês novo: Controle_criarBloco copia o último mês (G/H novos, F e I:L vazio
   const b10 = JSON.parse(blocos).filter(b => b.periodo === '202610')[0];
   assert.ok(b10 && b10.total === 0, blocos);                                         // linha 3 = total, linhas 4.. = operadoras
   const antes = C.g.length;
+  for (let i = b10.ini; i <= b10.fim; i++) { C.dep[2 + i] = 1; C.g[2 + i][20] = 'TICKET-' + i; C.f[2 + i][21] = '=U' + (3 + i); }   // grupo nas operadoras; U digitado, V fórmula
   const log = run('Controle_criarBloco("202611")');
   assert.ok(/mês 202611 criado/.test(log), log);
   const nb = JSON.parse(run('JSON.stringify(Controle_blocos(Controle_ler()))')).filter(b => b.periodo === '202611')[0];
@@ -420,6 +423,10 @@ t('mês novo: Controle_criarBloco copia o último mês (G/H novos, F e I:L vazio
   const l = C.g[2 + nb.ini];
   assert.strictEqual(l[6], 202611); assert.strictEqual(l[7], 'NOVEMBRO'); assert.strictEqual(l[5], ''); assert.strictEqual(l[8], ''); assert.strictEqual(l[9], '');
   assert.deepStrictEqual(l.slice(12, 16), [0, 'Não', 0, 'Não']);
+  assert.strictEqual(l[20], ''); assert.ok(C.f[2 + nb.ini][21].startsWith('='));                      // U em branco, V mantém a fórmula
+  assert.strictEqual(C.dep[2 + nb.total], 0, 'linha do mês fora do grupo');                         // separa do grupo de cima
+  for (let i = nb.ini; i <= nb.fim; i++) assert.strictEqual(C.dep[2 + i], 1, 'operadora no grupo do mês');
+  for (let i = b10.ini; i <= b10.fim; i++) assert.strictEqual(C.g[2 + i][20], 'TICKET-' + i);         // mês anterior intacto
   assert.ok(/já existe/.test(run('Controle_criarBloco("202611")'))); assert.strictEqual(C.g.length, antes + nOps + 1);   // idempotente
   ctx.gx = [grupo('202611|STFC|STFC|CLARO_FIXA|EMISSAO', 'EMISSAO', 'STFC', 'STFC', 'CLARO_FIXA', 100)]; ctx.gx[0].periodo = '202611';
   const p = run('Controle_planejar(gx, [])');
