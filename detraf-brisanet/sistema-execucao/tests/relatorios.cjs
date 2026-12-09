@@ -127,13 +127,15 @@ t('log: ignora linhas vazias e devolve a mais recente primeiro', () => {
 t('histórico do Controle: ignora total do mês, corrige G "2026011" pelo mês de H, valores positivos', () => {
   ctx.hc = [
     [null, null, null, null, null, null, 202605, 'MAIO', 244586.77, -1630456.33, 23321.79, -4451.83],
-    ['BRISANET', 'SMP', 'CLARO', 'SMP', 'B&K', '', 202605, 'MAIO', 34794.35, -21945.89, 8964.28, -1785.33],
+    ['BRISANET', 'SMP', 'CLARO', 'SMP', 'B&K', '', 202605, 'MAIO', 34794.35, -21945.89, 8964.28, -1785.33, 0, 'Não', -1995.79, 'Sim'],
     ['BRISANET', 'SMP', 'TIM', 'SMS', '-', '', '2026011', 'NOVEMBRO', 736.54, 1e-06, 'R$ 0,00', 0],
     ['BRISANET', 'STFC', 'OI', 'STFC', '-', '', 'xx', 'MÊS?', 1, -1, 0, 0]
   ];
   const h = JSON.parse(run('JSON.stringify(Rel_historicoControle(hc))'));
   assert.strictEqual(h.length, 2);
-  assert.deepStrictEqual(h[0], { periodo: '202605', operadora: 'CLARO', tipoBrisa: 'SMP', tipoParceiro: 'SMP', receber: 34794.35, pagar: 21945.89, bkReceber: 8964.28, bkPagar: 1785.33 });
+  assert.deepStrictEqual(h[0], { periodo: '202605', operadora: 'CLARO', tipoBrisa: 'SMP', tipoParceiro: 'SMP', receber: 34794.35, pagar: 21945.89, bkReceber: 8964.28, bkPagar: 1785.33,
+    contBrisa: 0, retBrisa: 'Não', contRel: -1995.79, retRel: 'Sim' });
+  assert.strictEqual(h[1].retBrisa, ''); assert.strictEqual(h[1].contRel, 0);
   assert.strictEqual(h[1].periodo, '202611'); assert.strictEqual(h[1].pagar, 0); assert.strictEqual(h[1].bkReceber, 0);
 });
 

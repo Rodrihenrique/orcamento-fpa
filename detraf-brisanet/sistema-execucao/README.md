@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.8.4)
+# Sistema de execução DETRAF (v0.9.0)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -50,6 +50,12 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Estorno: marca `ESTORNADO` em Lancamentos e detalhe e **reativa a versão anterior** de cada chave (a `SUBSTITUIDO` de maior versão abaixo da estornada volta a `ATIVO`, com observação "Reativado pelo estorno do lote X"). Controle volta à soma dos lançamentos ATIVOS (incluindo a reativada) só se a célula ainda vale o que o sistema gravou; blocos do Devedor são reescritos a partir do detalhe ATIVO.
 - Operadora (Anexo 5, coluna B): decidida pela **primeira palavra** do Nome Fantasia (`Oi S.A` → OI, `Tim` → TIM, `Claro SMP - SP1` → CLARO, `Telefônica`/`Vivo` → VIVO, `Surf Telecom` → SURF). Nomes como "Goiás Telecom", "Voicecorp", "Ótima" ou "WGO" ficam com o próprio nome (antes caíam em OI/TIM por busca de trecho).
 - Dinheiro em centavos inteiros no cálculo; fuso `America/Sao_Paulo`.
+
+## Painel (v0.9.0)
+- Filtros: Ano, Operadora, Serviço (SMP, STFC, SMS, Roaming; Roaming desligado por padrão) e meses. Serviço da linha do Controle: Roaming; SMS quando a relacionada é SMS (SMP → SMS); senão o tipo brisanet. Com uma operadora escolhida, o gráfico "por operadora" mostra os tipos de DETRAF dela.
+- Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
+- Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
+- Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
 
 ## Mês novo (v0.8.4)
 - Só na aprovação, depois do "li e aceito" dos avisos `CONTROLE_CRIAR_BLOCO:AAAAMM` / `DEVEDOR_CRIAR_ABA:AAAAMM`, e sob o mesmo lock da gravação.

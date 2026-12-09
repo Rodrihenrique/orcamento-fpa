@@ -352,7 +352,9 @@ function api_bk() {
     Api_exigirAutorizado();
     var controle = [];
     try {   // histórico das colunas Bill & Keep do Controle (meses anteriores ao sistema)
-      controle = Rel_lerHistoricoControle().filter(function (l) { return l.bkReceber || l.bkPagar; });
+      controle = Rel_lerHistoricoControle().filter(function (l) {   // linhas SMP → SMP com B&K ou contestação (M/O)
+        return l.bkReceber || l.bkPagar || (l.tipoBrisa === 'SMP' && l.tipoParceiro === 'SMP' && (l.contBrisa || l.contRel));
+      });
     } catch (x) { /* sem acesso ao Controle: a tela mostra só a aba BillKeep */ }
     return { ok: true, registros: Rel_bkRegistros(Persist_lerBK().dados, Rel_fmtData()), pendentes: Rel_bkPendentes(Rel_lerTodos()), controle: controle };
   } catch (e) {
