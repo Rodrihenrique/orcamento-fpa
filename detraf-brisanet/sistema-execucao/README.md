@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.9.0)
+# Sistema de execução DETRAF (v0.9.1)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
