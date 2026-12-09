@@ -298,6 +298,12 @@ t('Drive: original guardado com o nome original; mesmo arquivo não duplica; nom
   const mes = raiz.p.find(x => x.n === 'CLARO').p.find(x => x.n === 'Detraf Credor').p[0];
   assert.strictEqual(mes.n, '202611');
   assert.strictEqual(mes.a.length, 2); assert.strictEqual(mes.a[0].d, 'sha256:' + 'a'.repeat(64));
+  // padrão GFX (v0.9.2): nome vem de nomeDrive; mesmo hash com outro carimbo não duplica
+  ctx.u3 = Object.assign(up('c'.repeat(64)), { nomeDrive: 'CLARO_FIXA_202611_C_ITX_20261209140000.csv' });
+  assert.strictEqual(run('Persist_guardarOriginal("202611", u3)'), 'url:CLARO_FIXA_202611_C_ITX_20261209140000.csv');
+  ctx.u4 = Object.assign(up('c'.repeat(64)), { nomeDrive: 'CLARO_FIXA_202611_C_ITX_20261209150000.csv' });
+  assert.strictEqual(run('Persist_guardarOriginal("202611", u4)'), 'url:CLARO_FIXA_202611_C_ITX_20261209140000.csv');
+  assert.strictEqual(mes.a.length, 3);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Relatorios.gs'), 'utf8'), ctx, { filename: 'Relatorios.gs' });
   const l = run('Rel_linksOriginais("202611", "' + 'b'.repeat(64) + ',' + 'a'.repeat(64) + '")');
   assert.deepStrictEqual(Array.from(l).map(x => x.nome).sort(), ['DETRAF_FINAL_202611_BRISANET_CLARO FIXA_ITX_C_1 (2).csv', 'DETRAF_FINAL_202611_BRISANET_CLARO FIXA_ITX_C_1.csv']);

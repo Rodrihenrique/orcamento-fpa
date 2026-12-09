@@ -178,6 +178,33 @@ function Rel_nomeGfx(l, carimbo) {
   return l.holding + '_' + l.periodo + '_C_' + serv + '_' + carimbo + '.csv';
 }
 
+/**
+ * Nome do ORIGINAL no Drive no padrão GFX: <HOLDING>_<AAAAMM>_C_<SERVIÇO>, sem carimbo nem extensão
+ * (o carimbo é a hora da aprovação e a extensão é a do arquivo original; ver Rel_nomeOriginalDrive).
+ * Arquivo com mais de um serviço da mesma holding e mês: serviços juntos com "+" (ex.: ITX+SMS).
+ * Sem grupo, só Roaming, ou mais de uma holding/mês no mesmo arquivo: '' (fica o nome original).
+ */
+function Rel_baseGfxOriginal(nomesLogicos, grupos) {
+  var quer = {}, hold = {}, per = {}, serv = {};
+  (nomesLogicos || []).forEach(function (n) { quer[n] = true; });
+  (grupos || []).forEach(function (g) {
+    if (!g.registros.some(function (r) { return quer[r.arquivo]; })) return;
+    var sv = Rel_servicoGfx(g.tipoBrisa, g.tipoParceiro);
+    if (!sv) return;
+    hold[g.holding] = 1; per[g.periodo] = 1; serv[sv] = 1;
+  });
+  var h = Object.keys(hold), p = Object.keys(per), sv = ['ITX', 'ITX_SME', 'SMS'].filter(function (x) { return serv[x]; });
+  if (h.length !== 1 || p.length !== 1 || !sv.length) return '';
+  return h[0] + '_' + p[0] + '_C_' + sv.join('+');
+}
+
+/** Nome final no Drive: base GFX + "_" + carimbo AAAAMMDDHHMMSS + extensão do original; sem base, o nome original. */
+function Rel_nomeOriginalDrive(nomeOriginal, base, carimbo) {
+  if (!base) return nomeOriginal;
+  var i = String(nomeOriginal).lastIndexOf('.');
+  return base + '_' + carimbo + (i > 0 ? String(nomeOriginal).substring(i).toLowerCase() : '');
+}
+
 /** Valor de célula → texto do GFX: número com vírgula decimal, sem milhar; texto fica como está. */
 function Rel_celGfx(v) {
   if (v === null || v === undefined) return '';
@@ -336,6 +363,8 @@ function Rel_historicoControle(valores) {
     if (!p) return;
     out.push({ periodo: p, operadora: op, tipoBrisa: Controle_norm(r[1]), tipoParceiro: Controle_norm(r[3]),
       receber: Math.abs(Rel_valorControle(r[8])), pagar: Math.abs(Rel_valorControle(r[9])),
+      // célula em branco = DETRAF ainda não lançado (zero digitado é valor real); usado nas Pendências do Painel
+      receberVazio: Rel_textoControle(r[8]) === '', pagarVazio: Rel_textoControle(r[9]) === '',
       bkReceber: Math.abs(Rel_valorControle(r[10])), bkPagar: Math.abs(Rel_valorControle(r[11])),
       // M–P: contestação brisanet (+) e da relacionada (−), com retenção Sim/Não (mesmo sinal da planilha)
       contBrisa: Rel_valorControle(r[12]), retBrisa: Rel_textoControle(r[13]), contRel: Rel_valorControle(r[14]), retRel: Rel_textoControle(r[15]) });

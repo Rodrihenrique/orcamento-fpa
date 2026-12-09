@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.9.1)
+# Sistema de execução DETRAF (v0.9.2)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,11 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.9.2
+- Pendências: só célula em BRANCO é pendente (R$ 0,00 digitado conta como lançado); esperado = célula preenchida no mês anterior. B&K: K/L já vêm com 0, então só valor ≠ 0 conclui. Seletor de período e Expandir/Recolher todos.
+- Drive: original salvo com o nome no padrão GFX `<HOLDING>_<AAAAMM>_C_<ITX|ITX_SME|SMS>_<AAAAMMDDHHMMSS>.<ext>` (hora da aprovação). Roaming ou arquivo com mais de uma holding/mês: nome original. Vários serviços no mesmo arquivo: `ITX+SMS`. Idempotência continua pelo sha256 na descrição.
+- Nova conferência › "Preencher a coluna Detraf Brisanet pelo e-mail" (Automacao.gs): mesma lógica de `automacao-planilha/ValorCredor.gs` (testes de paridade em tests/automacao.cjs), com prévia; grava a coluna I só em célula em branco, depois da aprovação, sob lock e com Log (AUTO_BUSCAR / AUTO_PREENCHER). Linha já preenchida = aviso, nunca alterada. Propriedades: `AUTO_PASTA_CSV`, `AUTO_PASTA_XLS`, `AUTO_PASTA_RTF`. Escopo novo: `https://mail.google.com/` (só leitura na prática). Lê a caixa de quem usa o sistema.
 
 ## Mês novo (v0.8.4)
 - Só na aprovação, depois do "li e aceito" dos avisos `CONTROLE_CRIAR_BLOCO:AAAAMM` / `DEVEDOR_CRIAR_ABA:AAAAMM`, e sob o mesmo lock da gravação.

@@ -133,9 +133,12 @@ t('histórico do Controle: ignora total do mês, corrige G "2026011" pelo mês d
   ];
   const h = JSON.parse(run('JSON.stringify(Rel_historicoControle(hc))'));
   assert.strictEqual(h.length, 2);
-  assert.deepStrictEqual(h[0], { periodo: '202605', operadora: 'CLARO', tipoBrisa: 'SMP', tipoParceiro: 'SMP', receber: 34794.35, pagar: 21945.89, bkReceber: 8964.28, bkPagar: 1785.33,
+  assert.deepStrictEqual(h[0], { periodo: '202605', operadora: 'CLARO', tipoBrisa: 'SMP', tipoParceiro: 'SMP', receber: 34794.35, pagar: 21945.89, bkReceber: 8964.28, bkPagar: 1785.33, receberVazio: false, pagarVazio: false,
     contBrisa: 0, retBrisa: 'Não', contRel: -1995.79, retRel: 'Sim' });
-  assert.strictEqual(h[1].retBrisa, ''); assert.strictEqual(h[1].contRel, 0);
+  assert.strictEqual(h[1].retBrisa, ''); assert.strictEqual(h[0].receberVazio, false); assert.strictEqual(h[1].pagarVazio, false); assert.strictEqual(h[1].contRel, 0);
+  ctx.hc2 = [['BRISANET', 'SMP', 'TIM', 'STFC', '-', '', 202611, 'NOVEMBRO', 0, '', 0, 0]];
+  const h2 = JSON.parse(run('JSON.stringify(Rel_historicoControle(hc2))'));
+  assert.strictEqual(h2[0].receberVazio, false, 'zero digitado não é vazio'); assert.strictEqual(h2[0].pagarVazio, true);
   assert.strictEqual(h[1].periodo, '202611'); assert.strictEqual(h[1].pagar, 0); assert.strictEqual(h[1].bkReceber, 0);
 });
 
@@ -157,6 +160,18 @@ t('Devedor: blocos por provedor, somados por CN × tarifa, total do bloco', () =
   assert.strictEqual(b.planilha.bruto, 2.85); assert.strictEqual(b.planilha.chamadas, 154);
   assert.strictEqual(r.provedores[1].blocos[0].planilha, null);   // bloco sem linha de total
   assert.strictEqual(r.provedores[1].blocos[0].tipoBrisa, 'STFC'); assert.strictEqual(r.provedores[1].blocos[0].tipoParceiro, 'SMP');
+});
+
+t('Drive: nome do original no padrão GFX (um serviço, vários serviços, Roaming, duas holdings)', () => {
+  const g = (holding, tb, tp, arq, periodo) => ({ holding, tipoBrisa: tb, tipoParceiro: tp, periodo: periodo || '202611', registros: [{ arquivo: arq }] });
+  ctx.gr = [g('CLARO_FIXA', 'STFC', 'STFC', 'a.csv'), g('CLARO', 'SMP', 'SMP', 'b.xlsx'), g('CLARO', 'SMP', 'SMS', 'b.xlsx'),
+    g('TIM_SA', 'ROAMING', 'ROAMING', 'r.csv'), g('TIM_SA', 'SMP', 'STFC', 'm.csv'), g('OI_SA', 'STFC', 'STFC', 'm.csv')];
+  assert.strictEqual(run('Rel_baseGfxOriginal(["a.csv"], gr)'), 'CLARO_FIXA_202611_C_ITX');
+  assert.strictEqual(run('Rel_baseGfxOriginal(["b.xlsx"], gr)'), 'CLARO_202611_C_ITX_SME+SMS');
+  assert.strictEqual(run('Rel_baseGfxOriginal(["r.csv"], gr)'), '');
+  assert.strictEqual(run('Rel_baseGfxOriginal(["m.csv"], gr)'), '');
+  assert.strictEqual(run('Rel_nomeOriginalDrive("X.CSV", "CLARO_FIXA_202611_C_ITX", "20261209143000")'), 'CLARO_FIXA_202611_C_ITX_20261209143000.csv');
+  assert.strictEqual(run('Rel_nomeOriginalDrive("orig.zip", "", "20261209143000")'), 'orig.zip');
 });
 
 console.log(`\n${ok} testes de relatórios passaram`);

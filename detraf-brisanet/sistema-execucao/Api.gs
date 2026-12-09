@@ -42,6 +42,7 @@ function Api_analisar(payload) {
     var nomes = e.logicos.map(function (x) { return x.nome; });
     e.upload.provedor = Calculo_pastaProvedor(nomes, provPorArquivo);
     e.upload.subpasta = Calculo_pastaDirecao(nomes, agrupado.grupos);
+    e.upload.baseGfx = Rel_baseGfxOriginal(nomes, agrupado.grupos);   // nome no Drive no padrão GFX
   });
   var periodo = registros.length ? registros[0].periodo : '';
   var contexto = Persist_contextoValidacao(periodo);
@@ -252,7 +253,8 @@ function api_aprovar(payload) {
         logsBK.push('B&K ' + b.operadora + ' ' + b.periodo + ': K ' + b.calc.k.toFixed(2) + ' / L ' + b.calc.l.toFixed(2) + '.');
       } catch (e) { logsBK.push('B&K ' + b.operadora + ' NÃO registrado: ' + e.message); }
     });
-    r.uploads.forEach(function (u) { Persist_guardarOriginal(r.periodo, u); });
+    var carimboDrive = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMddHHmmss');
+    r.uploads.forEach(function (u) { u.nomeDrive = Rel_nomeOriginalDrive(u.nome, u.baseGfx, carimboDrive); Persist_guardarOriginal(r.periodo, u); });
 
     Log_registrar('APROVAR', loteId, nomes, hashes, 'GRAVADO',
       lanc.n + ' lançamento(s), ' + nDet + ' linha(s) de detalhe, total ' + Modelo_centavosParaReais(somaGrupos).toFixed(2));
