@@ -42,4 +42,28 @@ t('valor da linha: CSV do e-mail; sem CSV cai no RTF; higienização do milhar',
   assert.strictEqual(N(`Auto_higienizarCsv(${JSON.stringify(l('1.234,56'))}).texto.split(';')[14]`), '1234,56');
 });
 t('formato de moeda das mensagens', () => { assert.strictEqual(N('Auto_brl(23331.23)'), 'R$ 23.331,23'); assert.strictEqual(N('Auto_brl(-5)'), 'R$ -5,00'); });
+t('prévia: anexo de um e-mail serve para outra linha (como a planilha, que salva tudo no Drive) e explica o não encontrado', () => {
+  const l = v => ['1', '', '', '', '', '0', '', '', '', '', '', '', '', '', v].join(';');
+  const blob = (nome, texto) => ({ getName: () => nome, getBytes: () => [65], getDataAsString: () => texto, copyBlob() { return this; } });
+  const msg = (assunto, anexos) => ({ getSubject: () => assunto, getDate: () => new Date(2026, 11, 3), getAttachments: () => anexos });
+  const ctx = vm.createContext({ console, Logger: { log() {} } });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Automacao.gs'), 'utf8'), ctx);
+  Object.assign(ctx, {
+    CTRL_PRIM: 3, CTRL_COL_I: 9,
+    Config_obter: k => k, Controle_norm: s => String(s || '').toUpperCase().trim(),
+    Rel_periodoControle: g => String(g), Rel_valorControle: v => Number(v),
+    Session: { getEffectiveUser: () => ({ getEmail: () => 'detraf@empresa' }), getActiveUser: () => ({ getEmail: () => '' }) },
+    Utilities: { formatDate: () => '03/12/2026 10:00', unzip: () => [], newBlob: (t, m, n) => blob(n, t) },
+    DriveApp: { getFolderById: () => ({ getFiles: () => ({ hasNext: () => false }) }) },
+    GmailApp: { search: q => /CLARO\) subject:\(FIXA/.test(q) ? [{ getMessages: () => [msg('DETRAF BRISANET - CLARO FIXA_ITX novembro 2026', [
+      blob('DETRAF_BRISANET_CLARO FIXA_ITX_202611.CSV', l('100,00')), blob('DETRAF_BRISANET_CLARO_ITX_202611.CSV', l('50,00'))])] }]
+      : /OI\)/.test(q) ? [{ getMessages: () => [msg('Outro assunto', [])] }] : [] },
+    Persist_controle: () => ({ getSheetByName: () => ({ getLastRow: () => 5, getRange: () => ({ getValues: () => [
+      ['', 'STFC', 'CLARO', 'STFC', '', '', '202611', '', ''], ['', 'STFC', 'CLARO', 'SMP', '', '', '202611', '', ''], ['', 'STFC', 'OI', 'STFC', '', '', '202611', '', '']] }) }) })
+  });
+  const r = JSON.parse(JSON.stringify(vm.runInContext("Auto_simular('202611')", ctx).map(x => Object.assign({}, x, { _novos: undefined }))));
+  assert.deepStrictEqual(r.map(x => [x.linha, x.status, x.valor === undefined ? null : x.valor]), [[3, "PREENCHER", 100], [4, "PREENCHER", 50], [5, "NAO_ACHOU", null]]);
+  assert.ok(/detraf@empresa devolveu 1 conversa/.test(r[2].motivo) && /Outro assunto/.test(r[2].motivo), r[2].motivo);
+  assert.deepStrictEqual(vm.runInContext("Auto_simular('202611', {4:true}, true)", ctx).map(x => [x.linha, x.valor, x._novos.length]).join(), "4,50,1");
+});
 console.log(`\n${ok} testes da automação passaram`);

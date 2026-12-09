@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.9.2)
+# Sistema de execução DETRAF (v0.9.3)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,13 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.9.3
+- Busca da coluna I: os anexos de **todos** os e-mails achados no mês servem para qualquer linha (a planilha fazia isso indiretamente, salvando tudo no Drive antes de ler). Antes, cada linha só via os anexos do próprio e-mail.
+- Diagnóstico no "Não encontrado": conta cuja caixa foi lida, quantas conversas o Gmail devolveu e os assuntos vistos. O resumo da prévia mostra a caixa consultada.
+- `Auto_diagnosticoEditor('AAAAMM')`: rodar no editor para ver, por regra, a consulta do Gmail, o e-mail achado e os anexos.
+- Criar o mês no Controle pela busca da coluna I: período sem bloco no Controle mostra o que será criado e o botão "Criar MM/AAAA no Controle" (`api_autoCriarMes`, reusa `Controle_criarBloco`, sob lock e com Log `CONTROLE_CRIAR_BLOCO`). Recusa período futuro ou sem mês anterior. Depois de criar, a busca roda sozinha.
+- Regex de acentos com `\u0300-\u036f` (antes eram caracteres invisíveis no código, que podem se perder ao colar no editor).
 
 ## v0.9.2
 - Pendências: só célula em BRANCO é pendente (R$ 0,00 digitado conta como lançado); esperado = célula preenchida no mês anterior. B&K: K/L já vêm com 0, então só valor ≠ 0 conclui. Seletor de período e Expandir/Recolher todos.

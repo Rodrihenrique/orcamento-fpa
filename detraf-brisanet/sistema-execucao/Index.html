@@ -336,6 +336,9 @@
   .mt { margin-top: 16px; }
   .auto-acoes { display: flex; align-items: flex-end; gap: 8px; }
   .auto-acoes .bf-sel { width: 120px; min-width: 0; padding-right: 12px; }
+  .auto-mesnovo { margin: 0 20px 14px; padding: 14px 16px; border: 1px solid #F3D3B5; border-left: 4px solid var(--laranja-esc); border-radius: 10px; background: var(--aviso-bg); display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .auto-mesnovo b { color: var(--titulo); }
+  .auto-mesnovo ul { margin: 6px 0 0; padding-left: 18px; color: var(--texto); font-size: 13px; line-height: 1.55; }
   .auto-resumo { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 20px; background: #FAFAF9; border-bottom: 1px solid var(--borda); }
   .auto-tab td.c, .auto-tab th.c { text-align: center; width: 40px; }
   .auto-tab td.motivo { white-space: normal; font-size: 12px; color: var(--suave); }
@@ -576,6 +579,7 @@
           <button type="button" class="btn btn-sec" id="autoBuscar"><svg><use href="#i-busca"/></svg>Buscar no e-mail</button>
         </div>
       </div>
+      <div id="autoMesNovo" class="auto-mesnovo" hidden></div>
       <div id="autoRes" hidden>
         <div class="auto-resumo" id="autoResumo"></div>
         <div class="tabela-wrap"><table class="auto-tab">
@@ -1291,13 +1295,15 @@
   $('autoBuscar').addEventListener('click', function () {
     var p = ($('autoPeriodo').value || $('periodo').value || '').trim();
     if (!/^\d{6}$/.test(p)) { $('autoStatus').textContent = 'Informe o período no formato AAAAMM.'; return; }
-    $('autoPeriodo').value = p; $('autoBuscar').disabled = true; $('autoRes').hidden = true;
+    $('autoPeriodo').value = p; $('autoBuscar').disabled = true; $('autoRes').hidden = true; $('autoMesNovo').hidden = true;
     $('autoStatus').textContent = 'Procurando os e-mails de ' + nomeMes(p) + '… pode levar até um minuto.';
     google.script.run
       .withSuccessHandler(function (r) {
         $('autoBuscar').disabled = false;
         if (!r.ok) { $('autoStatus').textContent = 'Falha na busca: ' + r.erro; return; }
-        autoDados = r; $('autoStatus').textContent = ''; desenharAuto();
+        autoDados = r; $('autoStatus').textContent = '';
+        if (r.mesNovo) { desenharMesNovo(r.mesNovo); return; }
+        desenharAuto();
       })
       .withFailureHandler(function (e) { $('autoBuscar').disabled = false; $('autoStatus').textContent = 'Falha na busca: ' + e.message; })
       .api_autoBuscar(p);
@@ -1306,12 +1312,38 @@
     Array.prototype.forEach.call(document.querySelectorAll('#autoLinhas input[type=checkbox]'), function (c) { c.checked = $('autoTodos').checked; });
     contarAuto();
   });
+  function desenharMesNovo(m) {
+    var box = $('autoMesNovo'); box.textContent = '';
+    var txt = el('div', { style: 'flex:1;min-width:320px' });
+    txt.appendChild(el('div', {}, [el('b', { text: 'O Controle ainda não tem o mês ' + nomeMes(m.periodo) + '.' })]));
+    if (!m.podeCriar) { txt.appendChild(el('div', { style: 'margin-top:4px', text: m.motivo })); box.appendChild(txt); box.hidden = false; return; }
+    var ul = el('ul');
+    [(m.anoNovo ? 'Linha do ano ' + m.periodo.substring(0, 4) + ', ' : '') + (m.comTotal ? (m.anoNovo ? 'linha' : 'Linha') + ' do mês e ' : '') + m.linhasOperadora + ' linhas de operadora, logo abaixo de ' + nomeMes(m.modelo) + '.',
+     'Mesmo padrão de ' + nomeMes(m.modelo) + ': operadoras, tipos, B&K, cores e fórmulas copiados; Tráfego = ' + m.periodo + ' e Mês = ' + nomeMesSo(m.periodo) + '.',
+     'Data e colunas I a L em branco; contestações em 0 com retenção "Não".',
+     'Depois de criar, a busca no e-mail roda sozinha para o mês novo.'].forEach(function (t) { ul.appendChild(el('li', { text: t })); });
+    txt.appendChild(ul); box.appendChild(txt);
+    var bt = el('button', { type: 'button', class: 'btn btn-pri', id: 'autoCriarMes' }, [el('span', { text: 'Criar ' + nomeMes(m.periodo) + ' no Controle' })]);
+    bt.addEventListener('click', function () {
+      bt.disabled = true; $('autoStatus').textContent = 'Criando ' + nomeMes(m.periodo) + ' no Controle…';
+      google.script.run
+        .withSuccessHandler(function (r) {
+          if (!r.ok) { bt.disabled = false; $('autoStatus').textContent = 'Não criei o mês: ' + r.erro; return; }
+          $('autoMesNovo').hidden = true; $('autoStatus').textContent = r.mensagem; $('autoBuscar').click();
+        })
+        .withFailureHandler(function (e) { bt.disabled = false; $('autoStatus').textContent = 'Não criei o mês: ' + e.message; })
+        .api_autoCriarMes(m.periodo);
+    });
+    box.appendChild(bt); box.hidden = false;
+  }
+  function nomeMesSo(p) { var n = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO']; return n[parseInt(String(p).substring(4, 6), 10) - 1] || ''; }
   function desenharAuto() {
     var tb = $('autoLinhas'); tb.textContent = '';
     var cont = {}; autoDados.linhas.forEach(function (l) { cont[l.status] = (cont[l.status] || 0) + 1; });
     var res = $('autoResumo'); res.textContent = '';
     res.appendChild(el('b', { style: 'color:var(--titulo);margin-right:6px', text: nomeMes(autoDados.periodo) + ':' }));
     Object.keys(AUTO_ST).forEach(function (k) { if (cont[k]) res.appendChild(badge(AUTO_ST[k][0], cont[k] + ' ' + AUTO_ST[k][1].toLowerCase())); });
+    if (autoDados.conta) res.appendChild(el('span', { class: 'muted', style: 'margin-left:8px;font-size:12px', text: 'Caixa de e-mail consultada: ' + autoDados.conta }));
     autoDados.linhas.forEach(function (l, i) {
       var cb = el('input', { type: 'checkbox', 'data-i': String(i), 'aria-label': 'Gravar linha ' + l.linha });
       cb.checked = l.status === 'PREENCHER'; if (l.status !== 'PREENCHER') cb.disabled = true;
