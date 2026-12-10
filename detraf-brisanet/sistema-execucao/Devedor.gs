@@ -91,7 +91,7 @@ function Devedor_escreverBloco(aba, bloco, linhas, tituloNovo) {
     var ini = bloco.ini, tot = ini + n;
     aba.getRange(ini, 1, n, DEV_COLS).setValues(dados);
     for (var c = 9; c <= 15; c++) { var L = String.fromCharCode(64 + c); somas.push('=SUM(' + L + ini + ':' + L + (tot - 1) + ')'); }
-    aba.getRange(tot, 9, 1, 7).setValues([somas.concat(['--'])]);
+    aba.getRange(tot, 9, 1, 8).setValues([somas.concat(['--'])]);
     return 'Devedor ' + aba.getName() + ' › ' + aba.getRange(bloco.titulo, 1).getValue() + ': ' + linhas.length + ' linha(s).';
   }
   var topo = aba.getLastRow() + 2, ini2 = topo + 2, tot2 = ini2 + n;    // bloco novo no fim da aba
@@ -100,7 +100,7 @@ function Devedor_escreverBloco(aba, bloco, linhas, tituloNovo) {
   aba.getRange(ini2, 1, n, DEV_COLS).setValues(dados);
   for (var k = 9; k <= 15; k++) { var M = String.fromCharCode(64 + k); somas.push('=SUM(' + M + ini2 + ':' + M + (tot2 - 1) + ')'); }
   aba.getRange(tot2, 7).setValue(Devedor_rotuloTotal(tituloNovo));
-  aba.getRange(tot2, 9, 1, 7).setValues([somas.concat(['--'])]);
+  aba.getRange(tot2, 9, 1, 8).setValues([somas.concat(['--'])]);
   Devedor_formatarNovoBloco(aba, topo, n);
   return 'Devedor ' + aba.getName() + ' › bloco NOVO "' + tituloNovo + '": ' + linhas.length + ' linha(s).';
 }
@@ -187,4 +187,24 @@ function Devedor_republicar(itens) {
     } catch (e) { logs.push('Devedor ' + periodo + ' NÃO atualizado: ' + e.message); }
   });
   return logs;
+}
+
+/**
+ * Para rodar no editor (Executar → Devedor_refazerPeriodo): reescreve os blocos do Devedor de um período a partir dos lançamentos
+ * ATIVOS (RECEBIMENTO) do sistema. Sem parâmetro, usa o mês anterior. Criado em 10/12/2026 para consertar 202611 depois do erro
+ * "os dados têm 8 colunas, mas o intervalo tem 7" na linha de total (v0.11.2). Mesmo código da aprovação; idempotente.
+ */
+function Devedor_refazerPeriodo(periodo) {
+  periodo = String(periodo || Utilities.formatDate(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1), 'America/Sao_Paulo', 'yyyyMM'));
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('Outra gravação está em andamento. Tente de novo em instantes.');
+  try {
+    var itens = Persist_lerLancamentosSemMemo().dados
+      .filter(function (r) { return r[LANC_COL.status] === 'ATIVO' && String(r[LANC_COL.periodo]) === periodo; })
+      .map(Persist_itemAtivo);
+    var logs = Devedor_republicar(itens);
+    Log_registrar('DEVEDOR_REFAZER', '', [], [], 'GRAVADO', periodo + ': ' + logs.join(' | '));
+    Logger.log(periodo + '\n' + logs.join('\n'));
+    return logs;
+  } finally { lock.releaseLock(); }
 }

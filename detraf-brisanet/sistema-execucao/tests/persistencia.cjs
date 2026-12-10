@@ -17,7 +17,7 @@ class Aba {
     const s = this, self = {
       getValues: () => { while (s.g.length < r - 1 + nr) s._nova(s.g.length); return s.g.slice(r - 1, r - 1 + nr).map(l => l.slice(c - 1, c - 1 + nc)); },
       getFormulas: () => s.f.slice(r - 1, r - 1 + nr).map(l => l.slice(c - 1, c - 1 + nc)),
-      setValues: (v) => { v.forEach((l, i) => l.forEach((x, j) => { while (s.g.length < r + i) s._nova(s.g.length);
+      setValues: (v) => { if (v.length !== nr || v.some(l => l.length !== nc)) throw new Error('Os dados têm ' + v[0].length + ' colunas, mas o intervalo tem ' + nc + ' (' + s.nome + ' ' + r + ',' + c + ').'); v.forEach((l, i) => l.forEach((x, j) => { while (s.g.length < r + i) s._nova(s.g.length);
         if (typeof x === 'string' && x[0] === '=') { s.f[r - 1 + i][c - 1 + j] = x; s.g[r - 1 + i][c - 1 + j] = 0; } else { s.g[r - 1 + i][c - 1 + j] = x; s.f[r - 1 + i][c - 1 + j] = ''; } })); return self; },
       setValue: (x) => self.setValues([[x]]), getValue: () => s.g[r - 1][c - 1],
       clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) s.g[r - 1 + i][c - 1 + j] = ''; return self; },

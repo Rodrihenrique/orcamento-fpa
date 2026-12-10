@@ -377,6 +377,9 @@
   .res-ok { margin: 0 20px 16px; padding: 12px 16px; border-radius: 10px; background: var(--ok-bg); color: var(--ok); font-size: 13px; }
   .res-ok.res-av { background: var(--aviso-bg); color: var(--laranja-esc); }
   .res-ok b { color: var(--titulo); }
+  #sucessoTexto details { margin-top: 6px; text-align: left; } #sucessoTexto summary { cursor: pointer; color: var(--azul); font-weight: 600; }
+  #sucessoTexto ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.6; text-align: left; }
+  #sucessoTexto ul.res-prob { color: var(--rosa); font-weight: 600; }
   .res-ok details { margin-top: 6px; color: var(--texto); } .res-ok summary { cursor: pointer; color: var(--azul); font-weight: 600; }
   .res-ok ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.6; } .res-ok ul.puladas { color: var(--laranja-esc); }
   .auto-tab .sit-motivo { font-size: 12px; color: var(--suave); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px; }
@@ -1230,7 +1233,7 @@
         [['Lançamentos', String(r.lancamentos)], ['Linhas no detalhe', String(r.linhasDetalhe)], ['Total', brl(r.total)]].forEach(function (p) {
           ficha.appendChild(el('div', {}, [el('span', { text: p[0] }), el('b', { text: p[1] })]));
         });
-        $('sucessoTexto').textContent = 'Controle: ' + ((r.controle || []).join(' | ') || '—') + ' · Devedor: ' + ((r.devedor || []).join(' | ') || '—');
+        resumoGravacao($('sucessoTexto'), r.controle || [], r.devedor || []);
         etapa(3);
       })
       .withFailureHandler(function (e) { atualizarAprovacao(); est.appendChild(el('span', { style: 'color:var(--rosa);margin-left:8px', text: 'Falha ao gravar: ' + e.message })); })
@@ -1335,6 +1338,20 @@
       s.appendChild(hit);
     });
     alvo.appendChild(s);
+  }
+
+  /** Resultado da aprovação em poucas linhas: contagens, problemas em destaque e o log completo recolhido em "Ver o que foi gravado". */
+  function resumoGravacao(box, controle, devedor) {
+    box.textContent = '';
+    var todos = controle.concat(devedor), problemas = todos.filter(function (x) { return /NÃO|não ajustado/.test(x); });
+    var celulas = controle.filter(function (x) { return /^Controle .*→/.test(x); }).length;
+    var blocos = devedor.filter(function (x) { return /›/.test(x); }).length;
+    var bk = controle.filter(function (x) { return /^B&K /.test(x); });
+    var partes = ['Controle: ' + celulas + ' célula(s) atualizada(s)', 'Devedor: ' + (blocos ? blocos + ' bloco(s) atualizado(s)' : 'nada a atualizar')];
+    if (bk.length) partes.push(bk.map(function (x) { return x.replace(/\.$/, ''); }).join(' · '));
+    box.appendChild(el('div', { text: partes.join(' · ') + '.' }));
+    if (problemas.length) box.appendChild(el('ul', { class: 'res-prob' }, problemas.map(function (p) { return el('li', { text: p }); })));
+    box.appendChild(el('details', {}, [el('summary', { text: 'Ver o que foi gravado' }), el('ul', {}, todos.map(function (x) { return el('li', { text: x }); }))]));
   }
 
   // ======================= Automação da coluna I (e-mail) =======================

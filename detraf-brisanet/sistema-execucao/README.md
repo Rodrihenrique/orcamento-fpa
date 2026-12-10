@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.11.1)
+# Sistema de execução DETRAF (v0.11.2)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,11 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.11.2 — Devedor: linha de total e mensagem de conclusão enxuta
+- Bug (1º lote real com RECEBIMENTO, 10/12, lote 20261210-142004): "os dados têm 8 colunas, mas o intervalo tem 7" ao gravar a linha de total do bloco no Devedor (somas I–O + "--" em P). As linhas de dados eram gravadas; só a linha de total falhava. Não foi regressão da v0.11.1: o erro existia desde a 1ª versão e o simulador dos testes não conferia o tamanho. Corrigido (intervalo de 8 colunas) e o simulador agora recusa dados com tamanho diferente do intervalo.
+- `Devedor_refazerPeriodo('AAAAMM')` (rodar no editor; sem parâmetro = mês anterior): reescreve os blocos do Devedor do período a partir dos lançamentos ATIVOS do sistema. Usar para consertar 202611.
+- Nova conferência: conclusão em uma linha (células do Controle, blocos do Devedor, B&K), problemas em destaque e o log completo em "Ver o que foi gravado".
 
 ## v0.11.1 — Busca do e-mail: visual limpo e mais rápida (esboço v16)
 - Teste do Rodrigo na v0.11.0 (202611): busca 76 s, aprovar 219 s; visual poluído; mensagem final grande; "total do arquivo NaN".
