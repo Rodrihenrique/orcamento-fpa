@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.9.3)
+# Sistema de execução DETRAF (v0.10.0)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,14 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.10.0 — B&K automático
+- Problema: quando o DETRAF da brisanet SMP → SMP entra só pela busca da coluna I, o sistema não tinha as linhas (CN, EOT, tarifa, minutos) e o B&K ficava "Pendente" na conferência da operadora (caso VIVO 202611).
+- `BkMensal.gs` (novo): lado brisanet = detalhe ATIVO → CSV da busca (em memória) → CSV da pasta `AUTO_PASTA_CSV` (mesmo filtro de nome da busca), lido com o mesmo parser da conferência (`BK_ladoBrisaDeArquivos` em BillKeep.gs). Lado da operadora: só detalhe ATIVO (Nova conferência).
+- Conferência: o cartão do B&K usa o CSV do Drive quando o lado brisanet não está no sistema. Aviso `BK_COLUNA_I` quando a soma do arquivo não bate com a coluna I.
+- Busca da coluna I: bloco "Bill & Keep junto" na prévia; um só Gravar faz a coluna I e depois K/L + aba BillKeep (Log `AUTO_PREENCHER`).
+- Tela Bill & Keep: botão "Calcular B&K do mês" (`api_bkPrevia` só lê; `api_bkGravar` grava as operadoras marcadas, sob lock, refazendo o cálculo; Log `BK_PREVIA`/`BK_GRAVAR`). K/L iguais ao registro ATIVO não criam registro novo.
+- Estorno: o recálculo também usa o CSV do Drive para o lado brisanet (decidido com o Rodrigo em 10/12).
 
 ## v0.9.3
 - Busca da coluna I: os anexos de **todos** os e-mails achados no mês servem para qualquer linha (a planilha fazia isso indiretamente, salvando tudo no Drive antes de ler). Antes, cada linha só via os anexos do próprio e-mail.

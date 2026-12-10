@@ -345,6 +345,17 @@
   .auto-tab tr.aviso td { background: #FFFBF5; }
   .auto-tab .arqs { display: block; font-size: 11.5px; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; margin-top: 3px; }
   .auto-tab .fonte b { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--titulo); }
+  /* ---------- B&K do mês (v0.10.0): prévia no botão e na busca da coluna I ---------- */
+  .bkm-tab td.c, .bkm-tab th.c { text-align: center; width: 40px; }
+  .bkm-tab td { vertical-align: top; }
+  .bkm-tab .orig { font-size: 12px; color: var(--suave); white-space: normal; }
+  .bkm-tab .orig b { color: var(--texto); font-weight: 600; }
+  .bkm-av { font-size: 12px; margin-top: 6px; display: flex; gap: 6px; align-items: flex-start; color: var(--laranja-esc); white-space: normal; cursor: pointer; }
+  .bkm-av input { margin-top: 2px; }
+  .bkm-erro { font-size: 12px; margin-top: 6px; color: var(--rosa); white-space: normal; }
+  .bkm-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--borda); background: #FAFAF9; }
+  .bkm-cab h4 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--suave); }
+  .painel-prev { border: 1px solid var(--laranja); box-shadow: 0 0 0 3px rgba(255,80,34,.10); }
   .auto-tab .sit-motivo { font-size: 12px; color: var(--suave); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px; }
   /* ---------- telas sem janela: largura toda ---------- */
   .filtros.solto { padding: 0 0 12px; border-bottom: 0; }
@@ -588,6 +599,10 @@
           <thead><tr><th class="c"><input type="checkbox" id="autoTodos" aria-label="Marcar todas"></th><th>Linha</th><th>Operadora</th><th>Tipo</th><th class="num">Na planilha</th><th class="num">Valor encontrado</th><th>Fonte (arquivo)</th><th>Situação</th></tr></thead>
           <tbody id="autoLinhas"></tbody>
         </table></div>
+        <div id="autoBk" hidden>
+          <div class="bkm-cab"><h4>Bill &amp; Keep junto (SMP → SMP)</h4><span class="nota">calculado com o CSV acima + o DETRAF da operadora já aprovado</span></div>
+          <div id="autoBkTab"></div>
+        </div>
         <div class="faixa" style="padding:12px 20px 16px">
           <button type="button" class="btn btn-pri" id="autoGravar" disabled><svg><use href="#i-check"/></svg><span>Gravar na coluna I</span></button>
           <span class="nota" id="autoMsg" role="status"></span>
@@ -699,13 +714,23 @@
 <!-- ======================================================= B&K -->
 <section id="vBk" hidden>
   <div class="cab-pagina">
-    <div><h1>Bill &amp; Keep</h1><p>Valores gravados nas colunas Bill &amp; Keep Brisanet (a receber) e Bill &amp; Keep Relacionada (a pagar) do Controle, por período e operadora. O cálculo acontece na conferência, quando os dois lados SMP → SMP do mês estão aprovados.</p></div>
+    <div><h1>Bill &amp; Keep</h1><p>Valores gravados nas colunas Bill &amp; Keep Brisanet (a receber) e Bill &amp; Keep Relacionada (a pagar) do Controle. O cálculo roda sozinho na conferência e na busca da coluna I. Use <b>Calcular B&amp;K do mês</b> para refazer um mês com o que já está no sistema e no Drive.</p></div>
     <div class="acoes">
       <label class="campo"><span>Período</span><select id="bkPeriodo"></select></label>
       <button type="button" id="bkAtualizar" class="btn btn-sec" style="align-self:flex-end"><svg><use href="#i-refresh"/></svg>Atualizar</button>
+      <button type="button" id="bkCalcular" class="btn btn-pri" style="align-self:flex-end"><svg><use href="#i-balanca"/></svg>Calcular B&amp;K do mês</button>
     </div>
   </div>
   <p id="bkMsg" class="nota" role="status"></p>
+  <div class="card mb painel-prev" id="bkPrev" hidden>
+    <div class="card-cab"><div><h3 id="bkPrevTit">Prévia do B&amp;K</h3><span class="sub">Nada foi gravado. Confira, marque e clique em Gravar. As colunas K e L do Controle e a aba BillKeep só mudam depois disso.</span></div>
+      <button type="button" id="bkPrevFechar" class="btn btn-fant btn-sm">Fechar</button></div>
+    <div id="bkPrevTab"></div>
+    <div class="faixa" style="padding:12px 20px 16px">
+      <button type="button" class="btn btn-pri" id="bkGravar" disabled><svg><use href="#i-check"/></svg><span>Gravar B&amp;K</span></button>
+      <span class="nota" id="bkPrevMsg" role="status"></span>
+    </div>
+  </div>
   <div id="bkPend"></div>
   <div class="grade g3 mb" id="bkCards"></div>
   <div class="grade g2">
@@ -1325,6 +1350,7 @@
   function limparAuto(msg) {
     autoDados = null; $('autoRes').hidden = true; $('autoMesNovo').hidden = true;
     $('autoLinhas').textContent = ''; $('autoResumo').textContent = ''; $('autoMsg').textContent = '';
+    $('autoBkTab').textContent = ''; $('autoBk').hidden = true;
     $('autoBuscar').disabled = false; $('autoStatus').textContent = msg || '';
     $('autoStatus').style.color = msg && msg.charAt(0) === '✓' ? 'var(--ok)' : '';
   }
@@ -1376,6 +1402,10 @@
         fonte, sit]));
     });
     if (!autoDados.linhas.length) tb.appendChild(linhaVazia(8, 'O Controle não tem linhas de ' + nomeMes(autoDados.periodo) + '.'));
+    var bkLista = autoDados.bk || [];
+    $('autoBkTab').textContent = '';
+    if (bkLista.length) $('autoBkTab').appendChild(tabelaBkPrevia(bkLista, 'busca', contarAuto));
+    $('autoBk').hidden = !bkLista.length;
     $('autoRes').hidden = false; $('autoMsg').textContent = ''; contarAuto();
   }
   function marcadasAuto() {
@@ -1384,20 +1414,26 @@
   }
   function contarAuto() {
     var n = marcadasAuto().length, tot = marcadasAuto().reduce(function (a, x) { return a + x.valor; }, 0);
-    $('autoGravar').disabled = !n;
-    $('autoGravar').lastChild.textContent = n ? 'Gravar ' + n + ' linha(s) na coluna I · ' + brl(tot) : 'Gravar na coluna I';
+    var bk = escolhasBk($('autoBkTab'), (autoDados && autoDados.bk) || []), nb = bk.escolhas.length;
+    $('autoGravar').disabled = !(n || nb) || bk.faltaAceite;
+    var partes = [];
+    if (n) partes.push(n + ' linha(s) na coluna I · ' + brl(tot));
+    if (nb) partes.push('B&K ' + bk.escolhas.map(function (e) { return e.operadora; }).join(', '));
+    $('autoGravar').lastChild.textContent = partes.length ? 'Gravar ' + partes.join(' + ') : 'Gravar na coluna I';
+    $('autoMsg').textContent = bk.faltaAceite ? 'Marque "li e aceito" nos avisos do B&K (ou desmarque a operadora).' : '';
   }
   $('autoGravar').addEventListener('click', function () {
-    var lista = marcadasAuto(); if (!lista.length) return;
+    var lista = marcadasAuto(), bk = escolhasBk($('autoBkTab'), (autoDados && autoDados.bk) || []);
+    if (!lista.length && !bk.escolhas.length) return;
     $('autoGravar').disabled = true; $('autoMsg').textContent = 'Gravando… a busca é refeita para conferir os valores.';
     google.script.run
       .withSuccessHandler(function (r) {
         if (!r.ok) { $('autoMsg').textContent = 'Falha: ' + r.erro; contarAuto(); return; }
         recarregarTudo();
-        limparAuto('✓ ' + nomeMes(autoDados.periodo) + ': ' + r.gravadas.length + ' linha(s) gravada(s) na coluna I' + (r.puladas.length ? ', ' + r.puladas.length + ' pulada(s): ' + r.puladas.join(' · ') : '') + '. Registrado no Log. Pode fazer uma nova busca.');
+        limparAuto('✓ ' + nomeMes(autoDados.periodo) + ': ' + r.gravadas.length + ' gravação(ões): ' + r.gravadas.join(' · ') + (r.puladas.length ? '. ' + r.puladas.length + ' pulada(s): ' + r.puladas.join(' · ') : '') + '. Registrado no Log. Pode fazer uma nova busca.');
       })
       .withFailureHandler(function (e) { $('autoMsg').textContent = 'Falha: ' + e.message; contarAuto(); })
-      .api_autoGravar(autoDados.periodo, lista);
+      .api_autoGravar(autoDados.periodo, lista, bk.escolhas, bk.aceites);
   });
 
   // ======================= Painel (histórico da aba Controle) =======================
@@ -2173,8 +2209,94 @@
   // ======================= Bill & Keep =======================
   var bkDados = null, bkSel = '';
   $('bkAtualizar').addEventListener('click', carregarBK);
+
+  // ---- Prévia do B&K do mês (botão da tela e bloco da busca da coluna I)
+  /** Tabela da prévia: uma linha por operadora; marca só o que pode gravar (calculado, sem erro e com mudança). */
+  function tabelaBkPrevia(lista, pref, aoMudar) {
+    var tb = el('tbody');
+    lista.forEach(function (b, i) {
+      if (b.erroGeral) { tb.appendChild(el('tr', {}, [el('td', { colspan: '8', class: 'bkm-erro', text: b.erroGeral })])); return; }
+      var calc = b.status === 'CALCULADO', erros = b.erros || [], avisos = b.avisos || [], sit = b.situacao || {};
+      var podeGravar = calc && !erros.length && !sit.igual;
+      var cb = el('input', { type: 'checkbox', 'data-bk': String(i), 'aria-label': 'Gravar B&K ' + b.operadora });
+      cb.checked = podeGravar; cb.disabled = !podeGravar; cb.addEventListener('change', aoMudar);
+      var atual = function (v, rot) { return rot + ' ' + (v === null || v === undefined || Math.abs(v) < 0.005 ? 'vazio' : fmt2(v)); };
+      var orig = el('td', { class: 'orig' });
+      if (calc) {
+        orig.appendChild(el('div', {}, ['Brisanet: ', el('b', { text: b.origem.brisa })]));
+        orig.appendChild(el('div', {}, [b.operadora + ': ', el('b', { text: b.origem.operadora })]));
+      } else orig.appendChild(el('div', { text: 'Falta ' + b.falta + '.' }));
+      erros.forEach(function (x) { orig.appendChild(el('div', { class: 'bkm-erro', text: x.mensagem })); });
+      avisos.forEach(function (a) {
+        var ac = el('input', { type: 'checkbox', 'data-aviso': a.id, 'data-op': String(i) }); ac.addEventListener('change', aoMudar);
+        orig.appendChild(el('label', { class: 'bkm-av' }, [ac, el('span', {}, [a.mensagem + ' ', el('b', { text: 'Li e aceito' })])]));
+      });
+      var st = !calc ? badge('b-aviso', 'Pendente') : erros.length ? badge('b-erro', 'Erro') : sit.igual ? badge('b-azul', 'Já gravado') : avisos.length ? badge('b-aviso', 'Aviso') : badge('b-ok', 'Pronto para gravar');
+      tb.appendChild(el('tr', {}, [el('td', { class: 'c' }, [cb]), el('td', {}, [celOp(b.operadora)]),
+        el('td', { class: 'num' + (calc ? '' : ' muted'), text: calc ? fmt2(b.k) : '—' }), el('td', { class: 'num' + (calc ? '' : ' muted'), text: calc ? fmt2(b.l) : '—' }),
+        el('td', { class: 'num' + (calc ? '' : ' muted'), style: 'font-weight:700', text: calc ? fmt2(b.total) : '—' }),
+        el('td', { class: 'num muted', text: calc ? atual(sit.atualK, 'K') + ' · ' + atual(sit.atualL, 'L') : '—', title: sit.celulas || '' }), orig, el('td', {}, [st])]));
+    });
+    return el('div', { class: 'tabela-wrap' }, [el('table', { class: 'bkm-tab' }, [el('thead', {}, [el('tr', {}, ['', 'Operadora', 'A receber (brisanet)', 'A pagar (relacionada)', 'Saldo', 'Hoje no Controle', 'De onde veio cada lado', 'Situação']
+      .map(function (h, j) { return el('th', { class: j === 0 ? 'c' : (j >= 2 && j <= 5 ? 'num' : ''), text: h }); }))]), tb])]);
+  }
+  /** Operadoras marcadas, avisos aceitos e se falta aceitar aviso de alguma marcada. */
+  function escolhasBk(box, lista) {
+    var out = { escolhas: [], aceites: [], faltaAceite: false };
+    if (!box) return out;
+    Array.prototype.forEach.call(box.querySelectorAll('input[data-aviso]'), function (c) { if (c.checked) out.aceites.push(c.getAttribute('data-aviso')); });
+    Array.prototype.forEach.call(box.querySelectorAll('input[data-bk]'), function (c) {
+      if (!c.checked || c.disabled) return;
+      var b = lista[Number(c.getAttribute('data-bk'))];
+      out.escolhas.push({ operadora: b.operadora, k: b.k, l: b.l, linha: b.linha || null });
+      if ((b.avisos || []).some(function (a) { return out.aceites.indexOf(a.id) === -1; })) out.faltaAceite = true;
+    });
+    return out;
+  }
+  var bkPrevDados = null;
+  function mesAnterior() { var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2); }
+  function contarBkPrev() {
+    var r = escolhasBk($('bkPrevTab'), bkPrevDados ? bkPrevDados.bk : []), n = r.escolhas.length;
+    $('bkGravar').disabled = !n || r.faltaAceite;
+    $('bkGravar').lastChild.textContent = n === 1 ? 'Gravar B&K de 1 operadora · K ' + fmt2(r.escolhas[0].k) + ' / L ' + fmt2(r.escolhas[0].l) : n ? 'Gravar B&K de ' + n + ' operadoras' : 'Gravar B&K';
+    $('bkPrevMsg').textContent = r.faltaAceite ? 'Marque "li e aceito" nos avisos (ou desmarque a operadora).' : '';
+  }
+  function fecharBkPrev(msg) { bkPrevDados = null; $('bkPrev').hidden = true; $('bkPrevTab').textContent = ''; if (msg !== undefined) $('bkMsg').textContent = msg; }
+  $('bkPrevFechar').addEventListener('click', function () { fecharBkPrev(); });
+  $('bkCalcular').addEventListener('click', function () {
+    var p = $('bkPeriodo').value || mesAnterior();
+    $('bkCalcular').disabled = true; fecharBkPrev('Calculando o B&K de ' + nomeMes(p) + '… lê o sistema e a pasta da automação no Drive.');
+    google.script.run
+      .withSuccessHandler(function (r) {
+        $('bkCalcular').disabled = false;
+        if (!r.ok) { $('bkMsg').textContent = 'Falha no cálculo: ' + r.erro; return; }
+        bkPrevDados = r; $('bkMsg').textContent = '';
+        $('bkPrevTit').textContent = 'Prévia do B&K · ' + nomeMes(r.periodo);
+        $('bkPrevTab').appendChild(tabelaBkPrevia(r.bk, 'mes', contarBkPrev));
+        $('bkPrev').hidden = false; contarBkPrev();
+      })
+      .withFailureHandler(function (e) { $('bkCalcular').disabled = false; $('bkMsg').textContent = 'Falha no cálculo: ' + e.message; })
+      .api_bkPrevia(p);
+  });
+  $('bkGravar').addEventListener('click', function () {
+    if (!bkPrevDados) return;
+    var r = escolhasBk($('bkPrevTab'), bkPrevDados.bk), per = bkPrevDados.periodo;
+    if (!r.escolhas.length || r.faltaAceite) return;
+    $('bkGravar').disabled = true; $('bkPrevMsg').textContent = 'Gravando… o cálculo é refeito para conferir os valores.';
+    google.script.run
+      .withSuccessHandler(function (g) {
+        if (!g.ok) { $('bkPrevMsg').textContent = 'Falha: ' + g.erro; contarBkPrev(); return; }
+        recarregarTudo();
+        fecharBkPrev((g.gravadas.length ? '✓ ' + g.gravadas.join(' · ') + '. ' : 'Nada gravado. ') + (g.puladas.length ? 'Pulada(s): ' + g.puladas.join(' · ') + '. ' : '') + (g.logs || []).join(' '));
+        $('bkPeriodo').value = per; carregarBKMantendoMsg();
+      })
+      .withFailureHandler(function (e) { $('bkPrevMsg').textContent = 'Falha: ' + e.message; contarBkPrev(); })
+      .api_bkGravar(per, r.escolhas, r.aceites);
+  });
+  /** Recarrega a tela sem apagar a mensagem do resultado da gravação. */
+  function carregarBKMantendoMsg() { var m = $('bkMsg').textContent; carregarBK(function () { $('bkMsg').textContent = m; }); }
   $('bkPeriodo').addEventListener('change', function () { bkSel = ''; desenharBKPagina(); });
-  function carregarBK() {
+  function carregarBK(depois) {
     $('bkMsg').textContent = 'Lendo a aba BillKeep…'; $('bkAtualizar').disabled = true;
     google.script.run
       .withSuccessHandler(function (r) {
@@ -2185,6 +2307,7 @@
         r.registros.forEach(function (x) { per[x.periodo] = 1; });
         r.pendentes.forEach(function (x) { per[x.periodo] = 1; });
         r.controle.forEach(function (x) { per[x.periodo] = 1; });
+        per[mesAnterior()] = 1;   // o mês que acabou de fechar sempre aparece, para o "Calcular B&K do mês"
         var lista = Object.keys(per).sort().reverse(), sel = $('bkPeriodo'), atual = sel.value;
         sel.textContent = '';
         lista.forEach(function (p) { sel.appendChild(el('option', { value: p, text: nomeMes(p) })); });
@@ -2194,6 +2317,7 @@
         sel.value = lista.indexOf(atual) !== -1 ? atual : (comValor || lista[0] || '');
         if (!lista.length) $('bkMsg').textContent = 'Nenhum Bill & Keep encontrado: a aba BillKeep do sistema está vazia e as colunas Bill & Keep do Controle não têm valores.';
         desenharBKPagina();
+        if (typeof depois === 'function') depois();
       })
       .withFailureHandler(function (e) { $('bkAtualizar').disabled = false; $('bkMsg').textContent = 'Falha ao ler: ' + e.message; })
       .api_bk();
