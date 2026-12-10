@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.10.1)
+# Sistema de execução DETRAF (v0.11.0)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,17 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.11.0 — Busca do e-mail grava no sistema (igual à Nova conferência)
+- Objetivo (Rodrigo, 10/12): usar só o sistema para as buscas; a automação da planilha (`automacao-planilha/ValorCredor.gs`) deixa de ser usada. Esboço v15.
+- Prévia (`api_autoBuscar` → `Auto_previa`): cada arquivo CSV achado (o anexo como chegou: ZIP inteiro ou CSV antes de tirar o milhar; ou o arquivo da pasta `AUTO_PASTA_CSV`) passa por `Api_analisar`, a mesma conferência do upload. Status por linha: Pronto para aprovar, Só coluna I, Já no sistema (hash já aprovado), Já preenchida, Não encontrado, Erro.
+- Aprovar (`api_autoAprovar`): refaz a busca e a conferência; grava **um lote por arquivo** com `Api_gravarAnalise` (extraída de `api_aprovar`, mesma ordem: lançamento → detalhe → Controle I/F → Devedor → B&K → original no Drive → Log `AUTO_APROVAR`). Lote `AUTO-AAAAMMDD-HHMMSS-NN`, estorno normal.
+- Coluna I já com o mesmo valor do arquivo: cria o lançamento sem mexer na planilha. Valor diferente: não troca (Já preenchida); para trocar, Nova conferência.
+- Linha só com resumo RTF: grava só colunas I e F, depois do "li e aceito" (decidido 10/12).
+- Avisos da conferência pedem "li e aceito" por arquivo (botão "Li e aceito todos os avisos"). Erros bloqueiam.
+- Tempo: para entre um arquivo e outro aos 4,5 min e a tela mostra "Continuar"; reaprovar não duplica (hash).
+- B&K: sai da conferência de cada arquivo SMP → SMP (lado brisanet = o próprio arquivo). O bloco separado "B&K junto" da v0.10.0 saiu da busca; o botão "Calcular B&K do mês" continua.
+- Removidos: `api_autoGravar`, `Auto_bkPrevia`, `Auto_extrairCsvBK`.
 
 ## v0.10.1 — Busca dos DETRAF SMP → SMP (LOCAL) e SURF SMS
 - Causa: o mapa de assuntos tinha "CLARO SA LOCAL" e "TIM SA LOCAL" (como no nome do CSV), mas o assunto real é "DETRAF BRISANET MOVEL - CLARO LOCAL - NOVEMBRO/ 2026", sem "SA". A consulta `subject:(SA)` e a comparação do assunto falhavam. VIVO funcionava porque o nome não tem "SA".

@@ -97,4 +97,31 @@ t('prévia: anexo de um e-mail serve para outra linha (como a planilha, que salv
   assert.ok(/detraf@empresa devolveu 1 conversa/.test(r[2].motivo) && /Outro assunto/.test(r[2].motivo), r[2].motivo);
   assert.deepStrictEqual(vm.runInContext("Auto_simular('202611', {4:true}, true)", ctx).map(x => [x.linha, x.valor, x._novos.length]).join(), "4,50,1");
 });
+t('v0.11.0: um lote por arquivo; RTF vira só coluna I; status do lote vem da conferência', () => {
+  const ctx = vm.createContext({ console }); vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Automacao.gs'), 'utf8'), ctx);
+  ctx.CTRL_COL_I = 9; ctx.Modelo_centavosParaReais = c => c / 100; ctx.Calculo_tituloBloco = g => g.chave;
+  const up = n => ({ nome: n, blob: {} });
+  ctx.linhas = [
+    { linha: 10, status: 'PREENCHER', fonte: 'CSV', _ups: [up('A.csv')] }, { linha: 11, status: 'PREENCHER', fonte: 'CSV', _ups: [up('A.csv')] },
+    { linha: 12, status: 'JA_PREENCHIDA', fonte: 'CSV', _ups: [up('B.zip')] }, { linha: 13, status: 'PREENCHER', fonte: 'RTF' },
+    { linha: 14, status: 'JA_PREENCHIDA', fonte: 'RTF' }, { linha: 15, status: 'NAO_ACHOU' }];
+  const gl = vm.runInContext('Auto_gruposLote(linhas)', ctx);
+  assert.deepStrictEqual(Array.from(gl.ordem), ['A.csv', 'B.zip']);
+  assert.deepStrictEqual(Array.from(gl.grupos['A.csv'].linhas), [10, 11]);
+  assert.deepStrictEqual(ctx.linhas.map(l => l.status), ['PREENCHER', 'PREENCHER', 'JA_PREENCHIDA', 'SO_COLUNA_I', 'JA_PREENCHIDA', 'NAO_ACHOU']);
+  const r = (o) => Object.assign({ leituras: [{ registros: [{ valorCentavos: 1000 }, { valorCentavos: 550 }], rejeitadas: [], totalDeclaradoCentavos: null }],
+    agrupado: { grupos: [{ chave: 'G', totalCentavos: 1550 }] }, bk: [], validacao: { erros: [], avisos: [] }, plano: { operacoes: [] } }, o);
+  const res = rr => { const tela = {}; ctx.rr = rr; ctx.tela = tela; vm.runInContext('Auto_resumoLote(tela, rr)', ctx); return tela; };
+  let t1 = res(r({ plano: { operacoes: [{ col: 9, acao: 'ESCREVER', atual: 0, novo: 15.5, rotulo: 'I10' }] } }));
+  assert.strictEqual(t1.status, 'PRONTO'); assert.strictEqual(t1.total, 15.5); assert.strictEqual(t1.linhasArquivo, 2); assert.strictEqual(t1.grava.length, 1);
+  assert.strictEqual(res(r({ validacao: { erros: [], avisos: [{ id: 'SEM_TOTAL_DECLARADO', mensagem: 'x' }] } })).status, 'AVISO');
+  assert.strictEqual(res(r({ validacao: { erros: [{ codigo: 'ARQUIVO_JA_APROVADO', mensagem: 'já' }], avisos: [] } })).status, 'JA_NO_SISTEMA');
+  assert.strictEqual(res(r({ validacao: { erros: [{ codigo: 'TOTAL_DIVERGENTE', mensagem: 'dif' }], avisos: [] } })).status, 'ERRO');
+  // coluna I preenchida com valor diferente: a busca não troca (regra de 09/12)
+  const t4 = res(r({ plano: { operacoes: [{ col: 9, acao: 'SOBRESCREVER', atual: 700, novo: 15.5, rotulo: 'I12' }] } }));
+  assert.strictEqual(t4.status, 'JA_PREENCHIDA'); assert.ok(/não troca/.test(t4.motivo));
+  // coluna I igual: cria o lançamento sem mexer na planilha (decisão de 10/12)
+  const t5 = res(r({ plano: { operacoes: [{ col: 9, acao: 'IGUAL', atual: 15.5, novo: 15.5, rotulo: 'I12' }] } }));
+  assert.strictEqual(t5.status, 'PRONTO'); assert.strictEqual(t5.grava.length, 0); assert.deepStrictEqual(Array.from(t5.iguais), ['I12']);
+});
 console.log(`\n${ok} testes da automação passaram`);

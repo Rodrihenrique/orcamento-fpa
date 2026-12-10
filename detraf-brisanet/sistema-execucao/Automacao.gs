@@ -1,8 +1,11 @@
 // ==============================================================================
 // AUTOMAÇÃO DA COLUNA I (Detraf Brisanet) PELO E-MAIL
-// Mesma lógica de detraf-brisanet/automacao-planilha/ValorCredor.gs (atualizarDetrafPlanilha),
-// trazida para o sistema com PRÉVIA: a busca não grava nada; a coluna I só é escrita depois da
-// aprovação do usuário (api_autoGravar), sob lock e com Log.
+// Mesma busca de detraf-brisanet/automacao-planilha/ValorCredor.gs (atualizarDetrafPlanilha),
+// trazida para o sistema com PRÉVIA: a busca não grava nada.
+// v0.11.0 (10/12/2026): cada arquivo CSV achado passa pela mesma conferência do upload (Api_analisar) e,
+// aprovado (api_autoAprovar), é gravado como na Nova conferência (Api_gravarAnalise): um lote por arquivo,
+// lançamento + detalhe + Controle I/F + Devedor + B&K + original no Drive + Log. Linha que só tem resumo RTF
+// grava só a coluna I (e F), depois do "li e aceito".
 // Diferenças em relação à automação da planilha (decididas com o Rodrigo em 09/12/2026):
 //  - só preenche célula em BRANCO (R$ 0,00 digitado é valor real); linha já preenchida vira aviso;
 //  - roda para UM período (não varre a planilha inteira);
@@ -212,7 +215,7 @@ function Auto_arquivosDrive(pastas, mesCod) {
     while (it.hasNext()) {
       var f = it.next(), nome = f.getName();
       if (f.isTrashed() || !Auto_testarMes(nome, mesCod) || Auto_tipoArquivo(nome) !== t) continue;
-      out.push({ nome: nome, tipo: t, origem: 'Drive', texto: t === 'XLS' ? '' : Auto_decodificar(f.getBlob()) });
+      out.push({ nome: nome, tipo: t, origem: 'Drive', id: f.getId(), texto: t === 'XLS' ? '' : Auto_decodificar(f.getBlob()) });
     }
   });
   return out;
@@ -235,12 +238,14 @@ function Auto_anexosEmail(regra, mesCod, cache) {
       msgs[m].getAttachments().forEach(function (an) {
         var nome = an.getName().toUpperCase();
         if (nome.indexOf('NF') === 0 || /\.PDF$/.test(nome)) return;
+        // upload = o anexo como chegou (ZIP inteiro, ou o CSV antes de tirar o milhar): é o que a conferência lê e o que vai para o Drive.
+        var upload = { nome: an.getName(), blob: an.copyBlob() };
         var blobs = /\.ZIP$/.test(nome) ? Utilities.unzip(an) : [an.copyBlob()];
         blobs.forEach(function (b) {
           var tipo = Auto_tipoArquivo(b.getName()); if (!tipo) return;
           var texto = tipo === 'XLS' ? '' : Auto_decodificar(b);
           if (tipo === 'CSV') { var h = Auto_higienizarCsv(texto); if (h.alterou) { texto = h.texto; b = Utilities.newBlob(texto, 'text/csv', b.getName()); } }
-          arqs.push({ nome: b.getName(), tipo: tipo, origem: 'E-mail', texto: texto, blob: b });
+          arqs.push({ nome: b.getName(), tipo: tipo, origem: 'E-mail', texto: texto, blob: b, upload: upload });
         });
       });
       res = { email: { assunto: assunto, data: Utilities.formatDate(msgs[m].getDate(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') }, arquivos: arqs };
@@ -308,14 +313,108 @@ function Auto_simular(periodo, soLinhas, guardarBlobs) {
         item.status = item.vazia ? 'PREENCHER' : 'JA_PREENCHIDA';
         if (!item.vazia) item.motivo = 'A célula já estava preenchida com ' + Auto_brl(item.atual) + (Math.abs(item.atual - achado.valor) < 0.005 ? ' (igual ao e-mail).' : '. O e-mail traz ' + Auto_brl(achado.valor) + '. Não será alterada.');
         if (guardarBlobs) item._novos = pool.filter(function (a) { return achado.arquivos.indexOf(a.nome) !== -1 || a.tipo === 'RTF'; });
-        // SMP → SMP de operadora com B&K: guarda os CSVs (em memória) para a prévia do B&K. Sai antes de ir para a tela.
-        if (item.tipoBrisa === 'SMP' && item.tipoRel === 'SMP' && Config_regrasBK()[item.operadora] && achado.fonte === 'CSV')
-          item._csv = todos.filter(function (a) { return a.tipo === 'CSV' && achado.arquivos.indexOf(a.nome) !== -1; })
-            .map(function (a) { return { nome: a.nome, texto: a.texto, hash: a.blob ? Entrada_hash(a.blob.getBytes()) : '' }; });
+        if (achado.fonte === 'CSV') item._ups = Auto_uploadsDaLinha(achado.arquivos, todos);
       }
     } catch (e) { item.status = 'ERRO'; item.motivo = e.message; }
   });
   return linhas.filter(function (l) { return l._quer; }).map(function (l) { delete l._regra; delete l._quer; return l; });
+}
+
+/** Arquivos originais (upload) de uma linha: o anexo do e-mail (ZIP inteiro quando veio em ZIP) ou o arquivo da pasta do Drive. */
+function Auto_uploadsDaLinha(nomes, todos) {
+  var out = [], vistos = {};
+  (nomes || []).forEach(function (nome) {
+    var a = todos.filter(function (x) { return x.nome === nome; })[0];
+    if (!a) return;
+    var up = a.upload || (a.id ? { nome: a.nome, id: a.id } : null);
+    if (!up || vistos[up.nome]) return;
+    vistos[up.nome] = true; out.push(up);
+  });
+  return out;
+}
+
+// ---- Conferência de cada arquivo (mesma da Nova conferência) -------------------------
+
+var AUTO_LIMITE_MS = 270000;   // 4,5 min: para entre um arquivo e outro antes do limite de 6 min do Apps Script
+
+/** Agrupa as linhas por arquivo (lote). Linha sem CSV que ia ser preenchida vira SO_COLUNA_I. Devolve { grupos: {chave: {chave, ups, linhas}}, ordem }. */
+function Auto_gruposLote(linhas) {
+  var grupos = {}, ordem = [];
+  linhas.forEach(function (l) {
+    if (l.status !== 'PREENCHER' && l.status !== 'JA_PREENCHIDA') return;
+    if (l.fonte === 'CSV' && l._ups && l._ups.length) {
+      var k = l._ups.map(function (u) { return u.nome; }).sort().join(' + ');
+      l.lote = k;
+      if (!grupos[k]) { grupos[k] = { chave: k, ups: l._ups, linhas: [] }; ordem.push(k); }
+      grupos[k].linhas.push(l.linha);
+    } else if (l.status === 'PREENCHER') {
+      l.status = 'SO_COLUNA_I';
+      l.motivo = l.fonte === 'RTF' ? 'Só o resumo (RTF), sem linhas: não dá para conferir por EOT nem virar lançamento. Grava só as colunas I e F, depois do "li e aceito".'
+        : 'Arquivo sem linhas legíveis no servidor (' + l.fonte + '). Grava só as colunas I e F, depois do "li e aceito".';
+    }
+  });
+  return { grupos: grupos, ordem: ordem };
+}
+
+/** Lê o original de um upload (anexo em memória ou arquivo do Drive). */
+function Auto_blobUpload(up) { return up.blob || DriveApp.getFileById(up.id).getBlob(); }
+
+/** Roda a conferência do upload (Api_analisar). Devolve { tela, r }: tela = resumo para a prévia; r = análise para gravar. */
+function Auto_analisarLote(periodo, g) {
+  var tela = { chave: g.chave, arquivos: g.ups.map(function (u) { return u.nome; }), linhas: g.linhas };
+  var r = null;
+  try {
+    r = Api_analisar({ periodoEsperado: periodo, arquivos: g.ups.map(function (u) {
+      return { nome: u.nome, base64: Utilities.base64Encode(Auto_blobUpload(u).getBytes()) };
+    }) });
+    Auto_resumoLote(tela, r);
+  } catch (e) { tela.status = 'ERRO'; tela.erros = ['Falha na conferência: ' + e.message]; tela.avisos = []; }
+  return { tela: tela, r: r };
+}
+
+/** Resumo da conferência e status do lote: PRONTO, AVISO, JA_NO_SISTEMA, JA_PREENCHIDA (a busca não troca coluna I preenchida) ou ERRO. */
+function Auto_resumoLote(tela, r) {
+  var soma = 0, n = 0, rej = 0, decl = null;
+  r.leituras.forEach(function (l) {
+    (l.registros || []).forEach(function (x) { soma += x.valorCentavos; n++; });
+    rej += (l.rejeitadas || []).length;
+    if (r.leituras.length === 1 && l.totalDeclaradoCentavos !== null && l.totalDeclaradoCentavos !== undefined) decl = Modelo_centavosParaReais(l.totalDeclaradoCentavos);
+  });
+  tela.linhasArquivo = n; tela.rejeitadas = rej; tela.total = Modelo_centavosParaReais(soma); tela.totalDeclarado = decl;
+  tela.grupos = r.agrupado.grupos.map(function (g) { return { bloco: Calculo_tituloBloco(g), total: Modelo_centavosParaReais(g.totalCentavos) }; });
+  tela.bk = (r.bk || []).map(function (b) { return { operadora: b.operadora, status: b.status, falta: b.falta || '', k: b.calc ? b.calc.k : null, l: b.calc ? b.calc.l : null }; });
+  var erros = r.validacao.erros, ja = erros.filter(function (e) { return e.codigo === 'ARQUIVO_JA_APROVADO'; });
+  var ops = r.plano ? r.plano.operacoes : [];
+  tela.grava = ops.filter(function (o) { return o.acao !== 'IGUAL'; }).map(function (o) { return o.rotulo + ': ' + Auto_brl(o.atual) + ' → ' + Auto_brl(o.novo); });
+  tela.iguais = ops.filter(function (o) { return o.acao === 'IGUAL'; }).map(function (o) { return o.rotulo; });
+  var trocaI = ops.filter(function (o) { return o.acao === 'SOBRESCREVER' && o.col === CTRL_COL_I; });
+  tela.avisos = []; tela.erros = [];
+  if (ja.length) { tela.status = 'JA_NO_SISTEMA'; tela.motivo = ja[0].mensagem; return; }
+  if (erros.length) { tela.status = 'ERRO'; tela.erros = erros.map(function (e) { return e.mensagem; }); return; }
+  if (trocaI.length) {
+    tela.status = 'JA_PREENCHIDA';
+    tela.motivo = trocaI.map(function (o) { return 'Controle ' + o.rotulo + ' já tem ' + Auto_brl(o.atual) + '; o arquivo traz ' + Auto_brl(o.novo) + '.'; }).join(' ') +
+      ' A busca não troca valor já preenchido. Para trocar, suba o arquivo na Nova conferência.';
+    return;
+  }
+  tela.avisos = r.validacao.avisos.map(function (a) { return { id: a.id, mensagem: a.mensagem }; });
+  tela.status = tela.avisos.length ? 'AVISO' : 'PRONTO';
+}
+
+/** Prévia completa: linhas + um lote por arquivo, com a conferência. As linhas ganham o status do lote. Não grava. */
+function Auto_previa(periodo) {
+  var linhas = Auto_simular(periodo), gl = Auto_gruposLote(linhas), lotes = [], porChave = {};
+  gl.ordem.forEach(function (k) { var a = Auto_analisarLote(periodo, gl.grupos[k]); lotes.push(a.tela); porChave[k] = a.tela; });
+  linhas.forEach(function (l) {
+    delete l._ups; delete l._novos;
+    if (!l.lote) return;
+    var t = porChave[l.lote];
+    l.status = t.status === 'PRONTO' || t.status === 'AVISO' ? 'APROVAR' : t.status;
+    if (t.status === 'ERRO') l.motivo = t.erros.join(' | ');
+    else if (t.motivo) l.motivo = t.motivo;
+    else if (l.status === 'APROVAR') delete l.motivo;
+  });
+  return { linhas: linhas, lotes: lotes };
 }
 
 /**
@@ -342,46 +441,14 @@ function api_autoBuscar(periodo) {
     if (!/^\d{6}$/.test(periodo)) return { ok: false, erro: 'Informe o período no formato AAAAMM.' };
     var mesNovo = Auto_mesNovo(periodo);
     if (mesNovo) return { ok: true, periodo: periodo, conta: Auto_conta(), linhas: [], mesNovo: mesNovo };
-    var linhas = Auto_simular(periodo);
-    var bk = [], csvBK = Auto_extrairCsvBK(linhas);
-    try { bk = Auto_bkPrevia(periodo, csvBK, linhas); }
-    catch (e) { bk = [{ erroGeral: 'Bill & Keep não calculado: ' + e.message }]; }
-    var cont = {}; linhas.forEach(function (l) { cont[l.status] = (cont[l.status] || 0) + 1; });
-    Log_registrar('AUTO_BUSCAR', '', [], [], 'OK', periodo + ': ' + JSON.stringify(cont) + (bk.length ? ' · B&K: ' + bk.map(function (b) { return b.operadora + ' ' + (b.status || 'erro'); }).join(', ') : ''));
-    return { ok: true, periodo: periodo, conta: Auto_conta(), linhas: linhas, bk: bk };
+    var pv = Auto_previa(periodo);
+    var cont = {}; pv.linhas.forEach(function (l) { cont[l.status] = (cont[l.status] || 0) + 1; });
+    Log_registrar('AUTO_BUSCAR', '', pv.lotes.map(function (t) { return t.chave; }), [], 'OK', periodo + ': ' + JSON.stringify(cont) + ' · ' + pv.lotes.length + ' arquivo(s) conferido(s)');
+    return { ok: true, periodo: periodo, conta: Auto_conta(), linhas: pv.linhas, lotes: pv.lotes };
   } catch (e) {
     Log_registrar('AUTO_BUSCAR', '', [], [], 'ERRO', e.message);
     return { ok: false, erro: e.message };
   }
-}
-
-// ---- Bill & Keep junto da busca ------------------------------------------------------
-
-/** Tira os CSVs das linhas (não vão para a tela) e devolve { OP: arquivos, ... } e a linha do Controle de cada OP. */
-function Auto_extrairCsvBK(linhas) {
-  var extras = {}, linhaPorOp = {};
-  linhas.forEach(function (l) {
-    if (l._csv) { extras[l.operadora] = l._csv; linhaPorOp[l.operadora] = l.linha; }
-    delete l._csv;
-  });
-  return { extras: extras, linhaPorOp: linhaPorOp };
-}
-
-/** Prévia do B&K das operadoras cuja linha SMP → SMP foi achada na busca (preenchida agora ou já preenchida). x = Auto_extrairCsvBK. Não grava. */
-function Auto_bkPrevia(periodo, x, linhas) {
-  var ops = Object.keys(x.extras);
-  if (!ops.length) return [];
-  var bks = BKM_calcular(periodo, ops, x.extras), plano = BKM_plano(bks), porLinha = {};
-  (linhas || []).forEach(function (l) { porLinha[l.linha] = l; });
-  return bks.map(function (b) {
-    var t = BKM_tela(b, plano.porOp[b.operadora]), li = porLinha[x.linhaPorOp[b.operadora]];
-    t.linha = x.linhaPorOp[b.operadora]; delete t.linhas;
-    // Coluna I ainda em branco, mas esta mesma busca vai preenchê-la com a soma do arquivo: não é aviso agora.
-    // Na gravação o aviso é refeito depois da coluna I; se ela não tiver sido gravada, o B&K para pedindo o "li e aceito".
-    if (t.avisos && li && li.status === 'PREENCHER' && b.totalArquivoBrisa !== null && Math.abs(li.valor - b.totalArquivoBrisa) < 0.005)
-      t.avisos = t.avisos.filter(function (a) { return a.id.indexOf('BK_COLUNA_I:') !== 0; });
-    return t;
-  });
 }
 
 // ---- Mês que ainda não existe no Controle ------------------------------------------
@@ -429,47 +496,63 @@ function api_autoCriarMes(periodo) {
 }
 
 /**
- * Grava na coluna I as linhas aprovadas: [{linha, valor}] (valor da prévia).
- * Refaz a busca dessas linhas; só grava se a célula continua em branco e o valor é o mesmo da prévia.
- * Os anexos usados vão para as pastas do Drive (sem duplicar pelo nome), como na automação da planilha.
+ * Aprova o que foi marcado na prévia. lotes = [{chave, total, aceito}] (um lote por arquivo); colunaI = [{linha, valor, aceito}] (linhas só com RTF).
+ * Refaz a busca e a conferência de cada arquivo; só grava se nada mudou desde a prévia (total igual, sem erro, coluna I não seria trocada)
+ * e se os avisos foram aceitos. Cada arquivo é gravado como na Nova conferência (Api_gravarAnalise), com lote próprio.
+ * Para antes do limite de tempo e devolve os que faltam em `restantes` (a tela oferece "Continuar"). Reaprovar não duplica (hash).
  */
-function api_autoGravar(periodo, aprovadas, bkEscolhas, bkAceites) {
-  var lock = LockService.getScriptLock(), temLock = false;
+function api_autoAprovar(periodo, lotes, colunaI) {
+  var lock = LockService.getScriptLock(), temLock = false, inicio = Date.now();
   try {
-    Api_exigirAutorizado();
+    var email = Api_exigirAutorizado();
+    periodo = String(periodo || '');
+    lotes = lotes || []; colunaI = colunaI || [];
+    if (!lotes.length && !colunaI.length) return { ok: false, erro: 'Nada marcado.' };
     if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' };
     temLock = true;
-    var quer = {}, prev = {};
-    (aprovadas || []).forEach(function (a) { quer[a.linha] = true; prev[a.linha] = Number(a.valor); });
-    (bkEscolhas || []).forEach(function (b) { if (b.linha) quer[b.linha] = true; });   // a linha SMP → SMP traz os CSVs do B&K
-    if (!Object.keys(quer).length) return { ok: false, erro: 'Nenhuma linha marcada.' };
-    var linhas = Auto_simular(String(periodo), quer, true), aba = Persist_controle().getSheetByName(Config_obter('ABA_CONTROLE'));
-    var csvBK = Auto_extrairCsvBK(linhas);
-    var pastas = Auto_pastas(), gravadas = [], puladas = [], arquivos = [];
-    linhas.forEach(function (l) {
-      var rot = l.operadora + ' ' + l.tipoBrisa + ' → ' + l.tipoRel + ' (linha ' + l.linha + ')';
-      if (!prev.hasOwnProperty(l.linha)) return;   // linha só veio pelo B&K: a coluna I dela não foi marcada
-      if (l.status !== 'PREENCHER') { puladas.push(rot + ': ' + (l.motivo || l.status)); return; }
-      if (Math.abs(l.valor - prev[l.linha]) >= 0.005) { puladas.push(rot + ': o valor mudou desde a prévia (' + prev[l.linha].toFixed(2) + ' → ' + l.valor.toFixed(2) + '). Busque de novo.'); return; }
-      (l._novos || []).forEach(function (a) {
-        var pasta = pastas[a.tipo], it = pasta.getFilesByName(a.nome), existe = false;
-        while (it.hasNext()) if (!it.next().isTrashed()) { existe = true; break; }
-        if (!existe) { pasta.createFile(a.blob); arquivos.push(a.nome); }
+    var linhas = Auto_simular(periodo, null, true), gl = Auto_gruposLote(linhas);
+    var gravadas = [], puladas = [], restantes = [], arquivos = [];
+    var base = 'AUTO-' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMdd-HHmmss');
+
+    // 1) Linhas só com RTF: colunas I e F (F = data da aprovação), depois do "li e aceito".
+    if (colunaI.length) {
+      var aba = Persist_controle().getSheetByName(Config_obter('ABA_CONTROLE')), pastas = Auto_pastas();
+      colunaI.forEach(function (c) {
+        var l = linhas.filter(function (x) { return x.linha === c.linha; })[0];
+        var rot = l ? l.operadora + ' ' + l.tipoBrisa + ' → ' + l.tipoRel + ' (linha ' + l.linha + ')' : 'linha ' + c.linha;
+        if (!l || l.status !== 'SO_COLUNA_I') { puladas.push(rot + ': ' + (l ? l.motivo || l.status : 'não está mais na busca')); return; }
+        if (!c.aceito) { puladas.push(rot + ': sem "li e aceito".'); return; }
+        if (Math.abs(l.valor - Number(c.valor)) >= 0.005) { puladas.push(rot + ': o valor mudou desde a prévia. Busque de novo.'); return; }
+        (l._novos || []).forEach(function (a) {
+          var pasta = pastas[a.tipo], it = pasta.getFilesByName(a.nome), existe = false;
+          while (it.hasNext()) if (!it.next().isTrashed()) { existe = true; break; }
+          if (!existe) { pasta.createFile(a.blob); arquivos.push(a.nome); }
+        });
+        aba.getRange(l.linha, CTRL_COL_I).setValue(l.valor);   // poucas células e não contíguas
+        aba.getRange(l.linha, CTRL_COL_F).setValue(new Date());
+        gravadas.push(rot + ': só coluna I = ' + l.valor.toFixed(2) + ' (' + l.fonte + ')');
       });
-      aba.getRange(l.linha, CTRL_COL_I).setValue(l.valor);   // poucas células e não contíguas (a linha de total tem fórmula)
-      gravadas.push(rot + ': ' + l.valor.toFixed(2) + ' (' + l.fonte + ')');
-    });
-    SpreadsheetApp.flush();
-    // B&K depois da coluna I (o aviso "soma do arquivo × coluna I" já enxerga o valor gravado agora).
-    var bkLogs = [];
-    if ((bkEscolhas || []).length) {
-      try {
-        var rb = Api_bkGravarEscolhas(String(periodo), bkEscolhas, bkAceites, csvBK.extras, 'BK-AUTO-' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMdd-HHmmss'));
-        gravadas = gravadas.concat(rb.gravadas); puladas = puladas.concat(rb.puladas); bkLogs = rb.logs;
-      } catch (e) { puladas.push('Bill & Keep NÃO gravado: ' + e.message); }
+      SpreadsheetApp.flush();
     }
-    Log_registrar('AUTO_PREENCHER', '', arquivos, [], gravadas.length ? 'GRAVADO' : 'NADA_GRAVADO', periodo + ' · ' + gravadas.concat(puladas.map(function (p) { return 'pulada ' + p; }), bkLogs).join(' | '));
-    return { ok: true, gravadas: gravadas, puladas: puladas, arquivosNovos: arquivos, bkLogs: bkLogs };
+
+    // 2) Um lote por arquivo, como na Nova conferência.
+    lotes.forEach(function (e, i) {
+      if (Date.now() - inicio > AUTO_LIMITE_MS) { restantes.push(e); return; }
+      var g = gl.grupos[e.chave];
+      if (!g) { puladas.push(e.chave + ': o arquivo não apareceu na busca de novo. Busque de novo.'); return; }
+      var a = Auto_analisarLote(periodo, g), t = a.tela;
+      if (t.status !== 'PRONTO' && t.status !== 'AVISO') { puladas.push(e.chave + ': ' + (t.motivo || (t.erros || []).join(' | ') || t.status)); return; }
+      if (Math.abs(t.total - Number(e.total)) >= 0.005) { puladas.push(e.chave + ': o total mudou desde a prévia (' + Number(e.total).toFixed(2) + ' → ' + t.total.toFixed(2) + '). Busque de novo.'); return; }
+      if (t.avisos.length && !e.aceito) { puladas.push(e.chave + ': ' + t.avisos.length + ' aviso(s) sem "li e aceito".'); return; }
+      try {
+        var res = Api_gravarAnalise(a.r, a.r.validacao.avisos.map(function (x) { return x.id; }), email, 'AUTO_APROVAR', { loteId: base + '-' + ('0' + (i + 1)).slice(-2) });
+        if (res.ok) gravadas.push(e.chave + ': lote ' + res.lote + ', ' + res.lancamentos + ' lançamento(s), total ' + res.total.toFixed(2) + '. ' + res.controle.join(' '));
+        else puladas.push(e.chave + ': ' + res.erro);
+      } catch (x) { puladas.push(e.chave + ': ' + x.message); }
+    });
+    Log_registrar('AUTO_PREENCHER', '', arquivos, [], gravadas.length ? 'GRAVADO' : 'NADA_GRAVADO', periodo + ' · ' + gravadas.concat(
+      puladas.map(function (p) { return 'pulada ' + p; }), restantes.map(function (r) { return 'falta ' + r.chave; })).join(' | '));
+    return { ok: true, gravadas: gravadas, puladas: puladas, restantes: restantes, arquivosNovos: arquivos };
   } catch (e) {
     Log_registrar('AUTO_PREENCHER', '', [], [], 'ERRO', e.message);
     return { ok: false, erro: e.message };
