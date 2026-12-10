@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.11.0)
+# Sistema de execução DETRAF (v0.11.1)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,13 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.11.1 — Busca do e-mail: visual limpo e mais rápida (esboço v16)
+- Teste do Rodrigo na v0.11.0 (202611): busca 76 s, aprovar 219 s; visual poluído; mensagem final grande; "total do arquivo NaN".
+- Tela: 1 linha por DETRAF (conferência em uma linha, detalhe ao clicar); avisos que se repetem nos CSVs (sem total declarado, linhas idênticas) aceitos numa faixa só; resultado em 2 linhas com "Ver o que foi gravado" recolhido.
+- Velocidade: memória da execução (`Memo_ligar`/`Memo_obter` em Persistencia.gs) lê Anexo 5, Controle, Lançamentos, detalhe do B&K e abas do Devedor uma vez na prévia e na conferência da aprovação; gravações usam leitura nova (`*SemMemo`). Aprovar pega o anexo pela mensagem achada (`Auto_blobRef`, sem nova busca no Gmail) e confere hash e total da prévia. `Api_gravarAnalises` grava todos os arquivos de uma vez (um lote por arquivo; Controle e Devedor uma vez só); `Api_gravarAnalise` (Nova conferência) passa por ela com 1 item.
+- Corrigido: total declarado NaN.
+- SURF: o Rodrigo corrigiu a célula D148 do Controle TESTE para SMP (Brisanet STFC × SURF SMP). Fazer o mesmo no Controle original na migração.
 
 ## v0.11.0 — Busca do e-mail grava no sistema (igual à Nova conferência)
 - Objetivo (Rodrigo, 10/12): usar só o sistema para as buscas; a automação da planilha (`automacao-planilha/ValorCredor.gs`) deixa de ser usada. Esboço v15.

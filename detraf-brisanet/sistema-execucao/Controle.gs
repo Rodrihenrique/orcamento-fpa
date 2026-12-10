@@ -34,7 +34,8 @@ function Controle_norm(s) {
 function Controle_a1(linha, col) { return String.fromCharCode(64 + col) + linha; }
 
 /** Lê A:L do Controle (valores) e as fórmulas de I:L e de F, de uma vez. */
-function Controle_ler() {
+function Controle_ler() { return Memo_obter('CONTROLE', Controle_lerSemMemo); }
+function Controle_lerSemMemo() {
   var aba = Persist_controle().getSheetByName(Config_obter('ABA_CONTROLE'));
   if (!aba) throw new Error("Aba '" + Config_obter('ABA_CONTROLE') + "' não existe na planilha de Controle.");
   var n = Math.max(aba.getLastRow() - CTRL_PRIM + 1, 1);
@@ -191,7 +192,7 @@ function Controle_modeloBloco(blocos, periodo) {
  */
 function Controle_criarBloco(periodo) {
   periodo = String(periodo);
-  var d = Controle_ler(), blocos = Controle_blocos(d);
+  var d = Controle_lerSemMemo(), blocos = Controle_blocos(d);
   if (blocos.some(function (b) { return b.periodo === periodo; })) return 'Controle: o mês ' + periodo + ' já existe (nada criado).';
   var m = Controle_modeloBloco(blocos, periodo);
   if (!m) throw new Error('Controle sem mês anterior a ' + periodo + ' para copiar.');
@@ -267,7 +268,7 @@ function Controle_aplicar(plano, dataAprovacao) {
  * valer o que o sistema gravou (alguém pode ter mexido depois). itens = lançamentos estornados.
  */
 function Controle_desfazer(itens, antes, depois) {
-  var d = Controle_ler(), periodos = {};
+  var d = Controle_lerSemMemo(), periodos = {};
   itens.forEach(function (i) { periodos[i.periodo] = true; });
   var daqui = function (lista) { return lista.filter(function (a) { return periodos[a.periodo]; }); };
   var A = Controle_somarCelulas(d, daqui(antes)).celulas, D = Controle_somarCelulas(d, daqui(depois)).celulas;
@@ -333,7 +334,7 @@ function Controle_planejarBK(d, bks, anteriores, criarBlocos) {
  * zero se o B&K deixou de ter os dois lados). Só altera a célula que ainda vale o que o sistema gravou.
  */
 function Controle_ajustarBK(periodo, op, antes, depois) {
-  var d = Controle_ler(), a = Controle_acharLinha(d, Controle_itemBK(periodo, op)), logs = [];
+  var d = Controle_lerSemMemo(), a = Controle_acharLinha(d, Controle_itemBK(periodo, op)), logs = [];
   if (a.idx === -1) return ['Controle: linha ' + op + ' SMP→SMP de ' + periodo + ' não encontrada; K/L não ajustados.'];
   var saida = Controle_saidaIL(d), mudou = false;
   [[CTRL_COL_K, antes.k, depois.k], [CTRL_COL_L, antes.l, depois.l]].forEach(function (x) {

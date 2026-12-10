@@ -27,6 +27,18 @@ var DET_LOTE_LINHAS = 5000;                                      // linhas por e
 var MESES_PT = ['JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
 
 /** Planilha ORIGINAL de Controle (só a aba de controle é tocada; nunca criamos abas nela). */
+// ---- Memória da execução ----------------------------------------------------------
+// A busca do e-mail confere vários arquivos numa execução só. Com a memória ligada, Anexo 5, Controle,
+// Lançamentos, detalhe do B&K e abas do Devedor são lidos uma vez. Desligar SEMPRE antes de gravar.
+var EXEC_MEMO = null;
+function Memo_ligar() { EXEC_MEMO = {}; }
+function Memo_desligar() { EXEC_MEMO = null; }
+function Memo_obter(chave, fn) {
+  if (!EXEC_MEMO) return fn();
+  if (!Object.prototype.hasOwnProperty.call(EXEC_MEMO, chave)) EXEC_MEMO[chave] = fn();
+  return EXEC_MEMO[chave];
+}
+
 function Persist_controle() { return SpreadsheetApp.openById(Config_obter('ID_PLANILHA_CONTROLE')); }
 /** Planilha do sistema: abas Lancamentos, Log e AAAAMM. Sem ID próprio, usa a do detalhe. */
 function Persist_sistema() { return SpreadsheetApp.openById(Config_obter('ID_PLANILHA_SISTEMA') || Config_obter('ID_PLANILHA_DETALHE')); }
@@ -53,7 +65,8 @@ function Persist_periodoAnterior(aaaamm) {
   return a + (m < 10 ? '0' : '') + m;
 }
 
-function Persist_lerLancamentos() {
+function Persist_lerLancamentos() { return Memo_obter('LANC', Persist_lerLancamentosSemMemo); }
+function Persist_lerLancamentosSemMemo() {
   var aba = Persist_aba(Config_obter('ABA_LANCAMENTOS'), LANC_CAB);
   return { aba: aba, dados: aba.getLastRow() > 1 ? aba.getRange(2, 1, aba.getLastRow() - 1, LANC_CAB.length).getValues() : [] };
 }
@@ -143,7 +156,7 @@ function Persist_pasta(pai, nome) {
  * Devolve { n, versaoPorChave:{chave:versão}, loteAnteriorPorChave:{chave:lote} }.
  */
 function Persist_gravarLote(loteId, grupos, hashes, nomesArquivos, parserId, usuario) {
-  var l = Persist_lerLancamentos(), aba = l.aba, existentes = l.dados, agora = new Date();
+  var l = Persist_lerLancamentosSemMemo(), aba = l.aba, existentes = l.dados, agora = new Date();
 
   var versaoPorChave = {}, loteAnteriorPorChave = {};
   existentes.forEach(function (r) {
@@ -272,7 +285,7 @@ function Persist_reativarAnteriores(dados, afetadas, loteId) {
  * A versão anterior de cada chave estornada volta a valer (ATIVO), e Controle/Devedor passam a refletir ela.
  */
 function Persist_estornarLote(loteId, motivo) {
-  var l = Persist_lerLancamentos(), dados = l.dados, afetadas = [];
+  var l = Persist_lerLancamentosSemMemo(), dados = l.dados, afetadas = [];
   var antes = dados.filter(function (r) { return r[LANC_COL.status] === 'ATIVO'; }).map(Persist_itemAtivo);
   dados.forEach(function (r) {
     if (r[LANC_COL.lote] === loteId && r[LANC_COL.status] === 'ATIVO') {
@@ -319,7 +332,8 @@ function Persist_lerBK() {
 }
 
 /** { 'AAAAMM|OP': {k, l} } dos B&K ATIVOS (o que o sistema gravou por último em K/L). */
-function Persist_bkAtivos() {
+function Persist_bkAtivos() { return Memo_obter('BK_ATIVOS', Persist_bkAtivosSemMemo); }
+function Persist_bkAtivosSemMemo() {
   var out = {};
   Persist_lerBK().dados.forEach(function (r) {
     if (r[BK_COL.status] === 'ATIVO') out[String(r[BK_COL.periodo]) + '|' + r[BK_COL.operadora]] = { k: Number(r[BK_COL.k]) || 0, l: Number(r[BK_COL.l]) || 0 };
@@ -361,9 +375,11 @@ function Persist_linhaBK(credora, devedora, cn, tarifa, minutos) {
 /** Linhas ATIVAS do detalhe do período, por título de bloco (só os títulos pedidos). Uma leitura. */
 function Persist_linhasDetalheBK(periodo, titulos) {
   var out = {}, quer = {}; (titulos || []).forEach(function (t) { quer[t] = true; out[t] = []; });
-  var aba = Persist_detalhe().getSheetByName(String(periodo));
-  if (!aba || aba.getLastRow() < 2) return out;
-  aba.getRange(2, 1, aba.getLastRow() - 1, DET_CAB.length).getValues().forEach(function (r) {
+  var vals = Memo_obter('DET_BK:' + periodo, function () {
+    var aba = Persist_detalhe().getSheetByName(String(periodo));
+    return !aba || aba.getLastRow() < 2 ? [] : aba.getRange(2, 1, aba.getLastRow() - 1, DET_CAB.length).getValues();
+  });
+  vals.forEach(function (r) {
     if (r[DET_COL.STATUS] === 'ATIVO' && quer[r[DET_COL.BLOCO]]) out[r[DET_COL.BLOCO]].push(Persist_linhaBK(r[0], r[1], r[15], r[10], r[9]));
   });
   return out;
@@ -436,7 +452,8 @@ function Persist_bkAposEstorno(itens, loteId, motivo) {
 
 // ---- Mapa EOT (Anexo 5) -------------------------------------------------------
 // Mesmas colunas lidas pelo Auditor: A=EOT, B=operadora, E=tipo, G=área, M=UF.
-function Eot_carregarMapa() {
+function Eot_carregarMapa() { return Memo_obter('EOT', Eot_carregarMapaSemMemo); }
+function Eot_carregarMapaSemMemo() {
   var cache = CacheService.getScriptCache();
   var salvo = cache.get('MAPA_EOT');
   if (salvo) return JSON.parse(salvo);

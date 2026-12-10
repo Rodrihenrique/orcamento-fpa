@@ -73,7 +73,7 @@ function Api_analisar(payload) {
     }
     // Mês novo no Devedor: a aba é criada na aprovação, copiando a do mês anterior.
     try {
-      var nomesDev = Devedor_planilha().getSheets().map(function (s) { return s.getName(); });
+      var nomesDev = Memo_obter('DEV_NOMES', function () { return Devedor_planilha().getSheets().map(function (s) { return s.getName(); }); });
       Api_periodosDoLote(agrupado).forEach(function (p) {
         if (nomesDev.indexOf(p) !== -1) return;
         var mod = Devedor_abaModelo(nomesDev, p);
@@ -220,70 +220,98 @@ function api_aprovar(payload) {
 }
 
 /**
- * Grava uma análise já feita (Api_analisar), na ordem da aprovação: Lancamentos → detalhe → Controle → Devedor → B&K → original no Drive → Log.
- * Quem chama segura o lock. aceites = ids dos avisos aceitos. Usado pela Nova conferência e pela busca do e-mail (um lote por arquivo).
- * opcoes.loteId (opcional): id do lote, para a busca não repetir o id quando grava vários arquivos no mesmo segundo.
+ * Grava uma análise já feita (Api_analisar). Quem chama segura o lock. Usado pela Nova conferência.
+ * Mesmo resultado de antes: { ok, lote, lancamentos, linhasDetalhe, total, controle, devedor } ou { ok:false, erro }.
  */
 function Api_gravarAnalise(r, aceites, email, acaoLog, opcoes) {
-  var nomes = r.uploads.map(function (a) { return a.nome; });
-  var hashes = r.uploads.map(function (a) { return a.hash; });
+  var res = Api_gravarAnalises([{ r: r, aceites: aceites, loteId: opcoes && opcoes.loteId }], email, acaoLog);
+  if (!res.ok) return res;
+  var it = res.itens[0];
+  return { ok: true, lote: it.lote, lancamentos: it.lancamentos, linhasDetalhe: it.linhasDetalhe, total: it.total, controle: res.controle, devedor: res.devedor };
+}
 
-  if (!r.validacao.podeAprovar) {
-    Log_registrar(acaoLog, '', nomes, hashes, 'RECUSADO', 'Erros bloqueantes');
-    return { ok: false, erro: 'Há erros bloqueantes. Corrija e confira de novo.' };
+/**
+ * Grava várias análises (um lote por análise) de uma vez, na ordem da aprovação:
+ * Lancamentos → detalhe (por lote) → Controle (uma leitura e uma gravação para todos) → Devedor (uma vez) → B&K → originais no Drive → Log (por lote).
+ * itens = [{ r, aceites, loteId? }]. Quem chama segura o lock. Se algum item tiver erro ou aviso sem aceite, nada é gravado.
+ * Devolve { ok, itens: [{lote, lancamentos, linhasDetalhe, total, nomes, blocos}], controle, devedor } ou { ok:false, erro }.
+ */
+function Api_gravarAnalises(itens, email, acaoLog) {
+  Memo_desligar();   // daqui em diante tudo é lido de novo, do jeito que está agora
+  var carimbo = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMdd-HHmmss'), aceitesTodos = [];
+  for (var i = 0; i < itens.length; i++) {
+    var it = itens[i], r = it.r;
+    it.nomes = r.uploads.map(function (a) { return a.nome; });
+    it.hashes = r.uploads.map(function (a) { return a.hash; });
+    if (!r.validacao.podeAprovar) {
+      Log_registrar(acaoLog, '', it.nomes, it.hashes, 'RECUSADO', 'Erros bloqueantes');
+      return { ok: false, erro: (itens.length > 1 ? it.nomes.join(', ') + ': ' : '') + 'Há erros bloqueantes. Corrija e confira de novo.' };
+    }
+    var aceites = it.aceites || [];
+    var pendentes = r.validacao.avisos.filter(function (a) { return aceites.indexOf(a.id) === -1; });
+    if (pendentes.length) return { ok: false, erro: (itens.length > 1 ? it.nomes.join(', ') + ': ' : '') + pendentes.length + ' aviso(s) sem "li e aceito".' };
+    // Última conferência: soma dos grupos = soma das linhas.
+    var somaLinhas = 0; r.leituras.forEach(function (l) { l.registros.forEach(function (x) { somaLinhas += x.valorCentavos; }); });
+    it.somaGrupos = r.agrupado.grupos.reduce(function (s, g) { return s + g.totalCentavos; }, 0);
+    if (somaLinhas !== it.somaGrupos) throw new Error(it.nomes.join(', ') + ': soma dos grupos difere da soma das linhas. Nada foi gravado.');
+    it.loteId = it.loteId || (itens.length > 1 ? carimbo + '-' + ('0' + (i + 1)).slice(-2) : carimbo);
+    it.parserId = r.leituras.map(function (l) { return l.parserId; }).filter(function (v, j, a) { return v && a.indexOf(v) === j; }).join('+');
+    aceitesTodos = aceitesTodos.concat(aceites);
   }
-  var pendentes = r.validacao.avisos.filter(function (a) { return aceites.indexOf(a.id) === -1; });
-  if (pendentes.length) return { ok: false, erro: pendentes.length + ' aviso(s) sem "li e aceito".' };
 
-  // Última conferência: soma dos grupos = soma das linhas.
-  var somaLinhas = 0; r.leituras.forEach(function (l) { l.registros.forEach(function (x) { somaLinhas += x.valorCentavos; }); });
-  var somaGrupos = r.agrupado.grupos.reduce(function (s, g) { return s + g.totalCentavos; }, 0);
-  if (somaLinhas !== somaGrupos) throw new Error('Soma dos grupos difere da soma das linhas. Nada foi gravado.');
-
-  var loteId = opcoes && opcoes.loteId ? opcoes.loteId : Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMdd-HHmmss');
-  var parserId = r.leituras.map(function (l) { return l.parserId; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).join('+');
-
-  // Ordem: Lancamentos (versão) → detalhe → Controle → originais. Cada etapa é lote.
+  // Plano do Controle com os grupos de todos os itens (um só item: o plano da própria análise, como sempre foi).
+  var grupos = [], bks = [];
+  itens.forEach(function (it) { grupos = grupos.concat(it.r.agrupado.grupos); bks = bks.concat(it.r.bk || []); });
+  var agr = { grupos: grupos }, ativos = itens[0].r.contexto.ativos;
+  var plano = itens.length === 1 ? itens[0].r.plano : Api_planoControle(agr, ativos, bks);
+  var checarPlano = function (p, prefixo) {
+    if (p.erros.length) throw new Error(prefixo + 'O plano do Controle deu erro: ' + p.erros.map(function (x) { return x.mensagem; }).join(' | ') + ' Nenhum lançamento foi gravado.');
+    var novos = p.avisos.filter(function (a) { return aceitesTodos.indexOf(a.id) === -1; });
+    if (novos.length) throw new Error(prefixo + 'Apareceu aviso novo no Controle: ' + novos.map(function (x) { return x.mensagem; }).join(' | ') + ' Confira de novo. Nenhum lançamento foi gravado.');
+  };
+  if (itens.length > 1 && plano) checarPlano(plano, '');
   // Mês novo: cria o bloco no Controle (cópia do mês anterior) e refaz o plano com as linhas novas.
   var logsCriacao = [];
-  if (r.plano && r.plano.criarBlocos && r.plano.criarBlocos.length) {
-    r.plano.criarBlocos.forEach(function (p) { logsCriacao.push(Controle_criarBloco(p)); });
-    var p2 = Api_planoControle(r.agrupado, r.contexto.ativos, r.bk);
-    if (p2.erros.length) throw new Error(logsCriacao.join(' ') + ' Mas o plano do Controle deu erro: ' + p2.erros.map(function (x) { return x.mensagem; }).join(' | ') + ' Nenhum lançamento foi gravado.');
-    var novosAvisos = p2.avisos.filter(function (a) { return aceites.indexOf(a.id) === -1; });
-    if (novosAvisos.length) throw new Error(logsCriacao.join(' ') + ' Apareceu aviso novo depois de criar o mês: ' + novosAvisos.map(function (x) { return x.mensagem; }).join(' | ') + ' Confira de novo. Nenhum lançamento foi gravado.');
-    r.plano = p2;
+  if (plano && plano.criarBlocos && plano.criarBlocos.length) {
+    plano.criarBlocos.forEach(function (p) { logsCriacao.push(Controle_criarBloco(p)); });
+    plano = Api_planoControle(agr, ativos, bks);
+    checarPlano(plano, logsCriacao.join(' ') + ' Mas: ');
   }
-  var lanc = Persist_gravarLote(loteId, r.agrupado.grupos, hashes, nomes, parserId, email);
-  var nDet = Persist_gravarDetalhe(r.periodo, r.agrupado.grupos, loteId, lanc.versaoPorChave, lanc.loteAnteriorPorChave);
+
+  itens.forEach(function (it) {
+    var g = it.r.agrupado.grupos;
+    it.lanc = Persist_gravarLote(it.loteId, g, it.hashes, it.nomes, it.parserId, email);
+    it.nDet = Persist_gravarDetalhe(it.r.periodo, g, it.loteId, it.lanc.versaoPorChave, it.lanc.loteAnteriorPorChave);
+  });
   var logsControle, logsDevedor;
-  try { logsControle = logsCriacao.concat(Controle_aplicar(r.plano)); } catch (e) { logsControle = logsCriacao.concat(['Controle NÃO atualizado: ' + e.message + ' (lançamentos já gravados; corrija e use o estorno do lote se precisar refazer).']); }
+  try { logsControle = logsCriacao.concat(Controle_aplicar(plano)); } catch (e) { logsControle = logsCriacao.concat(['Controle NÃO atualizado: ' + e.message + ' (lançamentos já gravados; corrija e use o estorno do lote se precisar refazer).']); }
   // Devedor: aba do mês (cópia do mês anterior) mesmo quando o lote só tem EMISSAO.
-  var logsAbaDev = [];
-  Api_periodosDoLote(r.agrupado).forEach(function (p) {
+  var logsAbaDev = [], periodos = {};
+  itens.forEach(function (it) { Api_periodosDoLote(it.r.agrupado).forEach(function (p) { periodos[p] = true; }); });
+  Object.keys(periodos).forEach(function (p) {
     try { var ga = Devedor_garantirAba(Devedor_planilha(), p); if (ga.log) logsAbaDev.push(ga.log); }
     catch (e) { logsAbaDev.push('Devedor: aba ' + p + ' NÃO criada: ' + e.message); }
   });
   try {
-    var itensNovos = r.agrupado.grupos.map(function (g) { return { chave: g.chave, periodo: g.periodo, tipoBrisa: g.tipoBrisa, tipoParceiro: g.tipoParceiro, holding: g.holding, direcao: g.direcao }; });
-    logsDevedor = Devedor_republicar(itensNovos);
+    logsDevedor = Devedor_republicar(grupos.map(function (g) { return { chave: g.chave, periodo: g.periodo, tipoBrisa: g.tipoBrisa, tipoParceiro: g.tipoParceiro, holding: g.holding, direcao: g.direcao }; }));
   } catch (e) { logsDevedor = ['Devedor NÃO atualizado: ' + e.message]; }
-  var logsBK = [];
-  (r.bk || []).forEach(function (b) {
-    if (b.status !== 'CALCULADO') { logsBK.push('B&K ' + b.operadora + ' pendente: falta ' + b.falta + '.'); return; }
-    try {
-      Persist_garantirAbaIcms();
-      Persist_gravarBK(b.periodo, b.operadora, b.calc, loteId, b.arquivosBrisa && b.arquivosBrisa.length ? 'Lado brisanet: ' + b.origem.brisa : '');
-      logsBK.push('B&K ' + b.operadora + ' ' + b.periodo + ': K ' + b.calc.k.toFixed(2) + ' / L ' + b.calc.l.toFixed(2) + '.');
-    } catch (e) { logsBK.push('B&K ' + b.operadora + ' NÃO registrado: ' + e.message); }
+  var logsBK = [], carimboDrive = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMddHHmmss');
+  itens.forEach(function (it) {
+    (it.r.bk || []).forEach(function (b) {
+      if (b.status !== 'CALCULADO') { logsBK.push('B&K ' + b.operadora + ' pendente: falta ' + b.falta + '.'); return; }
+      try {
+        Persist_garantirAbaIcms();
+        Persist_gravarBK(b.periodo, b.operadora, b.calc, it.loteId, b.arquivosBrisa && b.arquivosBrisa.length ? 'Lado brisanet: ' + b.origem.brisa : '');
+        logsBK.push('B&K ' + b.operadora + ' ' + b.periodo + ': K ' + b.calc.k.toFixed(2) + ' / L ' + b.calc.l.toFixed(2) + '.');
+      } catch (e) { logsBK.push('B&K ' + b.operadora + ' NÃO registrado: ' + e.message); }
+    });
+    it.r.uploads.forEach(function (u) { u.nomeDrive = Rel_nomeOriginalDrive(u.nome, u.baseGfx, carimboDrive); Persist_guardarOriginal(it.r.periodo, u); });
+    Log_registrar(acaoLog, it.loteId, it.nomes, it.hashes, 'GRAVADO',
+      it.lanc.n + ' lançamento(s), ' + it.nDet + ' linha(s) de detalhe, total ' + Modelo_centavosParaReais(it.somaGrupos).toFixed(2));
   });
-  var carimboDrive = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMddHHmmss');
-  r.uploads.forEach(function (u) { u.nomeDrive = Rel_nomeOriginalDrive(u.nome, u.baseGfx, carimboDrive); Persist_guardarOriginal(r.periodo, u); });
-
-  Log_registrar(acaoLog, loteId, nomes, hashes, 'GRAVADO',
-    lanc.n + ' lançamento(s), ' + nDet + ' linha(s) de detalhe, total ' + Modelo_centavosParaReais(somaGrupos).toFixed(2));
-  return { ok: true, lote: loteId, lancamentos: lanc.n, linhasDetalhe: nDet, total: Modelo_centavosParaReais(somaGrupos),
-           controle: logsControle.concat(logsBK), devedor: logsAbaDev.concat(logsDevedor) };
+  return { ok: true, controle: logsControle.concat(logsBK), devedor: logsAbaDev.concat(logsDevedor),
+    itens: itens.map(function (it) { return { lote: it.loteId, lancamentos: it.lanc.n, linhasDetalhe: it.nDet, total: Modelo_centavosParaReais(it.somaGrupos), nomes: it.nomes,
+      blocos: it.r.agrupado.grupos.map(function (g) { return Calculo_tituloBloco(g); }) }; }) };
 }
 
 function api_estornar(loteId, motivo) {

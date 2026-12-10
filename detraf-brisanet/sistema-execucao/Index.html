@@ -356,15 +356,29 @@
   .bkm-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--borda); background: #FAFAF9; }
   .bkm-cab h4 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--suave); }
   .painel-prev { border: 1px solid var(--laranja); box-shadow: 0 0 0 3px rgba(255,80,34,.10); }
-  /* v0.11.0: busca grava no sistema */
-  .auto-tab td { vertical-align: top; }
-  .auto-tab .chk { font-size: 12px; line-height: 1.5; white-space: normal; max-width: 360px; }
-  .auto-tab .chk .ok { color: var(--ok); } .auto-tab .chk .av { color: var(--laranja-esc); } .auto-tab .chk .er { color: var(--rosa); }
-  .auto-tab .grava { font-size: 12px; white-space: normal; max-width: 300px; }
-  .auto-tab .grava i { font-style: normal; display: inline-block; background: var(--azul-bg); color: var(--marinho); border-radius: 6px; padding: 0 6px; margin: 0 3px 3px 0; font-size: 11px; font-weight: 600; }
-  .auto-tab .grava i.so { background: var(--aviso-bg); color: var(--marrom); }
+  /* v0.11.1: busca do e-mail, visual limpo (esboço v16) */
+  .auto-tab td { vertical-align: middle; }
+  .auto-tab tr.lin { cursor: pointer; } .auto-tab tr.lin:hover td { background: #FAFAF9; }
+  .auto-tab td.conf { font-size: 12.5px; white-space: nowrap; }
+  .auto-tab td.conf > span { display: inline-block; max-width: 360px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+  .auto-tab .lin-ok { color: var(--ok); } .auto-tab .lin-av { color: var(--laranja-esc); } .auto-tab .lin-er { color: var(--rosa); }
+  .auto-tab .aceite-mini { margin-left: 8px; font-size: 11.5px; font-weight: 700; color: var(--titulo); display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+  .auto-tab .seta-td { width: 24px; color: var(--suave); }
+  .auto-tab .seta { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; vertical-align: -2px; transition: transform .15s; }
+  .auto-tab tr.aberto .seta { transform: rotate(180deg); }
   .auto-tab tr.bloq td { background: #FFF5F8; }
-  .auto-tab tr.ja td { color: var(--suave); }
+  .auto-tab tr.det-l td { background: #FAFAF9; font-size: 12.5px; padding: 10px 20px 14px 60px; white-space: normal; }
+  .auto-tab .det-l dl { display: grid; grid-template-columns: 130px 1fr; gap: 4px 14px; margin: 0; }
+  .auto-tab .det-l dt { color: var(--suave); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .auto-tab .det-l dd { margin: 0; color: var(--titulo); word-break: break-word; }
+  .faixa-av { margin: 12px 20px; padding: 10px 14px; border-radius: 10px; background: var(--aviso-bg); border: 1px solid #F3D3B5; font-size: 13px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .faixa-av b { color: var(--titulo); }
+  .faixa-av label { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; font-weight: 700; color: var(--titulo); cursor: pointer; }
+  .res-ok { margin: 0 20px 16px; padding: 12px 16px; border-radius: 10px; background: var(--ok-bg); color: var(--ok); font-size: 13px; }
+  .res-ok.res-av { background: var(--aviso-bg); color: var(--laranja-esc); }
+  .res-ok b { color: var(--titulo); }
+  .res-ok details { margin-top: 6px; color: var(--texto); } .res-ok summary { cursor: pointer; color: var(--azul); font-weight: 600; }
+  .res-ok ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.6; } .res-ok ul.puladas { color: var(--laranja-esc); }
   .auto-tab .sit-motivo { font-size: 12px; color: var(--suave); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px; }
   /* ---------- telas sem janela: largura toda ---------- */
   .filtros.solto { padding: 0 0 12px; border-bottom: 0; }
@@ -595,7 +609,7 @@
     </div>
     <div class="card mt auto-card" id="autoCard">
       <div class="card-cab">
-        <div><h3>Buscar os DETRAF do mês no e-mail</h3><span class="sub">Procura os e-mails do mês, lê os anexos e confere cada arquivo como no upload. Ao aprovar, cada arquivo vira lançamento no sistema (detalhe por EOT, original no Drive, estorno) e preenche as colunas I e F do Controle. Nada é gravado antes disso, e a busca não troca valor já preenchido.</span></div>
+        <div><h3>Buscar os DETRAF do mês no e-mail</h3><span class="sub">Cada arquivo é conferido como no upload e, aprovado, vira lançamento no sistema e preenche as colunas I e F do Controle. Clique numa linha para ver o detalhe.</span></div>
         <div class="auto-acoes">
           <label class="bf-campo"><span class="bf-rot">Período</span><input id="autoPeriodo" class="bf-sel" type="text" inputmode="numeric" maxlength="6" placeholder="AAAAMM"></label>
           <button type="button" class="btn btn-sec" id="autoBuscar"><svg><use href="#i-busca"/></svg>Buscar no e-mail</button>
@@ -604,16 +618,17 @@
       <div id="autoMesNovo" class="auto-mesnovo" hidden></div>
       <div id="autoRes" hidden>
         <div class="auto-resumo" id="autoResumo"></div>
+        <div class="faixa-av" id="autoComuns" hidden></div>
         <div class="tabela-wrap"><table class="auto-tab">
-          <thead><tr><th class="c"><input type="checkbox" id="autoTodos" aria-label="Marcar todas" checked></th><th>Linha</th><th>Operadora · Tipo · Arquivo</th><th class="num">Na planilha</th><th class="num">Valor do arquivo</th><th>Conferência do arquivo</th><th>O que será gravado</th><th>Situação</th></tr></thead>
+          <thead><tr><th class="c"><input type="checkbox" id="autoTodos" aria-label="Marcar todas" checked></th><th>Linha</th><th>DETRAF</th><th class="num">Na planilha</th><th class="num">Valor do arquivo</th><th>Conferência</th><th>Situação</th><th></th></tr></thead>
           <tbody id="autoLinhas"></tbody>
         </table></div>
         <div class="faixa" style="padding:12px 20px 16px">
           <button type="button" class="btn btn-pri" id="autoGravar" disabled><svg><use href="#i-check"/></svg><span>Aprovar</span></button>
-          <button type="button" class="btn btn-sec" id="autoAceitarTodos" hidden>Li e aceito todos os avisos</button>
           <span class="nota" id="autoMsg" role="status"></span>
         </div>
       </div>
+      <div id="autoFim" class="res-ok" hidden></div>
       <p class="nota" id="autoStatus" style="padding:0 20px 14px;margin:0"></p>
     </div>
   </div>
@@ -1324,8 +1339,10 @@
 
   // ======================= Automação da coluna I (e-mail) =======================
   var autoDados = null;
-  var AUTO_ST = { APROVAR: ['b-ok', 'Pronto para aprovar'], SO_COLUNA_I: ['b-aviso', 'Só coluna I'], JA_NO_SISTEMA: ['b-cinza', 'Já no sistema'], JA_PREENCHIDA: ['b-aviso', 'Já preenchida'],
-    NAO_ACHOU: ['b-cinza', 'Não encontrado'], SEM_REGRA: ['b-cinza', 'Sem regra de e-mail'], ERRO: ['b-erro', 'Erro'], PREENCHER: ['b-ok', 'Pronto'] };
+  // [classe, rótulo do badge, texto no resumo]
+  var AUTO_ST = { APROVAR: ['b-ok', 'Pronto', 'prontos'], AVISO: ['b-aviso', 'Aviso', 'com aviso'], SO_COLUNA_I: ['b-aviso', 'Só coluna I', 'só coluna I'],
+    JA_NO_SISTEMA: ['b-cinza', 'Já no sistema', 'já no sistema'], JA_PREENCHIDA: ['b-aviso', 'Já preenchida', 'já preenchidas'], ERRO: ['b-erro', 'Erro', 'com erro'],
+    NAO_ACHOU: ['b-cinza', 'Não encontrado', 'não encontrados'], SEM_REGRA: ['b-cinza', 'Sem regra', 'sem regra de e-mail'], PREENCHER: ['b-ok', 'Pronto', 'prontos'] };
   $('autoBuscar').addEventListener('click', function () {
     var p = ($('autoPeriodo').value || $('periodo').value || '').trim();
     if (!/^\d{6}$/.test(p)) { $('autoStatus').textContent = 'Informe o período no formato AAAAMM.'; return; }
@@ -1358,7 +1375,7 @@
   function limparAuto(msg) {
     autoDados = null; $('autoRes').hidden = true; $('autoMesNovo').hidden = true;
     $('autoLinhas').textContent = ''; $('autoResumo').textContent = ''; $('autoMsg').textContent = '';
-    autoContinuar = null;
+    autoContinuar = null; $('autoComuns').hidden = true; $('autoComuns').textContent = '';
     $('autoBuscar').disabled = false; $('autoStatus').textContent = msg || '';
     $('autoStatus').style.color = msg && msg.charAt(0) === '✓' ? 'var(--ok)' : '';
   }
@@ -1387,60 +1404,87 @@
     box.appendChild(bt); box.hidden = false;
   }
   function nomeMesSo(p) { var n = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO']; return n[parseInt(String(p).substring(4, 6), 10) - 1] || ''; }
+  // Avisos que aparecem em todo CSV desse tipo: aceitos de uma vez na faixa acima da tabela.
+  var AUTO_COMUNS = { SEM_TOTAL_DECLARADO: 'sem total declarado no arquivo', LINHAS_DUPLICADAS: 'linhas idênticas repetidas' };
+  function avisosProprios(t) { return (t && t.avisos || []).filter(function (a) { return !AUTO_COMUNS[a.id]; }); }
+  function avisosComuns(t) { return (t && t.avisos || []).filter(function (a) { return AUTO_COMUNS[a.id]; }); }
   function desenharAuto() {
     var tb = $('autoLinhas'); tb.textContent = '';
-    var cont = {}; autoDados.linhas.forEach(function (l) { cont[l.status] = (cont[l.status] || 0) + 1; });
+    var lotes = {}; (autoDados.lotes || []).forEach(function (t) { lotes[t.chave] = t; });
+    // Resumo por situação (Pronto e Aviso separados)
+    var cont = {};
+    autoDados.linhas.forEach(function (l) {
+      var k = l.status === 'APROVAR' && avisosProprios(lotes[l.lote]).length ? 'AVISO' : l.status;
+      cont[k] = (cont[k] || 0) + 1;
+    });
     var res = $('autoResumo'); res.textContent = '';
     res.appendChild(el('b', { style: 'color:var(--titulo);margin-right:6px', text: nomeMes(autoDados.periodo) + ':' }));
-    Object.keys(AUTO_ST).forEach(function (k) { if (cont[k]) res.appendChild(badge(AUTO_ST[k][0], cont[k] + ' ' + AUTO_ST[k][1].toLowerCase())); });
-    if (autoDados.conta) res.appendChild(el('span', { class: 'muted', style: 'margin-left:8px;font-size:12px', text: 'Caixa de e-mail consultada: ' + autoDados.conta }));
-    var lotes = {}; (autoDados.lotes || []).forEach(function (t) { lotes[t.chave] = t; });
+    Object.keys(AUTO_ST).forEach(function (k) { if (cont[k]) res.appendChild(badge(AUTO_ST[k][0], cont[k] + ' ' + AUTO_ST[k][2])); });
+    // Faixa dos avisos comuns
+    var nComuns = {}, arqComuns = 0;
+    (autoDados.lotes || []).forEach(function (t) { var c = avisosComuns(t); if (c.length && t.status === 'AVISO') arqComuns++; c.forEach(function (a) { nComuns[a.id] = (nComuns[a.id] || 0) + 1; }); });
+    var fx = $('autoComuns'); fx.textContent = '';
+    if (arqComuns) {
+      fx.appendChild(el('span', {}, [el('b', { text: 'Avisos comuns em ' + arqComuns + ' arquivo(s): ' }),
+        Object.keys(nComuns).map(function (id) { return AUTO_COMUNS[id] + ' (' + nComuns[id] + ')'; }).join(' · ') + '. São normais nesses CSVs.']));
+      var cbC = el('input', { type: 'checkbox', id: 'autoComunsOk' }); cbC.addEventListener('change', contarAuto);
+      fx.appendChild(el('label', {}, [cbC, 'Li e aceito']));
+    }
+    fx.hidden = !arqComuns;
     autoDados.linhas.forEach(function (l, i) {
-      var t = l.lote ? lotes[l.lote] : null, marcavel = l.status === 'APROVAR' || l.status === 'SO_COLUNA_I';
+      var t = l.lote ? lotes[l.lote] : null, marcavel = l.status === 'APROVAR' || l.status === 'SO_COLUNA_I', proprios = avisosProprios(t);
       var cb = el('input', { type: 'checkbox', class: 'auto-sel', 'data-i': String(i), 'data-lote': l.lote || '', 'aria-label': 'Aprovar linha ' + l.linha });
       cb.checked = marcavel; cb.disabled = !marcavel;
       cb.addEventListener('change', function () { sincronizar('auto-sel', l.lote, cb.checked); contarAuto(); });
-      var valor = l.valor === undefined || l.valor === null ? el('td', { class: 'num muted', text: '—' }) : el('td', { class: 'num', style: 'font-weight:700', text: fmt2(l.valor) });
-      var arqs = (t ? t.arquivos : l.arquivos || []).join(', ');
-      var opTd = el('td', {}, [celOp(l.operadora), el('div', {}, [tagTipo(l.tipoBrisa + ' → ' + l.tipoRel)]), arqs ? el('span', { class: 'arqs', title: arqs, text: (l.fonte ? l.fonte + ' · ' : '') + arqs }) : '']);
-      // Conferência do arquivo
-      var conf = el('td', { class: 'chk' }), precisaAceite = (t && t.status === 'AVISO') || l.status === 'SO_COLUNA_I';
-      if (t && t.linhasArquivo !== undefined) {
-        conf.appendChild(el('div', {}, [el('span', { class: t.rejeitadas ? 'av' : 'ok', text: t.rejeitadas ? '! ' : '✓ ' }), t.linhasArquivo.toLocaleString('pt-BR') + ' linhas · ' + t.rejeitadas + ' rejeitada(s)']));
-        conf.appendChild(el('div', {}, [el('span', { class: 'ok', text: '✓ ' }), 'soma das linhas ' + fmt2(t.total) + (t.totalDeclarado !== null ? ' · total do arquivo ' + fmt2(t.totalDeclarado) : '')]));
-      }
-      if (t) (t.erros || []).forEach(function (m) { conf.appendChild(el('div', {}, [el('span', { class: 'er', text: '✕ ' }), m])); });
-      if (t && t.status === 'AVISO') t.avisos.forEach(function (a) { conf.appendChild(el('div', {}, [el('span', { class: 'av', text: '! ' }), a.mensagem])); });
-      if (!t || (t.status !== 'PRONTO' && t.status !== 'AVISO' && t.status !== 'ERRO')) { var m = motivoCurto(l); if (m) conf.appendChild(el('div', { class: 'muted', title: l.motivo || m, text: m })); }
+      // Conferência em uma linha
+      var conf = el('td', { class: 'conf' }), precisaAceite = proprios.length > 0 || l.status === 'SO_COLUNA_I';
+      if (l.status === 'ERRO') { var em = (t && t.erros && t.erros[0]) || l.motivo || 'Erro'; conf.appendChild(el('span', { class: 'lin-er', title: (t && t.erros || []).join(' | ') || em, text: '✕ ' + em })); }
+      else if (proprios.length) conf.appendChild(el('span', { class: 'lin-av', title: proprios.map(function (a) { return a.mensagem; }).join(' | '), text: '! ' + proprios[0].mensagem }));
+      else if (l.status === 'SO_COLUNA_I') conf.appendChild(el('span', { class: 'lin-av', title: l.motivo, text: '! só o resumo (' + l.fonte + '), sem linhas' }));
+      else if (l.status === 'APROVAR') conf.appendChild(el('span', { class: 'lin-ok', text: '✓ conferido' }));
+      else { var m = motivoCurto(l); conf.appendChild(el('span', { class: 'muted', title: l.motivo || m, text: m || '—' })); }
       if (precisaAceite) {
         var ac = el('input', { type: 'checkbox', class: 'auto-aceite', 'data-i': String(i), 'data-lote': l.lote || '' });
+        ac.addEventListener('click', function (e) { e.stopPropagation(); });
         ac.addEventListener('change', function () { sincronizar('auto-aceite', l.lote, ac.checked); contarAuto(); });
-        conf.appendChild(el('label', { class: 'bkm-av' }, [ac, el('b', { text: 'Li e aceito' }), l.status === 'SO_COLUNA_I' ? ' gravar só a coluna I' : ' (' + t.avisos.length + ' aviso(s))']));
+        conf.appendChild(el('label', { class: 'aceite-mini', title: 'Li e aceito' }, [ac, 'aceito']));
       }
-      // O que será gravado
-      var grava = el('td', { class: 'grava' });
+      var st = l.status === 'APROVAR' && proprios.length ? 'AVISO' : l.status;
+      var valor = l.valor === undefined || l.valor === null ? el('td', { class: 'num muted', text: '—' }) : el('td', { class: 'num', style: 'font-weight:700', text: fmt2(l.valor) });
+      var tr = el('tr', { class: 'lin' + (l.status === 'ERRO' ? ' bloq' : '') }, [el('td', { class: 'c' }, [cb]), el('td', { class: 'muted', text: String(l.linha) }),
+        el('td', {}, [el('b', { text: l.operadora }), ' ', tagTipo(l.tipoBrisa + ' → ' + l.tipoRel)]),
+        el('td', { class: 'num muted', text: l.vazia ? 'em branco' : fmt2(l.atual) }), valor, conf,
+        el('td', {}, [badge(AUTO_ST[st][0], AUTO_ST[st][1])]), setaTd()]);
+      // Detalhe (abre ao clicar na linha)
+      var dl = el('dl', {}), item = function (k, v) { dl.appendChild(el('dt', { text: k })); dl.appendChild(el('dd', { text: v })); };
+      var arqs = (t ? t.arquivos : l.arquivos || []).join(', ');
+      item('Arquivo', arqs || '—');
+      if (t && t.linhasArquivo !== undefined) item('Conferência', t.linhasArquivo.toLocaleString('pt-BR') + ' linhas · ' + t.rejeitadas + ' rejeitada(s) · soma ' + fmt2(t.total) +
+        (t.totalDeclarado !== null && t.totalDeclarado !== undefined ? ' · total do arquivo ' + fmt2(t.totalDeclarado) : ' · o arquivo não traz total'));
+      if (t && (t.erros || []).length) item('Erro', t.erros.join(' | '));
+      if (t && (t.avisos || []).length) item('Avisos', t.avisos.map(function (a) { return a.mensagem; }).join(' | '));
       if (l.status === 'APROVAR') {
-        ['lançamento', 'detalhe por EOT', 'original no Drive'].forEach(function (x) { grava.appendChild(el('i', { text: x })); });
-        (t.grava || []).forEach(function (g) { grava.appendChild(el('div', { text: g })); });
-        if (!(t.grava || []).length) grava.appendChild(el('div', { class: 'muted', text: 'Controle não muda (valor igual).' }));
-        (t.bk || []).forEach(function (b) { grava.appendChild(el('div', { text: b.status === 'CALCULADO' ? 'B&K ' + b.operadora + ': a receber ' + fmt2(b.k) + ' / a pagar ' + fmt2(b.l) : 'B&K ' + b.operadora + ' pendente: falta ' + b.falta + '.' })); });
-      } else if (l.status === 'SO_COLUNA_I') { grava.appendChild(el('i', { class: 'so', text: 'só Controle I + F' })); grava.appendChild(el('div', { class: 'muted', text: 'Fica no Log; não vira lançamento.' })); }
-      else grava.appendChild(el('span', { class: 'muted', text: '—' }));
-      tb.appendChild(el('tr', { class: l.status === 'ERRO' ? 'bloq' : (l.status === 'JA_PREENCHIDA' || l.status === 'JA_NO_SISTEMA') ? 'ja' : '' }, [el('td', { class: 'c' }, [cb]), el('td', { class: 'muted', text: String(l.linha) }), opTd,
-        el('td', { class: 'num', text: l.vazia ? 'em branco' : fmt2(l.atual) }), valor, conf, grava, el('td', {}, [badge(AUTO_ST[l.status][0], AUTO_ST[l.status][1])])]));
+        item('Vai gravar', 'Lançamento + detalhe por EOT · ' + ((t.grava || []).length ? 'Controle ' + t.grava.join(', ') + ' e coluna F' : 'Controle não muda (valor igual)') + ' · original no Drive');
+        (t.bk || []).forEach(function (b) { item('B&K ' + b.operadora, b.status === 'CALCULADO' ? 'a receber ' + fmt2(b.k) + ' / a pagar ' + fmt2(b.l) : 'fica pendente até entrar ' + b.falta + '. O lado brisanet já fica no sistema.'); });
+      } else if (l.status === 'SO_COLUNA_I') item('Vai gravar', 'Só as colunas I e F do Controle. Fica no Log; não vira lançamento.');
+      else item('Situação', l.motivo || motivoCurto(l) || '—');
+      var det = el('tr', { class: 'det-l', hidden: 'hidden' }, [el('td', { colspan: '8' }, [dl])]);
+      tr.addEventListener('click', function (e) { if (e.target.tagName === 'INPUT' || e.target.tagName === 'LABEL') return; det.hidden = !det.hidden; tr.classList.toggle('aberto', !det.hidden); });
+      tb.appendChild(tr); tb.appendChild(det);
     });
     if (!autoDados.linhas.length) tb.appendChild(linhaVazia(8, 'O Controle não tem linhas de ' + nomeMes(autoDados.periodo) + '.'));
-    $('autoRes').hidden = false; $('autoMsg').textContent = ''; contarAuto();
+    $('autoRes').hidden = false; $('autoMsg').textContent = ''; $('autoFim').hidden = true; contarAuto();
   }
   // Linhas do mesmo arquivo andam juntas (um lote por arquivo).
+  function setaTd() { var td = el('td', { class: 'seta-td' }); td.innerHTML = '<svg class="seta"><use href="#i-seta"/></svg>'; return td; }
   function sincronizar(cls, lote, valor) {
     if (!lote) return;
     Array.prototype.forEach.call(document.querySelectorAll('#autoLinhas input.' + cls), function (c) { if (c.getAttribute('data-lote') === lote && !c.disabled) c.checked = valor; });
   }
   function marcadoAceite(i) { var c = document.querySelector('#autoLinhas input.auto-aceite[data-i="' + i + '"]'); return !!(c && c.checked); }
-  /** { lotes: [{chave, total, aceito}], colunaI: [{linha, valor, aceito}], falta: n sem aceite, total } */
+  /** { lotes: [{chave, total, hash, refs, aceito}], colunaI: [{linha, valor, aceito}], falta, total } */
   function marcadasAuto() {
-    var out = { lotes: [], colunaI: [], falta: 0, total: 0 }, vistos = {};
+    var out = { lotes: [], colunaI: [], falta: 0, total: 0 }, vistos = {}, comunsOk = !!($('autoComunsOk') && $('autoComunsOk').checked);
     var porChave = {}; ((autoDados && autoDados.lotes) || []).forEach(function (t) { porChave[t.chave] = t; });
     Array.prototype.forEach.call(document.querySelectorAll('#autoLinhas input.auto-sel'), function (c) {
       if (!c.checked || c.disabled) return;
@@ -1450,9 +1494,10 @@
         out.colunaI.push({ linha: l.linha, valor: l.valor, aceito: ok }); out.total += l.valor; return;
       }
       if (vistos[l.lote]) return; vistos[l.lote] = true;
-      var t = porChave[l.lote], aceito = t.status === 'AVISO' ? marcadoAceite(i) : true;
+      var t = porChave[l.lote];
+      var aceito = (!avisosComuns(t).length || comunsOk) && (!avisosProprios(t).length || marcadoAceite(i));
       if (!aceito) out.falta++;
-      out.lotes.push({ chave: t.chave, total: t.total, aceito: aceito }); out.total += t.total;
+      out.lotes.push({ chave: t.chave, total: t.total, hash: t.hash, refs: t.refs, aceito: aceito }); out.total += t.total;
     });
     return out;
   }
@@ -1463,27 +1508,37 @@
     if (m.lotes.length) partes.push(m.lotes.length + ' arquivo(s)');
     if (m.colunaI.length) partes.push(m.colunaI.length + ' só coluna I');
     $('autoGravar').lastChild.textContent = n ? 'Aprovar ' + partes.join(' + ') + ' · ' + brl(m.total) : 'Aprovar';
-    $('autoMsg').textContent = m.falta ? 'Marque "li e aceito" em ' + m.falta + ' linha(s) marcada(s), ou desmarque.' : (n ? 'Um lote por arquivo, gravado como na Nova conferência.' : '');
-    $('autoAceitarTodos').hidden = !document.querySelector('#autoLinhas input.auto-aceite');
+    $('autoMsg').textContent = m.falta ? 'Falta o "li e aceito" em ' + m.falta + ' item(ns) marcado(s).' : '';
   }
-  $('autoAceitarTodos').addEventListener('click', function () {
-    Array.prototype.forEach.call(document.querySelectorAll('#autoLinhas input.auto-aceite'), function (c) { c.checked = true; }); contarAuto();
-  });
-  function aprovarAuto(lotes, colunaI, feitoAntes) {
-    $('autoGravar').disabled = true; $('autoMsg').textContent = 'Aprovando… a busca e a conferência de cada arquivo são refeitas antes de gravar.';
+  function mostrarFim(periodo, gravadas, puladas, total, bkPendentes) {
+    var box = $('autoFim'); box.textContent = '';
+    var cab = el('div', {}, ['✓ ', el('b', { text: gravadas.length + ' item(ns) aprovado(s) em ' + nomeMes(periodo) + ' · ' + brl(total) + '.' }),
+      bkPendentes.length ? ' B&K de ' + bkPendentes.join(', ') + ': pendente até o DETRAF de cada operadora entrar.' : '',
+      puladas.length ? ' ' + puladas.length + ' não gravado(s).' : '']);
+    box.appendChild(cab);
+    var d = el('details', {}, [el('summary', { text: 'Ver o que foi gravado' }), el('ul', {}, gravadas.map(function (g) { return el('li', { text: g }); }))]);
+    if (puladas.length) d.appendChild(el('ul', { class: 'puladas' }, puladas.map(function (p) { return el('li', { text: 'Não gravado: ' + p }); })));
+    box.appendChild(d);
+    box.className = puladas.length && !gravadas.length ? 'res-ok res-av' : 'res-ok';
+    box.hidden = false;
+  }
+  function aprovarAuto(lotes, colunaI, antes) {
+    $('autoGravar').disabled = true; $('autoMsg').textContent = 'Aprovando… cada arquivo é conferido de novo antes de gravar.';
     google.script.run
       .withSuccessHandler(function (r) {
         if (!r.ok) { $('autoMsg').textContent = 'Falha: ' + r.erro; contarAuto(); return; }
-        var gravadas = (feitoAntes ? feitoAntes.gravadas : []).concat(r.gravadas), puladas = (feitoAntes ? feitoAntes.puladas : []).concat(r.puladas);
+        var acc = { gravadas: (antes ? antes.gravadas : []).concat(r.gravadas), puladas: (antes ? antes.puladas : []).concat(r.puladas),
+          total: (antes ? antes.total : 0) + r.total, bk: (antes ? antes.bk : []).concat(r.bkPendentes.filter(function (o) { return !antes || antes.bk.indexOf(o) === -1; })) };
         recarregarTudo();
         if (r.restantes && r.restantes.length) {
-          autoContinuar = { lotes: r.restantes, gravadas: gravadas, puladas: puladas };
+          autoContinuar = Object.assign({ lotes: r.restantes }, acc);
           $('autoGravar').disabled = false; $('autoGravar').lastChild.textContent = 'Continuar (' + r.restantes.length + ' arquivo(s))';
-          $('autoMsg').textContent = 'Aprovados ' + gravadas.length + ' até aqui; o tempo do Apps Script acabou. Clique em Continuar para os outros ' + r.restantes.length + '.';
+          $('autoMsg').textContent = acc.gravadas.length + ' aprovado(s) até aqui. O tempo do Apps Script acabou: clique em Continuar.';
           return;
         }
-        autoContinuar = null;
-        limparAuto('✓ ' + nomeMes(autoDados.periodo) + ': ' + gravadas.length + ' gravação(ões): ' + gravadas.join(' · ') + (puladas.length ? '. ' + puladas.length + ' pulada(s): ' + puladas.join(' · ') : '') + '. Registrado no Log. Pode fazer uma nova busca.');
+        var periodo = autoDados.periodo;
+        limparAuto('');
+        mostrarFim(periodo, acc.gravadas, acc.puladas, acc.total, acc.bk);
       })
       .withFailureHandler(function (e) { $('autoMsg').textContent = 'Falha: ' + e.message; contarAuto(); })
       .api_autoAprovar(autoDados.periodo, lotes, colunaI);

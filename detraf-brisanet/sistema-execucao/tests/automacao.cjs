@@ -76,7 +76,7 @@ t('formato de moeda das mensagens', () => { assert.strictEqual(N('Auto_brl(23331
 t('prévia: anexo de um e-mail serve para outra linha (como a planilha, que salva tudo no Drive) e explica o não encontrado', () => {
   const l = v => ['1', '', '', '', '', '0', '', '', '', '', '', '', '', '', v].join(';');
   const blob = (nome, texto) => ({ getName: () => nome, getBytes: () => [65], getDataAsString: () => texto, copyBlob() { return this; } });
-  const msg = (assunto, anexos) => ({ getSubject: () => assunto, getDate: () => new Date(2026, 11, 3), getAttachments: () => anexos });
+  const msg = (assunto, anexos) => ({ getId: () => 'm1', getSubject: () => assunto, getDate: () => new Date(2026, 11, 3), getAttachments: () => anexos });
   const ctx = vm.createContext({ console, Logger: { log() {} } });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Automacao.gs'), 'utf8'), ctx);
   Object.assign(ctx, {
@@ -123,5 +123,31 @@ t('v0.11.0: um lote por arquivo; RTF vira só coluna I; status do lote vem da co
   // coluna I igual: cria o lançamento sem mexer na planilha (decisão de 10/12)
   const t5 = res(r({ plano: { operacoes: [{ col: 9, acao: 'IGUAL', atual: 15.5, novo: 15.5, rotulo: 'I12' }] } }));
   assert.strictEqual(t5.status, 'PRONTO'); assert.strictEqual(t5.grava.length, 0); assert.deepStrictEqual(Array.from(t5.iguais), ['I12']);
+});
+t('v0.11.1: Api_gravarAnalises grava vários arquivos com 1 plano do Controle e 1 Devedor; aviso sem aceite não grava nada', () => {
+  const ctx = vm.createContext({ console }); vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Api.gs'), 'utf8'), ctx);
+  const calls = { lote: [], det: [], plano: 0, aplicar: 0, dev: 0, orig: 0, log: [] };
+  Object.assign(ctx, {
+    Memo_desligar() {}, Utilities: { formatDate: () => '20261210-120000' }, Modelo_centavosParaReais: c => c / 100, Calculo_tituloBloco: g => g.chave,
+    Persist_gravarLote: (id, g) => { calls.lote.push(id); return { n: g.length, versaoPorChave: {}, loteAnteriorPorChave: {} }; },
+    Persist_gravarDetalhe: (p, g, id) => { calls.det.push(id); return 2; },
+    Api_planoControle: (agr) => { calls.plano++; calls.grupos = agr.grupos.map(g => g.chave); return { erros: [], avisos: [], criarBlocos: [], operacoes: [] }; },
+    Controle_aplicar: () => { calls.aplicar++; return ['ok']; }, Api_periodosDoLote: () => ['202611'],
+    Devedor_garantirAba: () => ({ log: null }), Devedor_planilha: () => ({}), Devedor_republicar: () => { calls.dev++; return []; },
+    Rel_nomeOriginalDrive: n => n, Persist_guardarOriginal: () => { calls.orig++; }, Log_registrar: (a, id, n, h, res) => calls.log.push(res)
+  });
+  const r = (k, avisos) => ({ uploads: [{ nome: k + '.csv', hash: 'h' + k }], validacao: { podeAprovar: true, avisos: avisos || [], erros: [] },
+    leituras: [{ registros: [{ valorCentavos: 150 }], parserId: 'detraf-csv' }], agrupado: { grupos: [{ chave: k, totalCentavos: 150, periodo: '202611' }] },
+    contexto: { ativos: [] }, plano: null, bk: [], periodo: '202611' });
+  ctx.itens = [{ r: r('A') }, { r: r('B', [{ id: 'SEM_TOTAL_DECLARADO', mensagem: 'x' }]), aceites: ['SEM_TOTAL_DECLARADO'] }];
+  const res = vm.runInContext('Api_gravarAnalises(itens, "u@x", "AUTO_APROVAR")', ctx);
+  assert.ok(res.ok, res.erro);
+  assert.deepStrictEqual(calls.lote, ['20261210-120000-01', '20261210-120000-02']); assert.deepStrictEqual(calls.det, calls.lote);
+  assert.strictEqual(calls.plano, 1); assert.deepStrictEqual(Array.from(calls.grupos), ['A', 'B']); assert.strictEqual(calls.aplicar, 1); assert.strictEqual(calls.dev, 1);
+  assert.strictEqual(calls.orig, 2); assert.deepStrictEqual(calls.log, ['GRAVADO', 'GRAVADO']); assert.strictEqual(res.itens[1].total, 1.5);
+  // aviso sem aceite: nada gravado
+  calls.lote = []; ctx.itens = [{ r: r('C') }, { r: r('D', [{ id: 'VARIACAO:D', mensagem: 'y' }]) }];
+  const res2 = vm.runInContext('Api_gravarAnalises(itens, "u@x", "AUTO_APROVAR")', ctx);
+  assert.strictEqual(res2.ok, false); assert.ok(/D\.csv: 1 aviso/.test(res2.erro), res2.erro); assert.strictEqual(calls.lote.length, 0);
 });
 console.log(`\n${ok} testes da automação passaram`);

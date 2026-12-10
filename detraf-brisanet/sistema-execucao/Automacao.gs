@@ -239,7 +239,7 @@ function Auto_anexosEmail(regra, mesCod, cache) {
         var nome = an.getName().toUpperCase();
         if (nome.indexOf('NF') === 0 || /\.PDF$/.test(nome)) return;
         // upload = o anexo como chegou (ZIP inteiro, ou o CSV antes de tirar o milhar): é o que a conferência lê e o que vai para o Drive.
-        var upload = { nome: an.getName(), blob: an.copyBlob() };
+        var upload = { nome: an.getName(), blob: an.copyBlob(), msgId: msgs[m].getId() };
         var blobs = /\.ZIP$/.test(nome) ? Utilities.unzip(an) : [an.copyBlob()];
         blobs.forEach(function (b) {
           var tipo = Auto_tipoArquivo(b.getName()); if (!tipo) return;
@@ -335,7 +335,7 @@ function Auto_uploadsDaLinha(nomes, todos) {
 
 // ---- Conferência de cada arquivo (mesma da Nova conferência) -------------------------
 
-var AUTO_LIMITE_MS = 270000;   // 4,5 min: para entre um arquivo e outro antes do limite de 6 min do Apps Script
+var AUTO_LIMITE_MS = 180000;   // 3 min de conferência na aprovação; o resto do tempo (até os 6 min do Apps Script) fica para gravar
 
 /** Agrupa as linhas por arquivo (lote). Linha sem CSV que ia ser preenchida vira SO_COLUNA_I. Devolve { grupos: {chave: {chave, ups, linhas}}, ordem }. */
 function Auto_gruposLote(linhas) {
@@ -361,12 +361,14 @@ function Auto_blobUpload(up) { return up.blob || DriveApp.getFileById(up.id).get
 
 /** Roda a conferência do upload (Api_analisar). Devolve { tela, r }: tela = resumo para a prévia; r = análise para gravar. */
 function Auto_analisarLote(periodo, g) {
-  var tela = { chave: g.chave, arquivos: g.ups.map(function (u) { return u.nome; }), linhas: g.linhas };
+  var tela = { chave: g.chave, arquivos: g.ups.map(function (u) { return u.nome; }), linhas: g.linhas,
+    refs: g.ups.map(function (u) { return { nome: u.nome, msgId: u.msgId || '', id: u.id || '' }; }) };
   var r = null;
   try {
     r = Api_analisar({ periodoEsperado: periodo, arquivos: g.ups.map(function (u) {
       return { nome: u.nome, base64: Utilities.base64Encode(Auto_blobUpload(u).getBytes()) };
     }) });
+    tela.hash = r.uploads.map(function (u) { return u.hash; }).join(',');
     Auto_resumoLote(tela, r);
   } catch (e) { tela.status = 'ERRO'; tela.erros = ['Falha na conferência: ' + e.message]; tela.avisos = []; }
   return { tela: tela, r: r };
@@ -378,7 +380,7 @@ function Auto_resumoLote(tela, r) {
   r.leituras.forEach(function (l) {
     (l.registros || []).forEach(function (x) { soma += x.valorCentavos; n++; });
     rej += (l.rejeitadas || []).length;
-    if (r.leituras.length === 1 && l.totalDeclaradoCentavos !== null && l.totalDeclaradoCentavos !== undefined) decl = Modelo_centavosParaReais(l.totalDeclaradoCentavos);
+    if (r.leituras.length === 1 && typeof l.totalDeclaradoCentavos === 'number' && isFinite(l.totalDeclaradoCentavos)) decl = Modelo_centavosParaReais(l.totalDeclaradoCentavos);
   });
   tela.linhasArquivo = n; tela.rejeitadas = rej; tela.total = Modelo_centavosParaReais(soma); tela.totalDeclarado = decl;
   tela.grupos = r.agrupado.grupos.map(function (g) { return { bloco: Calculo_tituloBloco(g), total: Modelo_centavosParaReais(g.totalCentavos) }; });
@@ -404,7 +406,9 @@ function Auto_resumoLote(tela, r) {
 /** Prévia completa: linhas + um lote por arquivo, com a conferência. As linhas ganham o status do lote. Não grava. */
 function Auto_previa(periodo) {
   var linhas = Auto_simular(periodo), gl = Auto_gruposLote(linhas), lotes = [], porChave = {};
-  gl.ordem.forEach(function (k) { var a = Auto_analisarLote(periodo, gl.grupos[k]); lotes.push(a.tela); porChave[k] = a.tela; });
+  Memo_ligar();   // Controle, Lançamentos, Anexo 5 e detalhe do B&K lidos uma vez para todos os arquivos
+  try { gl.ordem.forEach(function (k) { var a = Auto_analisarLote(periodo, gl.grupos[k]); lotes.push(a.tela); porChave[k] = a.tela; }); }
+  finally { Memo_desligar(); }
   linhas.forEach(function (l) {
     delete l._ups; delete l._novos;
     if (!l.lote) return;
@@ -495,11 +499,23 @@ function api_autoCriarMes(periodo) {
   }
 }
 
+/** Original de uma referência da prévia: anexo pela mensagem do Gmail (sem nova busca) ou arquivo da pasta do Drive. */
+function Auto_blobRef(ref, cacheMsg) {
+  if (ref.id) return DriveApp.getFileById(ref.id).getBlob();
+  if (!ref.msgId) throw new Error('Referência sem mensagem nem arquivo: ' + ref.nome + '.');
+  var anexos = cacheMsg[ref.msgId] || (cacheMsg[ref.msgId] = GmailApp.getMessageById(ref.msgId).getAttachments());
+  var a = anexos.filter(function (x) { return x.getName() === ref.nome; })[0];
+  if (!a) throw new Error('O anexo ' + ref.nome + ' não está mais no e-mail. Busque de novo.');
+  return a.copyBlob();
+}
+
 /**
- * Aprova o que foi marcado na prévia. lotes = [{chave, total, aceito}] (um lote por arquivo); colunaI = [{linha, valor, aceito}] (linhas só com RTF).
- * Refaz a busca e a conferência de cada arquivo; só grava se nada mudou desde a prévia (total igual, sem erro, coluna I não seria trocada)
- * e se os avisos foram aceitos. Cada arquivo é gravado como na Nova conferência (Api_gravarAnalise), com lote próprio.
- * Para antes do limite de tempo e devolve os que faltam em `restantes` (a tela oferece "Continuar"). Reaprovar não duplica (hash).
+ * Aprova o que foi marcado na prévia. lotes = [{chave, total, hash, refs, aceito}] (um lote por arquivo; refs = de onde veio o original);
+ * colunaI = [{linha, valor, aceito}] (linhas só com RTF).
+ * Pega os anexos direto pela mensagem achada na busca (sem nova busca no Gmail), confere cada arquivo de novo (com a memória da execução:
+ * Controle, Lançamentos e Anexo 5 lidos uma vez) e só aprova se nada mudou (mesmo hash e total, sem erro, coluna I não seria trocada)
+ * e se os avisos foram aceitos. Grava todos de uma vez (Api_gravarAnalises): um lote por arquivo, Controle e Devedor uma vez só.
+ * Se a conferência passar de AUTO_LIMITE_MS, grava o que já conferiu e devolve o resto em `restantes` (a tela oferece "Continuar").
  */
 function api_autoAprovar(periodo, lotes, colunaI) {
   var lock = LockService.getScriptLock(), temLock = false, inicio = Date.now();
@@ -510,16 +526,15 @@ function api_autoAprovar(periodo, lotes, colunaI) {
     if (!lotes.length && !colunaI.length) return { ok: false, erro: 'Nada marcado.' };
     if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' };
     temLock = true;
-    var linhas = Auto_simular(periodo, null, true), gl = Auto_gruposLote(linhas);
-    var gravadas = [], puladas = [], restantes = [], arquivos = [];
-    var base = 'AUTO-' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMdd-HHmmss');
+    var gravadas = [], puladas = [], restantes = [], arquivos = [], bkPendentes = {}, total = 0;
 
-    // 1) Linhas só com RTF: colunas I e F (F = data da aprovação), depois do "li e aceito".
+    // 1) Linhas só com RTF: colunas I e F (F = data da aprovação), depois do "li e aceito". Precisa da busca (o valor vem do RTF).
     if (colunaI.length) {
+      var linhas = Auto_simular(periodo, null, true); Auto_gruposLote(linhas);
       var aba = Persist_controle().getSheetByName(Config_obter('ABA_CONTROLE')), pastas = Auto_pastas();
       colunaI.forEach(function (c) {
         var l = linhas.filter(function (x) { return x.linha === c.linha; })[0];
-        var rot = l ? l.operadora + ' ' + l.tipoBrisa + ' → ' + l.tipoRel + ' (linha ' + l.linha + ')' : 'linha ' + c.linha;
+        var rot = l ? l.operadora + ' ' + l.tipoBrisa + ' → ' + l.tipoRel : 'linha ' + c.linha;
         if (!l || l.status !== 'SO_COLUNA_I') { puladas.push(rot + ': ' + (l ? l.motivo || l.status : 'não está mais na busca')); return; }
         if (!c.aceito) { puladas.push(rot + ': sem "li e aceito".'); return; }
         if (Math.abs(l.valor - Number(c.valor)) >= 0.005) { puladas.push(rot + ': o valor mudou desde a prévia. Busque de novo.'); return; }
@@ -530,33 +545,49 @@ function api_autoAprovar(periodo, lotes, colunaI) {
         });
         aba.getRange(l.linha, CTRL_COL_I).setValue(l.valor);   // poucas células e não contíguas
         aba.getRange(l.linha, CTRL_COL_F).setValue(new Date());
-        gravadas.push(rot + ': só coluna I = ' + l.valor.toFixed(2) + ' (' + l.fonte + ')');
+        gravadas.push(rot + ' · I' + l.linha + ' = ' + Auto_brl(l.valor).replace('R$ ', '') + ' · só coluna I (' + l.fonte + ')');
+        total += l.valor;
       });
       SpreadsheetApp.flush();
     }
 
-    // 2) Um lote por arquivo, como na Nova conferência.
-    lotes.forEach(function (e, i) {
-      if (Date.now() - inicio > AUTO_LIMITE_MS) { restantes.push(e); return; }
-      var g = gl.grupos[e.chave];
-      if (!g) { puladas.push(e.chave + ': o arquivo não apareceu na busca de novo. Busque de novo.'); return; }
-      var a = Auto_analisarLote(periodo, g), t = a.tela;
-      if (t.status !== 'PRONTO' && t.status !== 'AVISO') { puladas.push(e.chave + ': ' + (t.motivo || (t.erros || []).join(' | ') || t.status)); return; }
-      if (Math.abs(t.total - Number(e.total)) >= 0.005) { puladas.push(e.chave + ': o total mudou desde a prévia (' + Number(e.total).toFixed(2) + ' → ' + t.total.toFixed(2) + '). Busque de novo.'); return; }
-      if (t.avisos.length && !e.aceito) { puladas.push(e.chave + ': ' + t.avisos.length + ' aviso(s) sem "li e aceito".'); return; }
-      try {
-        var res = Api_gravarAnalise(a.r, a.r.validacao.avisos.map(function (x) { return x.id; }), email, 'AUTO_APROVAR', { loteId: base + '-' + ('0' + (i + 1)).slice(-2) });
-        if (res.ok) gravadas.push(e.chave + ': lote ' + res.lote + ', ' + res.lancamentos + ' lançamento(s), total ' + res.total.toFixed(2) + '. ' + res.controle.join(' '));
-        else puladas.push(e.chave + ': ' + res.erro);
-      } catch (x) { puladas.push(e.chave + ': ' + x.message); }
-    });
+    // 2) Arquivos: confere cada um de novo (memória ligada) e grava todos juntos.
+    var itens = [], telas = [], cacheMsg = {};
+    Memo_ligar();
+    try {
+      lotes.forEach(function (e) {
+        if (Date.now() - inicio > AUTO_LIMITE_MS) { restantes.push(e); return; }
+        var ups;
+        try { ups = (e.refs || []).map(function (ref) { return { nome: ref.nome, blob: Auto_blobRef(ref, cacheMsg) }; }); }
+        catch (x) { puladas.push(e.chave + ': ' + x.message); return; }
+        if (!ups.length) { puladas.push(e.chave + ': sem arquivo. Busque de novo.'); return; }
+        var a = Auto_analisarLote(periodo, { chave: e.chave, ups: ups, linhas: [] }), t = a.tela;
+        if (t.status !== 'PRONTO' && t.status !== 'AVISO') { puladas.push(e.chave + ': ' + (t.motivo || (t.erros || []).join(' | ') || t.status)); return; }
+        if (e.hash && t.hash !== e.hash) { puladas.push(e.chave + ': o arquivo mudou desde a prévia. Busque de novo.'); return; }
+        if (Math.abs(t.total - Number(e.total)) >= 0.005) { puladas.push(e.chave + ': o total mudou desde a prévia. Busque de novo.'); return; }
+        if (t.avisos.length && !e.aceito) { puladas.push(e.chave + ': ' + t.avisos.length + ' aviso(s) sem "li e aceito".'); return; }
+        itens.push({ r: a.r, aceites: a.r.validacao.avisos.map(function (x) { return x.id; }) }); telas.push(t);
+      });
+    } finally { Memo_desligar(); }
+
+    if (itens.length) {
+      var res = Api_gravarAnalises(itens, email, 'AUTO_APROVAR');
+      if (!res.ok) puladas.push('Nenhum arquivo gravado: ' + res.erro);
+      else res.itens.forEach(function (it, i) {
+        gravadas.push(it.blocos.join(', ') + ' = ' + Auto_brl(it.total).replace('R$ ', '') + ' · lote ' + it.lote);
+        total += it.total;
+        (telas[i].bk || []).forEach(function (b) { if (b.status !== 'CALCULADO') bkPendentes[b.operadora] = true; });
+      });
+    }
     Log_registrar('AUTO_PREENCHER', '', arquivos, [], gravadas.length ? 'GRAVADO' : 'NADA_GRAVADO', periodo + ' · ' + gravadas.concat(
       puladas.map(function (p) { return 'pulada ' + p; }), restantes.map(function (r) { return 'falta ' + r.chave; })).join(' | '));
-    return { ok: true, gravadas: gravadas, puladas: puladas, restantes: restantes, arquivosNovos: arquivos };
+    return { ok: true, gravadas: gravadas, puladas: puladas, restantes: restantes, total: Math.round(total * 100) / 100,
+      bkPendentes: Object.keys(bkPendentes), arquivosNovos: arquivos };
   } catch (e) {
     Log_registrar('AUTO_PREENCHER', '', [], [], 'ERRO', e.message);
     return { ok: false, erro: e.message };
   } finally {
+    Memo_desligar();
     if (temLock) lock.releaseLock();
   }
 }
