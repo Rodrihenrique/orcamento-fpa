@@ -447,4 +447,77 @@ t('mês novo: Devedor_garantirAba copia a aba do mês anterior e esvazia os bloc
   assert.strictEqual(run('Devedor_garantirAba(Devedor_planilha(), "202612")').log, null);
 });
 
+// ---- B&K do mês com o lado brisanet vindo do CSV da busca da coluna I (Drive)
+t('B&K 202611: lado VIVO aprovado + CSV brisanet no Drive → calcula, avisa se a coluna I não bate, grava K/L, idempotente; estorno usa o Drive', () => {
+  ['CtTotal.gs', 'Parsers.gs', 'Entrada.gs', 'Automacao.gs', 'BkMensal.gs', 'Api.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
+  ctx.mapaBK = { 'J71': { operadora: 'BRISANET', uf: 'CE', tipo: 'SMP', mapeada: true }, '454': { operadora: 'VIVO', uf: 'CE', tipo: 'SMP', mapeada: true } };
+  run('Eot_carregarMapa = function () { return mapaBK; }');
+  ctx.Utilities.computeDigest = (alg, bytes) => Array.from(require('crypto').createHash('sha256').update(Buffer.from(bytes)).digest()).map(b => b > 127 ? b - 256 : b);
+  ctx.Utilities.DigestAlgorithm = { SHA_256: 1 };
+  const lBK = (b, r, min, valor) => [b, r, '202611', '202610', 'P', '00', 'LENV', 'N', '1', min, '0,01', '0', '0', '0', valor, '85'].join(';');
+  const texto = [lBK('J71', '454', '100,0', '1,00'), lBK('J71', '454', '20,0', '0,20')].join('\n');
+  const arq = (nome, txt) => ({ getName: () => nome, isTrashed: () => false, getBlob: () => ({ getBytes: () => Array.from(Buffer.from(txt)), getDataAsString: () => txt }) });
+  const it = a => { let i = 0; return { hasNext: () => i < a.length, next: () => a[i++] }; };
+  const arquivos = [arq('DETRAF_BRISANET_MOVEL_SME_VIVO_202611_1.CSV', texto), arq('DETRAF_BRISANET_MOVEL_SME_VIVO_202610_1.CSV', texto), arq('DETRAF_BRISANET_MOVEL_SME_TIM_202611_1.CSV', texto)];
+  props.AUTO_PASTA_CSV = 'csv';
+  ctx.DriveApp = { getFolderById: () => ({ getFiles: () => it(arquivos) }) };
+
+  // Sem o lado da VIVO no sistema: pendente, mesmo com o CSV da brisanet no Drive.
+  let b = run('BKM_calcular("202611", ["VIVO"], null)')[0];
+  assert.strictEqual(b.status, 'PENDENTE'); assert.ok(/DETRAF da VIVO/.test(b.falta), b.falta);
+  assert.strictEqual(b.origem.brisa, 'CSV no Drive: DETRAF_BRISANET_MOVEL_SME_VIVO_202611_1.CSV');
+
+  // Lado da VIVO aprovado pela conferência (só RECEBIMENTO).
+  const K = '202611|SMP|SMP|TELEFONICA_MOVEL|RECEBIMENTO';
+  ctx.gv = [{ chave: K, periodo: '202611', tipoBrisa: 'SMP', tipoParceiro: 'SMP', holding: 'TELEFONICA_MOVEL', direcao: 'RECEBIMENTO', totalCentavos: 100, chamadas: 1, minutos: 40, linhas: 1,
+    registros: [Object.assign(regBK('454', 'J71', 40, 0.01), {})] }];
+  ctx.gv[0].registros[0].colunas[2] = '202611';
+  const l = run('Persist_gravarLote("LV11", gv, ["hv"], ["vivo.csv"], "detraf-csv", "u@x")'); ctx.vv = l.versaoPorChave; ctx.av = l.loteAnteriorPorChave;
+  run('Persist_gravarDetalhe("202611", gv, "LV11", vv, av)');
+
+  b = run('BKM_calcular("202611", ["VIVO"], null)')[0];
+  assert.strictEqual(b.status, 'CALCULADO'); assert.strictEqual(b.totalArquivoBrisa, 1.2); assert.strictEqual(b.arquivosBrisa.length, 1);
+  assert.strictEqual(b.arquivosBrisa[0].hash.length, 64);
+  // I = (120 − 40)/2 = 40 min × 0,01 = 0,40 → /0,9635 = 0,4152 → 0,42 (VIVO arredonda por linha)
+  assert.strictEqual(b.calc.k, 0.42); assert.strictEqual(b.calc.l, 0);
+  // Mesmo valor que a conferência daria com o arquivo da brisanet no lote (Persist_linhaBK sobre os registros).
+  ctx.regsB = run('Parsers_ler({ nome: "DETRAF_BRISANET_MOVEL_SME_VIVO_202611_1.CSV", texto: ' + JSON.stringify(texto) + ', hash: "x" }).registros');
+  const viaLote = run('BK_calcular(regsB.map(function (r) { return Persist_linhaBK(r.eotBilhetagem, r.eotRelacionada, r.detalhe.cn, r.detalhe.tarifa, r.minutos); }),' +
+    ' Persist_linhasDetalheBK("202611", [BK_blocos("VIVO").op])[BK_blocos("VIVO").op], Config_regrasBK().VIVO, Persist_paramsBK())');
+  assert.strictEqual(viaLote.k, b.calc.k); assert.strictEqual(viaLote.l, b.calc.l);
+
+  // Coluna I em branco → aviso; com o valor do arquivo → sem aviso.
+  ctx.bkm = [b];
+  const linhaVivo = run('Controle_acharLinha(Controle_ler(), Controle_itemBK("202611", "VIVO")).idx');
+  assert.ok(linhaVivo >= 0);
+  let p = run('BKM_plano(bkm)').porOp.VIVO;
+  assert.ok(p.avisos.some(a => /^BK_COLUNA_I:VIVO/.test(a.id)), JSON.stringify(p.avisos));
+  C.g[2 + linhaVivo][8] = 1.2;
+  p = run('BKM_plano(bkm)').porOp.VIVO;
+  assert.strictEqual(p.avisos.length, 0, JSON.stringify(p.avisos)); assert.strictEqual(p.erros.length, 0);
+
+  // Valor diferente da prévia: não grava.
+  let r = run('Api_bkGravarEscolhas("202611", [{ operadora: "VIVO", k: 9, l: 0 }], [], null, "BK-T0")');
+  assert.strictEqual(r.gravadas.length, 0); assert.ok(/mudou desde a prévia/.test(r.puladas[0]));
+  // Grava: K/L no Controle e registro ATIVO com a origem.
+  r = run('Api_bkGravarEscolhas("202611", [{ operadora: "VIVO", k: 0.42, l: 0 }], [], null, "BK-T1")');
+  assert.strictEqual(r.gravadas.length, 1, JSON.stringify(r));
+  assert.strictEqual(C.g[2 + linhaVivo][10], 0.42); assert.strictEqual(Number(C.g[2 + linhaVivo][11]), 0);
+  const bkAba = sistema.getSheetByName('BillKeep'), ult = () => bkAba.g.filter(x => x[0] === '202611');
+  assert.strictEqual(ult().length, 1); assert.strictEqual(ult()[0][7], 'ATIVO'); assert.ok(/CSV no Drive/.test(ult()[0][9]), ult()[0][9]);
+  // De novo: igual, não cria registro.
+  r = run('Api_bkGravarEscolhas("202611", [{ operadora: "VIVO", k: 0.42, l: 0 }], [], null, "BK-T2")');
+  assert.ok(r.logs.some(x => /igual ao já registrado/.test(x)), r.logs.join('|')); assert.strictEqual(ult().length, 1);
+
+  // Conferência da VIVO (só RECEBIMENTO no lote): agora calcula com o CSV do Drive.
+  ctx.agv = { grupos: ctx.gv };
+  const c = run('Api_calcularBK(agv, "202611")')[0];
+  assert.strictEqual(c.status, 'CALCULADO'); assert.strictEqual(c.calc.k, 0.42); assert.ok(/^CSV no Drive/.test(c.origem.brisa));
+
+  // Estorno do lote da VIVO: sem o lado da operadora, K/L voltam a zero.
+  const e = run('Persist_estornarLote("LV11", "teste")');
+  assert.ok(e.controle.some(x => /B&K VIVO 202611: sem os dois lados/.test(x)), e.controle.join('|'));
+  assert.strictEqual(C.g[2 + linhaVivo][10], 0);
+});
+
 console.log('\n' + ok + ' testes de persistência passaram');

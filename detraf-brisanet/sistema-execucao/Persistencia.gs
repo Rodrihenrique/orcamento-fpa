@@ -412,14 +412,20 @@ function Persist_bkAposEstorno(itens, loteId, motivo) {
   });
   var chaves = Object.keys(alvos);
   if (!chaves.length) return [];
-  var logs = [], params = Persist_paramsBK();
+  var logs = [], params = Persist_paramsBK(), cache = {};
   chaves.forEach(function (k) {
     var a = alvos[k], bl = BK_blocos(a.op);
     var det = Persist_linhasDetalheBK(a.periodo, [bl.brisa, bl.op]);
     var antes = Persist_estornarBK(a.periodo, a.op, 'Estorno do lote ' + loteId + ': ' + motivo), depois = { k: 0, l: 0 };
-    if (det[bl.brisa].length && det[bl.op].length) {
-      var calc = BK_calcular(det[bl.brisa], det[bl.op], regras[a.op], params);
-      Persist_gravarBK(a.periodo, a.op, calc, 'ESTORNO:' + loteId, 'Recalculado após estorno do lote ' + loteId);
+    var brisa = det[bl.brisa], origem = '';
+    // Lado brisanet que entrou só pela busca da coluna I: o CSV do Drive continua valendo depois do estorno.
+    if (!brisa.length && det[bl.op].length) {
+      try { var fora = BKM_ladoBrisaFora(a.periodo, a.op, null, cache); if (fora.linhas.length) { brisa = fora.linhas; origem = ' Lado brisanet: ' + fora.rotulo + '.'; } }
+      catch (e) { logs.push('B&K ' + a.op + ' ' + a.periodo + ': CSV do Drive não lido (' + e.message + ').'); }
+    }
+    if (brisa.length && det[bl.op].length) {
+      var calc = BK_calcular(brisa, det[bl.op], regras[a.op], params);
+      Persist_gravarBK(a.periodo, a.op, calc, 'ESTORNO:' + loteId, 'Recalculado após estorno do lote ' + loteId + '.' + origem);
       depois = { k: calc.k, l: calc.l };
       logs.push('B&K ' + a.op + ' ' + a.periodo + ' recalculado: K ' + calc.k.toFixed(2) + ' / L ' + calc.l.toFixed(2) + '.');
     } else logs.push('B&K ' + a.op + ' ' + a.periodo + ': sem os dois lados após o estorno; K/L voltam a zero.');

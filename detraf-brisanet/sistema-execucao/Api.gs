@@ -63,6 +63,7 @@ function Api_analisar(payload) {
           '. O ICMS dessas linhas foi calculado com alíquota 0, como faz a planilha.' });
     });
     if (plano) {
+      bk.forEach(function (b) { var av = b.status === 'CALCULADO' ? BKM_avisoColunaI(plano.dados, b) : null; if (av) validacao.avisos.push(av); });
       plano.erros.forEach(function (x) { validacao.erros.push(x); });
       plano.avisos.forEach(function (x) { validacao.avisos.push(x); });
     }
@@ -123,16 +124,25 @@ function Api_calcularBK(agrupado, periodo) {
   var doLote = function (g) {
     return g.registros.map(function (r) { return Persist_linhaBK(r.eotBilhetagem, r.eotRelacionada, r.detalhe.cn, r.detalhe.tarifa, r.minutos); });
   };
+  var cache = {};
   return ops.map(function (op) {
     var b = BK_blocos(op), gs = porOp[op];
     var brisa = gs.EMISSAO ? doLote(gs.EMISSAO) : det[b.brisa];
     var outro = gs.RECEBIMENTO ? doLote(gs.RECEBIMENTO) : det[b.op];
+    var origemBrisa = gs.EMISSAO ? 'este lote' : 'já aprovado', fora = null;
+    // Lado brisanet que entrou só pela busca da coluna I: usa o CSV que a busca deixou no Drive.
+    if (!brisa.length) {
+      fora = BKM_ladoBrisaFora(periodo, op, null, cache);
+      if (fora.linhas.length) { brisa = fora.linhas; origemBrisa = fora.rotulo; }
+    }
     if (!brisa.length || !outro.length) {
       return { periodo: periodo, operadora: op, status: 'PENDENTE', calc: null,
-        falta: !brisa.length ? 'o DETRAF da brisanet (' + b.brisa + ')' : 'o DETRAF da ' + op + ' (' + b.op + ')' };
+        falta: !brisa.length ? 'o DETRAF da brisanet (' + b.brisa + ')' + (fora && fora.motivo ? ' — ' + fora.motivo : '') : 'o DETRAF da ' + op + ' (' + b.op + ')' };
     }
     return { periodo: periodo, operadora: op, status: 'CALCULADO', falta: '', calc: BK_calcular(brisa, outro, regras[op], params),
-      origem: { brisa: gs.EMISSAO ? 'este lote' : 'já aprovado', operadora: gs.RECEBIMENTO ? 'este lote' : 'já aprovado' } };
+      origem: { brisa: origemBrisa, operadora: gs.RECEBIMENTO ? 'este lote' : 'já aprovado' },
+      arquivosBrisa: fora && fora.linhas.length ? fora.arquivos : [],
+      totalArquivoBrisa: fora && fora.linhas.length ? Modelo_centavosParaReais(fora.totalCentavos) : null };
   });
 }
 
@@ -249,7 +259,7 @@ function api_aprovar(payload) {
       if (b.status !== 'CALCULADO') { logsBK.push('B&K ' + b.operadora + ' pendente: falta ' + b.falta + '.'); return; }
       try {
         Persist_garantirAbaIcms();
-        Persist_gravarBK(b.periodo, b.operadora, b.calc, loteId, '');
+        Persist_gravarBK(b.periodo, b.operadora, b.calc, loteId, b.arquivosBrisa && b.arquivosBrisa.length ? 'Lado brisanet: ' + b.origem.brisa : '');
         logsBK.push('B&K ' + b.operadora + ' ' + b.periodo + ': K ' + b.calc.k.toFixed(2) + ' / L ' + b.calc.l.toFixed(2) + '.');
       } catch (e) { logsBK.push('B&K ' + b.operadora + ' NÃO registrado: ' + e.message); }
     });
@@ -287,6 +297,72 @@ function api_estornar(loteId, motivo) {
   } finally {
     if (temLock) { try { lock.releaseLock(); } catch (x) { /* ignora */ } }
   }
+}
+
+// ---- B&K do mês (botão "Calcular B&K do mês") ----------------------------------
+
+/** Prévia do B&K de um período para VIVO, TIM e CLARO. Não grava nada. */
+function api_bkPrevia(periodo) {
+  try {
+    Api_exigirAutorizado();
+    periodo = String(periodo || '').trim();
+    if (!/^\d{6}$/.test(periodo)) return { ok: false, erro: 'Informe o período no formato AAAAMM.' };
+    var bks = BKM_calcular(periodo, Object.keys(Config_regrasBK()), null), plano = BKM_plano(bks);
+    Log_registrar('BK_PREVIA', '', [], [], 'OK', periodo + ': ' + bks.map(function (b) {
+      return b.operadora + ' ' + (b.calc ? 'K ' + b.calc.k.toFixed(2) + ' / L ' + b.calc.l.toFixed(2) : 'pendente') + ' (' + b.origem.brisa + ')';
+    }).join(' | '));
+    return { ok: true, periodo: periodo, bk: bks.map(function (b) { return BKM_tela(b, plano.porOp[b.operadora]); }) };
+  } catch (e) {
+    Log_registrar('BK_PREVIA', '', [], [], 'ERRO', e.message);
+    return { ok: false, erro: e.message };
+  }
+}
+
+/**
+ * Grava o B&K das operadoras escolhidas: escolhas = [{operadora, k, l}] (valores da prévia); aceites = ids dos avisos.
+ * Refaz o cálculo no servidor; só grava se o valor é o mesmo da prévia, sem erro e com todos os avisos aceitos.
+ */
+function api_bkGravar(periodo, escolhas, aceites) {
+  var lock = LockService.getScriptLock(), temLock = false;
+  try {
+    Api_exigirAutorizado();
+    if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' };
+    temLock = true;
+    var r = Api_bkGravarEscolhas(String(periodo), escolhas, aceites, null, 'BK-' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMdd-HHmmss'));
+    Log_registrar('BK_GRAVAR', r.lote, r.arquivos, r.hashes, r.gravadas.length ? 'GRAVADO' : 'NADA_GRAVADO', periodo + ' · ' + r.logs.concat(r.puladas.map(function (p) { return 'pulada ' + p; })).join(' | '));
+    return { ok: true, gravadas: r.gravadas, puladas: r.puladas, logs: r.logs };
+  } catch (e) {
+    Log_registrar('BK_GRAVAR', '', [], [], 'ERRO', e.message);
+    return { ok: false, erro: e.message };
+  } finally {
+    if (temLock) { try { lock.releaseLock(); } catch (x) { /* já liberado */ } }
+  }
+}
+
+/** Núcleo da gravação do B&K (botão e busca da coluna I). Chamar no lock. */
+function Api_bkGravarEscolhas(periodo, escolhas, aceites, extrasPorOp, loteId) {
+  var quer = {}; (escolhas || []).forEach(function (e) { quer[e.operadora] = e; });
+  var ops = Object.keys(quer), out = { lote: loteId, gravadas: [], puladas: [], logs: [], arquivos: [], hashes: [] };
+  if (!ops.length) return out;
+  aceites = aceites || [];
+  var bks = BKM_calcular(periodo, ops, extrasPorOp), plano = BKM_plano(bks), ok = [];
+  bks.forEach(function (b) {
+    var e = quer[b.operadora], p = plano.porOp[b.operadora], rot = 'B&K ' + b.operadora + ' ' + periodo;
+    if (b.status !== 'CALCULADO') { out.puladas.push(rot + ': falta ' + b.falta + '.'); return; }
+    if (Math.abs(b.calc.k - Number(e.k)) >= 0.005 || Math.abs(b.calc.l - Number(e.l)) >= 0.005) {
+      out.puladas.push(rot + ': o valor mudou desde a prévia (K ' + Number(e.k).toFixed(2) + ' → ' + b.calc.k.toFixed(2) + ', L ' + Number(e.l).toFixed(2) + ' → ' + b.calc.l.toFixed(2) + '). Calcule de novo.'); return;
+    }
+    if (p.erros.length) { out.puladas.push(rot + ': ' + p.erros.map(function (x) { return x.mensagem; }).join(' ')); return; }
+    var semAceite = p.avisos.filter(function (a) { return aceites.indexOf(a.id) === -1; });
+    if (semAceite.length) { out.puladas.push(rot + ': ' + semAceite.length + ' aviso(s) sem "li e aceito".'); return; }
+    ok.push(b);
+    b.arquivosBrisa.forEach(function (a) { out.arquivos.push(a.nome); out.hashes.push(a.hash || ''); });
+  });
+  if (ok.length) {
+    out.logs = BKM_gravar(ok, plano, loteId);
+    out.gravadas = ok.map(function (b) { return 'B&K ' + b.operadora + ' ' + periodo + ': K ' + b.calc.k.toFixed(2) + ' / L ' + b.calc.l.toFixed(2); });
+  }
+  return out;
 }
 
 // ---- Relatórios (somente leitura) ---------------------------------------------

@@ -105,3 +105,36 @@ function BK_blocos(op) {
     op: Calculo_tituloBloco({ holding: h, direcao: 'RECEBIMENTO', tipoBrisa: 'SMP', tipoParceiro: 'SMP' })
   };
 }
+
+/** Registro do parser (Parsers_registroDeColunas) → linha do B&K. */
+function BK_linhaDeRegistro(r) {
+  return { credora: Modelo_normalizarEot(r.eotBilhetagem), devedora: Modelo_normalizarEot(r.eotRelacionada),
+           cn: String((r.detalhe && r.detalhe.cn) || '').trim(), tarifa: Number(r.detalhe && r.detalhe.tarifa) || 0, minutos: Number(r.minutos) || 0 };
+}
+
+/**
+ * Lado brisanet (SMP → SMP, brisanet credora) de uma operadora a partir de arquivos CSV que NÃO passaram
+ * pela conferência (ex.: o CSV que a busca da coluna I usou). Mesmo parser e mesmo agrupamento da conferência;
+ * só entram as linhas do grupo EMISSAO SMP × SMP da holding da operadora. Arquivo repetido (mesmo hash ou nome) conta uma vez.
+ *  arquivos: [{ nome, texto, hash? }]   mapa: Anexo 5 (Eot_carregarMapa)
+ * Devolve { linhas, totalCentavos, arquivos:[{nome,hash}], erros:[...] }.
+ */
+function BK_ladoBrisaDeArquivos(arquivos, op, mapa) {
+  var h = BK_holdingDaOperadora(op), linhas = [], total = 0, usados = [], erros = [], vistos = {};
+  (arquivos || []).forEach(function (a) {
+    var chave = a.hash || a.nome;
+    if (vistos[chave]) return;
+    vistos[chave] = true;
+    var l = Parsers_ler({ nome: a.nome, texto: a.texto, hash: a.hash || '' });
+    if (!l.ok) { erros.push(a.nome + ': ' + l.erro); return; }
+    var achou = false;
+    Calculo_agrupar(l.registros, mapa).grupos.forEach(function (g) {
+      if (g.direcao !== 'EMISSAO' || g.tipoBrisa !== 'SMP' || g.tipoParceiro !== 'SMP' || g.holding !== h) return;
+      achou = true; total += g.totalCentavos;
+      g.registros.forEach(function (r) { linhas.push(BK_linhaDeRegistro(r)); });
+    });
+    if (achou) usados.push({ nome: a.nome, hash: a.hash || '' });
+    else erros.push(a.nome + ': nenhuma linha brisanet SMP → ' + op + ' SMP no arquivo.');
+  });
+  return { linhas: linhas, totalCentavos: total, arquivos: usados, erros: erros };
+}

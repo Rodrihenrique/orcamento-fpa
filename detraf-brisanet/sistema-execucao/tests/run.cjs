@@ -310,4 +310,24 @@ t('B&K: só um lado com minutos vira linha 100%/0% sem quebrar; chave usa a tari
   assert.ok(Math.abs(r.linhas[0].liquido - 3) < 1e-9);                 // I = 20 × (1 − 0,5) = 10 → 10 × 0,30
 });
 
+// ---- B&K com o lado brisanet vindo de arquivo (CSV que a busca da coluna I usou)
+const lBK = (b, r, min, tarifa, valor, cn) => [b, r, '202611', '202610', 'P', '00', 'LENV', 'N', '1', min, tarifa, '0', '0', '0', valor, cn].join(';');
+ctx.mapaBK = { 'J71': { operadora: 'BRISANET', uf: 'CE', tipo: 'SMP', mapeada: true }, '454': { operadora: 'VIVO', uf: 'CE', tipo: 'SMP', mapeada: true },
+               '455': { operadora: 'VIVO', uf: 'PE', tipo: 'SMP', mapeada: true }, '100': { operadora: 'CLARO', uf: 'SP', tipo: 'SMP', mapeada: true } };
+const csvBrisaVivo = ['Credora;Devedora;Referencia;Trafego;POI;Rel;DESC;GH;Chamadas;Minutos;Tarifa;Liq;PIS;ICMS;Bruto;CN',
+  lBK('J71', '454', '100,0', '0,01499', '1,50', '85'), lBK('J71', '455', '10,5', '0,01499', '0,16', '81'),
+  lBK('J71', '100', '5,0', '0,01499', '0,08', '85'),          // brisanet → CLARO: não entra no B&K da VIVO
+  lBK('454', 'J71', '7,0', '0,01499', '0,10', '85')            // VIVO credora no mesmo arquivo: lado da operadora, não entra
+].join('\n');
+
+t('B&K lado brisanet do arquivo: só EMISSAO SMP×SMP da operadora; arquivo repetido conta 1 vez', () => {
+  ctx.arqsBK = [{ nome: 'DETRAF_BRISANET_MOVEL_SME_VIVO_202611_1.CSV', texto: csvBrisaVivo, hash: 'h1' },
+                { nome: 'DETRAF_BRISANET_MOVEL_SME_VIVO_202611_1 (2).CSV', texto: csvBrisaVivo, hash: 'h1' }];
+  const l = run('BK_ladoBrisaDeArquivos(arqsBK, "VIVO", mapaBK)');
+  assert.strictEqual(l.linhas.length, 2); assert.strictEqual(l.totalCentavos, 166); assert.strictEqual(l.arquivos.length, 1);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(l.linhas[0])), { credora: 'J71', devedora: '454', cn: '85', tarifa: 0.01499, minutos: 100 });
+  const o = run('BK_ladoBrisaDeArquivos(arqsBK, "TIM", mapaBK)');
+  assert.strictEqual(o.linhas.length, 0); assert.ok(/nenhuma linha brisanet SMP → TIM/.test(o.erros[0]));
+});
+
 console.log('\n' + ok + ' testes passaram');
