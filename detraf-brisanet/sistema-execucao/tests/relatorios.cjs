@@ -1,7 +1,7 @@
 // Testes de Relatorios.gs (parte pura) sem Apps Script. Uso: node tests/relatorios.cjs
 const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
 const ctx = vm.createContext({ console });
-['Modelo.gs', 'Calculo.gs', 'BillKeep.gs', 'Persistencia.gs', 'Controle.gs', 'Devedor.gs', 'Relatorios.gs'].forEach(f =>
+['Modelo.gs', 'Calculo.gs', 'BillKeep.gs', 'Persistencia.gs', 'Controle.gs', 'Devedor.gs', 'EncontroContas.gs', 'Relatorios.gs'].forEach(f =>
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
 // Api_linhaEot vive em Api.gs; carrega só a função.
 vm.runInContext(`function Api_linhaEot(e) { return { eot: e.eot, operadora: e.operadora, uf: e.uf, tipo: e.tipo, mapeada: e.mapeada,
@@ -134,13 +134,26 @@ t('histórico do Controle: ignora total do mês, corrige G "2026011" pelo mês d
   const h = JSON.parse(run('JSON.stringify(Rel_historicoControle(hc))'));
   assert.strictEqual(h.length, 2);
   assert.deepStrictEqual(h[0], { periodo: '202605', linha: 4, operadora: 'CLARO', ehBk: true, bkVazio: false, tipoBrisa: 'SMP', tipoParceiro: 'SMP', receber: 34794.35, pagar: 21945.89, bkReceber: 8964.28, bkPagar: 1785.33, receberVazio: false, pagarVazio: false,
-    contBrisa: 0, retBrisa: 'Não', contRel: -1995.79, retRel: 'Sim' });
+    contBrisa: 0, retBrisa: 'Não', contRel: -1995.79, retRel: 'Sim', encontro: 5183.16 });
   assert.strictEqual(h[1].retBrisa, ''); assert.strictEqual(h[0].receberVazio, false); assert.strictEqual(h[1].pagarVazio, false); assert.strictEqual(h[1].contRel, 0);
   ctx.hc2 = [['BRISANET', 'SMP', 'TIM', 'STFC', '-', '', 202611, 'NOVEMBRO', 0, '', 0, 0]];
   const h2 = JSON.parse(run('JSON.stringify(Rel_historicoControle(hc2))'));
   assert.strictEqual(h2[0].ehBk, false); assert.strictEqual(h2[0].bkVazio, false);
   assert.strictEqual(h2[0].receberVazio, false, 'zero digitado não é vazio'); assert.strictEqual(h2[0].pagarVazio, true);
   assert.strictEqual(h[1].periodo, '202611'); assert.strictEqual(h[1].pagar, 0); assert.strictEqual(h[1].bkReceber, 0);
+});
+
+t('histórico do Controle: encontro (Q) igual à coluna Q da planilha (Controle TESTE, 202605/202609)', () => {
+  // [linha do Controle, valores A:P, Q da planilha]
+  ctx.hq = [
+    ['BRISANET', 'SMP', 'CLARO', 'STFC', '-', '', 202605, 'MAIO', 'R$ 19.877,65', '-R$ 16.041,09', 'R$ 0,00', 'R$ 0,00', 'R$ 1.490,33', 'Sim', 'R$ 0,00', 'Não'],
+    ['BRISANET', 'SMP', 'CLARO', 'SMP', 'B&K', '', 202605, 'MAIO', 'R$ 34.794,35', '-R$ 21.945,89', 'R$ 8.964,28', '-R$ 1.785,33', 'R$ 182,14', 'Sim', 'R$ 0,00', 'Não'],
+    ['BRISANET', 'STFC', 'TIM', 'SMP/STFC', '-', '', 202605, 'MAIO', 'R$ 18.168,64', '-R$ 2.846,72', 'R$ 0,00', 'R$ 0,00', 'R$ 0,00', 'Não', '-R$ 12.085,00', 'Não'],
+    ['BRISANET', 'SMP', 'CLARO', 'SMP', 'B&K', '', 202609, 'SETEMBRO', 'R$ 38.556,08', '-R$ 26.487,05', 'R$ 12.004,90', '-R$ 5.395,05', 'R$ 0,00', 'Não', '-R$ 9.292,00', 'Sim'],
+    ['BRISANET', 'SMP', 'SURF', 'SMP', '-', '', 202609, 'SETEMBRO', 'R$ 17.441,68', '-R$ 123,04', 'R$ 0,00', 'R$ 0,00', 'R$ 0,00', 'Não', '-R$ 12.980,75', 'Sim']
+  ];
+  const h = JSON.parse(run('JSON.stringify(Rel_historicoControle(hq))'));
+  assert.deepStrictEqual(h.map(x => x.encontro), [5326.89, 7361.09, 15321.92, -2682.15, 4337.89]);   // Q5/Q8/Q11 e Q104/Q108 da planilha
 });
 
 t('Devedor: blocos por provedor, somados por CN × tarifa, total do bloco', () => {

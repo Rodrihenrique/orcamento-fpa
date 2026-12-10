@@ -353,7 +353,7 @@ function Rel_valorControle(v) {
 function Rel_textoControle(v) { return v === null || v === undefined ? '' : String(v).trim(); }
 
 /** Linhas A:P do Controle → [{periodo, operadora, tipoBrisa, tipoParceiro, receber, pagar, bkReceber, bkPagar (positivos),
- *  contBrisa, retBrisa, contRel, retRel (colunas M–P)}, linha (1-based), ehBk (E = "B&K"), bkVazio (K e L em branco)]. */
+ *  contBrisa, retBrisa, contRel, retRel (colunas M–P), encontro (Q calculado)}, linha (1-based), ehBk (E = "B&K"), bkVazio (K e L em branco)]. */
 function Rel_historicoControle(valores) {
   var out = [];
   valores.forEach(function (r, idx) {
@@ -368,7 +368,9 @@ function Rel_historicoControle(valores) {
       receberVazio: Rel_textoControle(r[8]) === '', pagarVazio: Rel_textoControle(r[9]) === '',
       bkReceber: Math.abs(Rel_valorControle(r[10])), bkPagar: Math.abs(Rel_valorControle(r[11])),
       // M–P: contestação brisanet (+) e da relacionada (−), com retenção Sim/Não (mesmo sinal da planilha)
-      contBrisa: Rel_valorControle(r[12]), retBrisa: Rel_textoControle(r[13]), contRel: Rel_valorControle(r[14]), retRel: Rel_textoControle(r[15]) });
+      contBrisa: Rel_valorControle(r[12]), retBrisa: Rel_textoControle(r[13]), contRel: Rel_valorControle(r[14]), retRel: Rel_textoControle(r[15]),
+      // Q (encontro de contas da linha) pela regra oficial da planilha: EC_linha (EncontroContas.gs), com sinal (+ a favor da brisanet)
+      encontro: EC_linha(r).q });
   });
   return out;
 }
