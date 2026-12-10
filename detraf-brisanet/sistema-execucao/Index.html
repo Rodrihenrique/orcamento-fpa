@@ -463,6 +463,37 @@
   #bkCards { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }   /* os cartões ocupam a largura toda */
   @media (max-width: 900px) { .envio { grid-template-columns: 1fr; } .envio .param { border-left: 0; padding-left: 0; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  /* ---------- painel: valores por operadora (v0.12) ---------- */
+  .vo-cab-dir { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+  table.vo-tab { table-layout: fixed; min-width: 1000px; }
+  table.vo-tab col.c-op { width: 150px; } table.vo-tab col.c-per { width: 120px; }
+  table.vo-tab thead tr.grp th { white-space: normal; text-align: center; color: var(--titulo); font-size: 11px; border-bottom: 0; padding-bottom: 2px; }
+  table.vo-tab thead tr.grp th span { display: block; border-bottom: 2px solid var(--c, var(--borda)); padding-bottom: 4px; margin: 0 6px; }
+  table.vo-tab thead th.num { text-align: right; }
+  table.vo-tab td, table.vo-tab th { padding-left: 8px; padding-right: 8px; }
+  table.vo-tab td.num { overflow: visible; }
+  table.vo-tab td:not(.num) { overflow: hidden; text-overflow: ellipsis; }
+  table.vo-tab tbody tr.vo-mes td { border-bottom: 0; padding-bottom: 2px; }
+  table.vo-tab tbody tr.vo-ano td { padding-top: 2px; color: var(--texto); font-size: 12.5px; border-bottom: 1px solid var(--borda); }
+  table.vo-tab tbody tr.vo-ano td.vo-per { font-weight: 600; }
+  .card .tabela-wrap table.vo-tab tbody tr.vo-ano td:first-child { padding-left: 12px; }   /* 1ª célula é o período (a operadora tem rowspan) */
+  table.vo-tab tbody tr.vo-det td { background: #FCFBFA; font-size: 12.5px; color: var(--texto); }
+  table.vo-tab tbody tr.vo-det td.vo-per { padding-left: 14px; }
+  table.vo-tab tbody tr.vo-det:last-of-type td, table.vo-tab tbody tr.vo-det.ult td { border-bottom: 1px solid var(--borda); }
+  .vo-per { color: var(--suave); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+  .vo-op { display: flex; align-items: center; gap: 6px; }
+  .vo-op .seta { width: 16px; height: 16px; fill: none; stroke: var(--suave); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; flex: none; }
+  tr.aberta .vo-op .seta { transform: rotate(180deg); }
+  table.vo-tab tr td.vo-pos.vo-pos { color: var(--ok); font-weight: 700; } table.vo-tab tr td.vo-neg.vo-neg { color: var(--rosa); font-weight: 700; }
+  .vo-pend { color: var(--suave); font-style: italic; }
+  .vo-nr { color: var(--marrom); }
+  .vo-nr::after { content: "*"; font-weight: 800; margin-left: 1px; }
+  td.vo-enc { background: #F6FBF8; } tr:hover td.vo-enc { background: #EEF7F2; }
+  table.vo-tab tfoot td { white-space: nowrap; }
+  table.vo-tab tfoot tr + tr td { border-top: 0; font-weight: 700; font-size: 12.5px; color: var(--texto); }
+  table.vo-tab small.vo-var { display: block; font-size: 11px; font-weight: 600; color: var(--suave); font-style: normal; line-height: 1.2; }
+  .vo-nota { padding: 10px 20px 14px; font-size: 12px; color: var(--suave); line-height: 1.55; }
+  .vo-nota b { color: var(--titulo); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -550,6 +581,26 @@
       <div class="bf-resumo" id="dashResumo"></div>
     </div>
     <div class="grade g4 mb" id="dashKpis"></div>
+    <div class="card mb" id="voCard">
+      <div class="card-cab">
+        <div><h3>Valores por operadora</h3><span class="sub" id="voSub"></span></div>
+        <div class="vo-cab-dir">
+          <label class="bf-campo"><span class="bf-rot">Mês</span><select id="voMes" class="bf-sel"></select></label>
+          <button type="button" class="btn btn-sec btn-sm" id="voAbrir">Expandir todos</button>
+          <button type="button" class="btn btn-sec btn-sm" id="voFechar">Recolher todos</button>
+        </div>
+      </div>
+      <div class="tabela-wrap"><table class="vo-tab">
+        <colgroup><col class="c-op"><col class="c-per"><col><col><col><col><col><col><col></colgroup>
+        <thead>
+          <tr class="grp"><th></th><th></th><th colspan="2" style="--c:var(--laranja)"><span>Detraf</span></th><th colspan="2" style="--c:var(--suave)"><span>Bill &amp; Keep</span></th><th colspan="2" style="--c:var(--laranja-claro)"><span>Contestação</span></th><th style="--c:var(--ok)"><span>Encontro</span></th></tr>
+          <tr><th>Operadora</th><th>Período</th><th class="num" title="Coluna I do Controle">A receber</th><th class="num" title="Coluna J do Controle">A pagar</th><th class="num" title="Coluna K do Controle">A receber</th><th class="num" title="Coluna L do Controle">A pagar</th><th class="num" title="Coluna M do Controle">Brisanet</th><th class="num" title="Coluna O do Controle">Relacionada</th><th class="num" title="Coluna Q do Controle (calculada pela regra da planilha)">de contas</th></tr>
+        </thead>
+        <tbody id="voCorpo"><tr><td colspan="9" class="muted">Carregando…</td></tr></tbody>
+        <tfoot id="voRodape"></tfoot>
+      </table></div>
+      <div class="vo-nota"><b>De onde vem cada número</b> (aba Controle - DETRAF E DEROAM): Detraf a receber = coluna I · a pagar = J · Bill &amp; Keep a receber = K · a pagar = L · Contestação brisanet = M · relacionada = O · Encontro de contas = Q, pela regra da planilha: linha B&amp;K usa K+L, as demais I+J, mais a contestação com retenção "Sim". <span class="vo-nr">Valor</span> = tem contestação sem retenção, que não entra no encontro (passe o mouse). "pendente" = célula ainda em branco no Controle. Segue os filtros de Ano, Operadora e Serviço acima (Roaming fica fora no padrão).</div>
+    </div>
   </div>
 
   <div class="card mb" id="pendCard">
@@ -1740,7 +1791,123 @@
     $('gOpTit').textContent = dashOp ? dashOp + ' por tipo de DETRAF' : 'Por operadora';
     graficoBarras($('gOp'), no, no.map(function (x) { return mapaOp[x].emissao; }), no.map(function (x) { return mapaOp[x].recebimento; }), $('gOpTit').textContent);
     graficoBarras($('gTipo'), nt, nt.map(function (x) { return tipos[x].emissao; }), nt.map(function (x) { return tipos[x].recebimento; }), 'A receber e a pagar por tipo de serviço');
+    desenharValores();
     desenharPendencias();
+  }
+
+  // ---- Valores por operadora (v0.12): lista por operadora com o mês escolhido e o acumulado do ano até ele.
+  // Fonte: as mesmas linhas do api_historico (aba Controle). Colunas: Detraf I (a receber) e J (a pagar), Bill & Keep K e L,
+  // contestação M (brisanet) e O (relacionada), encontro de contas Q (calculado no servidor pela regra da planilha, EC_linha).
+  // Respeita Ano, Operadora e Serviço da barra de filtros; não usa os chips de mês (o cartão tem o próprio seletor de mês).
+  var voMes = '', voAbertos = {};
+  $('voMes').addEventListener('change', function () { voMes = $('voMes').value; desenharValores(); });
+  $('voAbrir').addEventListener('click', function () { Array.prototype.forEach.call(document.querySelectorAll('#voCorpo tr[data-op]'), function (t) { voAbertos[t.getAttribute('data-op')] = true; }); desenharValores(); });
+  $('voFechar').addEventListener('click', function () { voAbertos = {}; desenharValores(); });
+  var VO_CAMPOS = ['receber', 'pagar', 'bkReceber', 'bkPagar', 'contBrisa', 'contRel', 'encontro'];
+  function voNovo() { return { receber: 0, pagar: 0, bkReceber: 0, bkPagar: 0, contBrisa: 0, contRel: 0, encontro: 0, contBrisaNr: 0, contRelNr: 0, linhas: 0, vazI: 0, vazJ: 0, bkLinhas: 0, bkVaz: 0 }; }
+  /** Soma uma linha do histórico no acumulador. A pagar e B&K a pagar entram negativos (como J e L na planilha). */
+  function voSomar(a, l) {
+    a.receber = soma2(a.receber, l.receber); a.pagar = soma2(a.pagar, -l.pagar);
+    a.bkReceber = soma2(a.bkReceber, l.bkReceber); a.bkPagar = soma2(a.bkPagar, -l.bkPagar);
+    a.contBrisa = soma2(a.contBrisa, l.contBrisa || 0); a.contRel = soma2(a.contRel, l.contRel || 0);
+    a.encontro = soma2(a.encontro, l.encontro || 0);
+    // contestação sem retenção ("Não") é só alerta: aparece na coluna, mas não entra no encontro de contas
+    if (l.contBrisa && String(l.retBrisa).toUpperCase() !== 'SIM') a.contBrisaNr = soma2(a.contBrisaNr, l.contBrisa);
+    if (l.contRel && String(l.retRel).toUpperCase() !== 'SIM') a.contRelNr = soma2(a.contRelNr, l.contRel);
+    a.linhas++; if (l.receberVazio) a.vazI++; if (l.pagarVazio) a.vazJ++;
+    if (l.ehBk) { a.bkLinhas++; if (l.bkVazio) a.bkVaz++; }
+  }
+  /** Filtro de Serviço só em Roaming: aí cada mês mostra a variação % contra o mês anterior (pedido do Rodrigo, 10/12/2026). */
+  function voSoRoaming() { return servSel.ROAMING && !servSel.SMP && !servSel.STFC && !servSel.SMS; }
+  /** Célula sem valor para comparar: coluna em branco no Controle ou sem linha de B&K. */
+  function voSemValor(a, campo) {
+    if (!a || !a.linhas) return true;
+    if (campo === 'receber') return a.vazI === a.linhas;
+    if (campo === 'pagar') return a.vazJ === a.linhas;
+    if (campo === 'bkReceber' || campo === 'bkPagar') return !a.bkLinhas || (a.bkVaz === a.bkLinhas && !a[campo]);
+    return false;
+  }
+  function voCel(a, campo, ant) {
+    var v = a[campo], cls = 'num', txt = brl(v), tit = '';
+    if (campo === 'receber' && a.linhas && a.vazI === a.linhas) { txt = 'pendente'; cls += ' vo-pend'; tit = 'Coluna Detraf Brisanet (I) em branco em todas as linhas'; }
+    else if (campo === 'pagar' && a.linhas && a.vazJ === a.linhas) { txt = 'pendente'; cls += ' vo-pend'; tit = 'Coluna Detraf Relacionada (J) em branco em todas as linhas'; }
+    else if ((campo === 'bkReceber' || campo === 'bkPagar') && !a.bkLinhas) { txt = '—'; cls += ' vo-pend'; tit = 'Sem linha de Bill & Keep'; }
+    else if ((campo === 'bkReceber' || campo === 'bkPagar') && a.bkVaz === a.bkLinhas && !v) { txt = 'pendente'; cls += ' vo-pend'; tit = 'Bill & Keep (K e L) em branco'; }
+    else if (campo === 'contBrisa' && a.contBrisaNr) { cls += ' vo-nr'; tit = 'Sem retenção (não entra no encontro): ' + brl(a.contBrisaNr); }
+    else if (campo === 'contRel' && a.contRelNr) { cls += ' vo-nr'; tit = 'Sem retenção (não entra no encontro): ' + brl(a.contRelNr); }
+    else if (campo === 'encontro') { cls += ' vo-enc ' + (v > 0 ? 'vo-pos' : v < 0 ? 'vo-neg' : ''); tit = v > 0 ? 'A favor da brisanet' : v < 0 ? 'A pagar pela brisanet' : ''; }
+    if (campo === 'encontro' && cls.indexOf('vo-enc') === -1) cls += ' vo-enc';
+    var p = { class: cls, text: txt }; if (tit) p.title = tit;
+    var td = el('td', p);
+    // variação mês a mês (só com o filtro exclusivo de Roaming); pagar/receber com o mesmo sinal, então ▲ = valor maior em módulo
+    if (ant !== undefined && voSoRoaming() && !voSemValor(a, campo) && (v || (ant && ant[campo]))) {
+      var vt = voSemValor(ant, campo) ? 'sem mês anterior' : variacao(Math.abs(v), Math.abs(ant[campo]));
+      td.appendChild(el('small', { class: 'vo-var', text: vt, title: 'Variação contra o mês anterior' }));
+    }
+    return td;
+  }
+  function voLinha(classe, colOp, rotPer, a, extra, ant) {
+    var tds = (colOp === false ? [] : [colOp || el('td', {})]).concat([el('td', { class: 'vo-per', text: rotPer })]).concat(VO_CAMPOS.map(function (c) { return voCel(a, c, ant); }));
+    var p = { class: classe }; Object.keys(extra || {}).forEach(function (k) { p[k] = extra[k]; });
+    return el('tr', p, tds);
+  }
+  function voRotMes(m) { return MES_CURTO[Number(m.substring(4, 6)) - 1] + '/' + m.substring(2, 4); }
+  function desenharValores() {
+    if (!hist) return;
+    var ano = $('dashAno').value, meses = mesesDoAno();
+    // mês padrão: o mais recente do ano com algum valor em I ou J
+    var comValor = meses.filter(function (m) { return hist.some(function (l) { return l.periodo === m && passaFiltro(l) && (l.receber || l.pagar); }); });
+    if (meses.indexOf(voMes) === -1) voMes = comValor[comValor.length - 1] || meses[meses.length - 1] || '';
+    var sel = $('voMes'); sel.textContent = '';
+    meses.slice().reverse().forEach(function (m) { sel.appendChild(el('option', { value: m, text: nomeMesSo(m).charAt(0) + nomeMesSo(m).substring(1).toLowerCase() + '/' + m.substring(0, 4) })); });
+    sel.value = voMes;
+    var corpo = $('voCorpo'), rod = $('voRodape'); corpo.textContent = ''; rod.textContent = '';
+    if (!voMes) { corpo.appendChild(linhaVazia(9, 'Sem meses no ano escolhido.')); return; }
+    // acumulado: do primeiro mês do ano (ou de todos os anos, se "Todos os anos") até o mês escolhido
+    var anoMes = voMes.substring(0, 4), ateMes = meses.filter(function (m) { return m <= voMes && (!ano || m.substring(0, 4) === anoMes); });
+    if (!ano) ateMes = ateMes.filter(function (m) { return m.substring(0, 4) === anoMes; });
+    // mês anterior ao escolhido (pode ser do ano anterior), para a variação % do filtro só Roaming
+    var tm = todosMeses(), mesAnt = tm[tm.indexOf(voMes) - 1] || '';
+    var ops = {}, ordem = [], totM = voNovo(), totA = voNovo(), totAnt = voNovo(), totPorMes = {};
+    hist.forEach(function (l) {
+      if (passaFiltro(l) && mesAnt && l.periodo === mesAnt) {
+        var oa = ops[l.operadora] || (ops[l.operadora] = { mes: voNovo(), ano: voNovo(), porMes: {}, ant: voNovo() });
+        voSomar(oa.ant, l); voSomar(totAnt, l);
+      }
+      if (!passaFiltro(l) || ateMes.indexOf(l.periodo) === -1) return;
+      var o = ops[l.operadora] || (ops[l.operadora] = { mes: voNovo(), ano: voNovo(), porMes: {}, ant: voNovo() });
+      if (ordem.indexOf(l.operadora) === -1) ordem.push(l.operadora);
+      voSomar(o.ano, l); voSomar(totA, l);
+      voSomar(o.porMes[l.periodo] || (o.porMes[l.periodo] = voNovo()), l);
+      voSomar(totPorMes[l.periodo] || (totPorMes[l.periodo] = voNovo()), l);
+      if (l.periodo === voMes) { voSomar(o.mes, l); voSomar(totM, l); }
+    });
+    var rotMes = voRotMes(voMes), rotAno = 'Acum. ' + anoMes;
+    var primeiro = ateMes[0], periodoTxt = primeiro ? voRotMes(primeiro) + ' a ' + rotMes : rotMes;
+    $('voSub').textContent = 'Linha de cima: ' + nomeMes(voMes) + '. Linha de baixo: acumulado de ' + periodoTxt + ' (' + ateMes.length + ' ' + (ateMes.length === 1 ? 'mês' : 'meses') + ' no Controle).' +
+      (voSoRoaming() ? ' Só Roaming: cada mês mostra a variação % contra o mês anterior.' : '');
+    if (!ordem.length) { corpo.appendChild(linhaVazia(9, 'Nenhuma linha do Controle com esses filtros.')); return; }
+    ordem.forEach(function (op) {
+      var o = ops[op], aberta = !!voAbertos[op];
+      var seta = document.createElementNS(NS, 'svg'); seta.setAttribute('class', 'seta'); seta.setAttribute('viewBox', '0 0 24 24');
+      var pth = document.createElementNS(NS, 'path'); pth.setAttribute('d', 'M6 9l6 6 6-6'); seta.appendChild(pth);
+      var tdOp = el('td', { rowspan: '2' }, [el('span', { class: 'vo-op' }, [seta, celOp(op)])]);
+      var tr1 = voLinha('vo-mes clic' + (aberta ? ' aberta' : ''), tdOp, rotMes, o.mes, { 'data-op': op, tabindex: '0', 'aria-expanded': aberta ? 'true' : 'false', title: 'Clique para ver mês a mês' }, o.ant);
+      var alternar = function () { voAbertos[op] = !voAbertos[op]; desenharValores(); };
+      tr1.addEventListener('click', alternar);
+      tr1.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); } });
+      corpo.appendChild(tr1);
+      corpo.appendChild(voLinha('vo-ano', false, rotAno, o.ano));   // a célula da operadora ocupa as 2 linhas (rowspan)
+      if (aberta) {
+        var ms = ateMes.filter(function (m) { return o.porMes[m]; });
+        ms.forEach(function (m, i) {
+          var mAnt = tm[tm.indexOf(m) - 1], ant = o.porMes[mAnt] || (mAnt === mesAnt ? o.ant : null);
+          corpo.appendChild(voLinha('vo-det' + (i === ms.length - 1 ? ' ult' : ''), el('td', {}), voRotMes(m), o.porMes[m], null, ant));
+        });
+      }
+    });
+    var f1 = voLinha('', el('td', { text: 'Total' }), rotMes, totM, null, mesAnt ? totAnt : null), f2 = voLinha('', el('td', { text: '' }), rotAno, totA);
+    rod.appendChild(f1); rod.appendChild(f2);
   }
 
   // ---- Pendências: todos os DETRAF esperados no mês mais recente do Controle.

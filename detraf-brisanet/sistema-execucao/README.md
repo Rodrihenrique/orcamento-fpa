@@ -57,6 +57,13 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
 
+## v0.12.0 — Painel: valores por operadora (mês e acumulado do ano)
+- Cartão "Valores por operadora" no Painel, abaixo dos indicadores: uma linha por operadora com o mês escolhido e, embaixo, o acumulado do ano até esse mês; clique na operadora para ver mês a mês. Total no rodapé.
+- Colunas do Controle: Detraf a receber (I) e a pagar (J), Bill & Keep a receber (K) e a pagar (L), contestação brisanet (M) e relacionada (O), encontro de contas (Q). A pagar aparece negativo, como na planilha.
+- Q é calculado no servidor (`Rel_historicoControle` → `EC_linha`, mesma regra da planilha: B&K usa K+L, demais I+J, mais contestação com retenção "Sim"). Contestação sem retenção aparece com "*" e não entra no encontro. "pendente" = célula em branco no Controle.
+- Segue os filtros de Ano, Operadora e Serviço do Painel (Roaming fora no padrão). Só lê. Esboços: esboco-visual/detraf-esboco-v19-valores-operadora.html e v20-valores-roaming.html.
+- Com o Serviço só em Roaming, cada mês (linha do mês, mês a mês e Total) mostra a variação % contra o mês anterior (em módulo; ▲ = valor maior). Mês sem valor (célula em branco) não compara.
+
 ## v0.11.3 — Pendências por lado e validação manual "sem DETRAF"
 
 - Pendência = célula em branco no Controle, por lado: Envio (I), Recebimento (J) e Bill & Keep (K/L, só linhas com E = "B&K"). R$ 0,00 digitado = resolvido. Acabou a regra "esperado = preenchido no mês anterior".
