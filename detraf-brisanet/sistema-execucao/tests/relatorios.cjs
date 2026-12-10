@@ -133,11 +133,12 @@ t('histórico do Controle: ignora total do mês, corrige G "2026011" pelo mês d
   ];
   const h = JSON.parse(run('JSON.stringify(Rel_historicoControle(hc))'));
   assert.strictEqual(h.length, 2);
-  assert.deepStrictEqual(h[0], { periodo: '202605', operadora: 'CLARO', tipoBrisa: 'SMP', tipoParceiro: 'SMP', receber: 34794.35, pagar: 21945.89, bkReceber: 8964.28, bkPagar: 1785.33, receberVazio: false, pagarVazio: false,
+  assert.deepStrictEqual(h[0], { periodo: '202605', linha: 4, operadora: 'CLARO', ehBk: true, bkVazio: false, tipoBrisa: 'SMP', tipoParceiro: 'SMP', receber: 34794.35, pagar: 21945.89, bkReceber: 8964.28, bkPagar: 1785.33, receberVazio: false, pagarVazio: false,
     contBrisa: 0, retBrisa: 'Não', contRel: -1995.79, retRel: 'Sim' });
   assert.strictEqual(h[1].retBrisa, ''); assert.strictEqual(h[0].receberVazio, false); assert.strictEqual(h[1].pagarVazio, false); assert.strictEqual(h[1].contRel, 0);
   ctx.hc2 = [['BRISANET', 'SMP', 'TIM', 'STFC', '-', '', 202611, 'NOVEMBRO', 0, '', 0, 0]];
   const h2 = JSON.parse(run('JSON.stringify(Rel_historicoControle(hc2))'));
+  assert.strictEqual(h2[0].ehBk, false); assert.strictEqual(h2[0].bkVazio, false);
   assert.strictEqual(h2[0].receberVazio, false, 'zero digitado não é vazio'); assert.strictEqual(h2[0].pagarVazio, true);
   assert.strictEqual(h[1].periodo, '202611'); assert.strictEqual(h[1].pagar, 0); assert.strictEqual(h[1].bkReceber, 0);
 });
@@ -172,6 +173,22 @@ t('Drive: nome do original no padrão GFX (um serviço, vários serviços, Roami
   assert.strictEqual(run('Rel_baseGfxOriginal(["m.csv"], gr)'), '');
   assert.strictEqual(run('Rel_nomeOriginalDrive("X.CSV", "CLARO_FIXA_202611_C_ITX", "20261209143000")'), 'CLARO_FIXA_202611_C_ITX_20261209143000.csv');
   assert.strictEqual(run('Rel_nomeOriginalDrive("orig.zip", "", "20261209143000")'), 'orig.zip');
+});
+
+t('Pendências: validação manual só zera célula em branco da linha do período (I, J ou K+L do B&K)', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'Api.gs'), 'utf8');
+  vm.runInContext(src.substring(src.indexOf('function Pend_planoZerar')), ctx);
+  ctx.pv = [
+    ['BRISANET', 'ROAMING', 'TIM', 'ROAMING', '-', '', 202611, 'NOVEMBRO', '', '', '', ''],
+    ['BRISANET', 'SMP', 'CLARO', 'SMP', 'B&K', '', 202611, 'NOVEMBRO', 21424.11, '', '', ''],
+    ['BRISANET', 'SMP', 'VIVO', 'SMP', 'B&K', '', 202611, 'NOVEMBRO', 1, -1, 5, ''],
+    ['BRISANET', 'SMP', 'OI', 'STFC', '-', '', 202610, 'OUTUBRO', '', '', '', '']
+  ];
+  ctx.pf = ctx.pv.map(() => ['', '', '', '']); ctx.pf[0][1] = '=X1';
+  const r = run(`Pend_planoZerar('202611', [{linha:10,campo:'I'},{linha:10,campo:'I'},{linha:10,campo:'J'},{linha:11,campo:'BK'},{linha:12,campo:'BK'},{linha:13,campo:'I'},{linha:10,campo:'BK'},{linha:11,campo:'I'}], pv, pf, 10)`);
+  assert.deepStrictEqual(Array.from(r.a1), ['I10', 'K11', 'L11']);
+  assert.strictEqual(r.puladas.length, 5);   // J10 tem fórmula · L12 preenchida (VIVO) · linha 13 de outro mês · BK em linha sem B&K · I11 preenchida
+  assert.ok(/K11\/L11 = R\$ 0,00/.test(r.gravadas[1]));
 });
 
 console.log(`\n${ok} testes de relatórios passaram`);

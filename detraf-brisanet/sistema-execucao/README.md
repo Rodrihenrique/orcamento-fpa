@@ -57,6 +57,12 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
 
+## v0.11.3 — Pendências por lado e validação manual "sem DETRAF"
+
+- Pendência = célula em branco no Controle, por lado: Envio (I), Recebimento (J) e Bill & Keep (K/L, só linhas com E = "B&K"). R$ 0,00 digitado = resolvido. Acabou a regra "esperado = preenchido no mês anterior".
+- Roaming sempre aparece nas Pendências, mesmo com o filtro padrão do Painel.
+- "sem DETRAF": o usuário marca as pendências que não existem no mês e grava R$ 0,00 (`api_pendenciaZerar`, regra em `Pend_planoZerar`). Só grava célula ainda em branco (sem fórmula) da linha do período; B&K = K e L; coluna F não muda; Log `PENDENCIA_ZERO`.
+
 ## v0.11.2 — Devedor: linha de total e mensagem de conclusão enxuta
 - Bug (1º lote real com RECEBIMENTO, 10/12, lote 20261210-142004): "os dados têm 8 colunas, mas o intervalo tem 7" ao gravar a linha de total do bloco no Devedor (somas I–O + "--" em P). As linhas de dados eram gravadas; só a linha de total falhava. Não foi regressão da v0.11.1: o erro existia desde a 1ª versão e o simulador dos testes não conferia o tamanho. Corrigido (intervalo de 8 colunas) e o simulador agora recusa dados com tamanho diferente do intervalo.
 - `Devedor_refazerPeriodo('AAAAMM')` (rodar no editor; sem parâmetro = mês anterior): reescreve os blocos do Devedor do período a partir dos lançamentos ATIVOS do sistema. Usar para consertar 202611.

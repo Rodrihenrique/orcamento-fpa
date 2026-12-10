@@ -568,3 +568,56 @@ function api_contestacaoGravar(acao, dados, aceites) {
     if (temLock) { try { lock.releaseLock(); } catch (x) { /* já liberado */ } }
   }
 }
+
+// ======================= Pendências: validação manual (v0.11.3) =======================
+
+/**
+ * Pendências › "Validar sem DETRAF": grava R$ 0,00 nas células do Controle que ficaram em branco porque aquele DETRAF não existe
+ * no mês (ex.: Roaming que a brisanet não envia para a TIM). celulas = [{ linha, campo: 'I' | 'J' | 'BK' }]; BK = K e L juntas.
+ * Só grava célula que continua em branco (sem valor e sem fórmula) e da linha do período informado. Coluna F não muda.
+ * Validação humana = o próprio clique, depois da confirmação na tela. Grava tudo de uma vez (RangeList) e registra no Log.
+ */
+function api_pendenciaZerar(periodo, celulas) {
+  var lock = LockService.getScriptLock(), temLock = false;
+  try {
+    Api_exigirAutorizado();
+    periodo = String(periodo || ''); celulas = celulas || [];
+    if (!/^\d{6}$/.test(periodo) || !celulas.length) return { ok: false, erro: 'Nada marcado.' };
+    if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' };
+    temLock = true;
+    var aba = Persist_controle().getSheetByName(Config_obter('ABA_CONTROLE'));
+    if (!aba) return { ok: false, erro: "Aba '" + Config_obter('ABA_CONTROLE') + "' não existe na planilha de Controle." };
+    var n = aba.getLastRow() - CTRL_PRIM + 1;
+    if (n < 1) return { ok: false, erro: 'Controle vazio.' };
+    var v = aba.getRange(CTRL_PRIM, 1, n, 12).getValues(), f = aba.getRange(CTRL_PRIM, CTRL_COL_I, n, 4).getFormulas();
+    var r = Pend_planoZerar(periodo, celulas, v, f, CTRL_PRIM);
+    if (r.a1.length) {
+      aba.getRangeList(r.a1).setValue(0);
+      SpreadsheetApp.flush();
+      Log_registrar('PENDENCIA_ZERO', '', [], [], 'GRAVADO', periodo + ': ' + r.a1.join(', ') + ' = R$ 0,00 (validação manual, sem DETRAF no mês). ' + r.gravadas.join(' | '));
+    }
+    return { ok: true, gravadas: r.gravadas, puladas: r.puladas };
+  } catch (e) {
+    return { ok: false, erro: e.message };
+  } finally { if (temLock) lock.releaseLock(); }
+}
+
+/** Regra pura (testável): quais células podem receber R$ 0,00. v = A:L a partir da linha prim; f = fórmulas de I:L. */
+function Pend_planoZerar(periodo, celulas, v, f, prim) {
+  var a1 = [], gravadas = [], puladas = [], vistos = {};
+  var vazia = function (i, col) { var x = v[i][col - 1], fx = f[i][col - CTRL_COL_I]; return Rel_textoControle(x) === '' && !fx; };
+  celulas.forEach(function (c) {
+    var linha = Number(c.linha), i = linha - prim, campo = String(c.campo || '');
+    var chave = linha + '|' + campo; if (vistos[chave]) return; vistos[chave] = true;
+    var r = v[i], rot = 'linha ' + linha + ' ' + campo;
+    if (!r || !Controle_norm(r[2]) || Rel_periodoControle(r[6], r[7]) !== periodo) { puladas.push(rot + ': não é uma linha de ' + periodo + '.'); return; }
+    rot = Controle_norm(r[2]) + ' ' + Controle_norm(r[1]) + ' → ' + Controle_norm(r[3]);
+    var cols = campo === 'I' ? [CTRL_COL_I] : campo === 'J' ? [CTRL_COL_J] : campo === 'BK' ? [CTRL_COL_K, CTRL_COL_L] : null;
+    if (!cols) { puladas.push(rot + ': campo inválido.'); return; }
+    if (campo === 'BK' && Controle_norm(r[4]) !== 'B&K') { puladas.push(rot + ': linha não é B&K.'); return; }
+    if (!cols.every(function (col) { return vazia(i, col); })) { puladas.push(rot + ' (' + campo + '): célula já preenchida, nada gravado.'); return; }
+    cols.forEach(function (col) { a1.push(String.fromCharCode(64 + col) + linha); });
+    gravadas.push(rot + ' · ' + (campo === 'BK' ? 'K' + linha + '/L' + linha : campo + linha) + ' = R$ 0,00');
+  });
+  return { a1: a1, gravadas: gravadas, puladas: puladas };
+}

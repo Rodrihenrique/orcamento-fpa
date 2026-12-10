@@ -39,7 +39,7 @@ var CONFIG_PADRAO = {
   ABA_CONTESTACOES: 'Contestacoes',
   ABA_BAS: 'BAs de Contestação',
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.11.2'
+  VERSAO_SISTEMA: '0.11.3'
 };
 
 var CONFIG_OBRIGATORIAS = [

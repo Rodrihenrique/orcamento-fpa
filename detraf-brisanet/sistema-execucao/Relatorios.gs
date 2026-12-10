@@ -353,15 +353,16 @@ function Rel_valorControle(v) {
 function Rel_textoControle(v) { return v === null || v === undefined ? '' : String(v).trim(); }
 
 /** Linhas A:P do Controle → [{periodo, operadora, tipoBrisa, tipoParceiro, receber, pagar, bkReceber, bkPagar (positivos),
- *  contBrisa, retBrisa, contRel, retRel (colunas M–P)}]. */
+ *  contBrisa, retBrisa, contRel, retRel (colunas M–P)}, linha (1-based), ehBk (E = "B&K"), bkVazio (K e L em branco)]. */
 function Rel_historicoControle(valores) {
   var out = [];
-  valores.forEach(function (r) {
+  valores.forEach(function (r, idx) {
     var op = Controle_norm(r[2]);
     if (!op || op === 'RELACIONADA') return;
     var p = Rel_periodoControle(r[6], r[7]);
     if (!p) return;
-    out.push({ periodo: p, operadora: op, tipoBrisa: Controle_norm(r[1]), tipoParceiro: Controle_norm(r[3]),
+    out.push({ periodo: p, linha: CTRL_PRIM + idx, operadora: op, ehBk: Controle_norm(r[4]) === 'B&K',
+      bkVazio: Rel_textoControle(r[10]) === '' && Rel_textoControle(r[11]) === '', tipoBrisa: Controle_norm(r[1]), tipoParceiro: Controle_norm(r[3]),
       receber: Math.abs(Rel_valorControle(r[8])), pagar: Math.abs(Rel_valorControle(r[9])),
       // célula em branco = DETRAF ainda não lançado (zero digitado é valor real); usado nas Pendências do Painel
       receberVazio: Rel_textoControle(r[8]) === '', pagarVazio: Rel_textoControle(r[9]) === '',

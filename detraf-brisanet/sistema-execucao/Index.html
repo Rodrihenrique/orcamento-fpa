@@ -328,6 +328,15 @@
   .pend-cols li b { text-align: right; font-variant-numeric: tabular-nums; color: var(--titulo); }
   .pend-cols li.pend b { color: var(--marrom); font-weight: 600; }
   .pend-cols li.pend::before, .pend-cols li.ok::before { content: none; }
+  /* v0.11.3: validação manual "sem DETRAF" (grava R$ 0,00 na célula em branco) */
+  .pend-cols li .zero { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; font-weight: 500; color: var(--suave); cursor: pointer; white-space: nowrap; }
+  .pend-cols li .zero input { margin: 0; accent-color: var(--marrom); }
+  .pend-cols li.marcado { background: #FFF6EC; }
+  .pend-cols li .cel { color: var(--suave); font-weight: 400; font-size: 11.5px; margin-left: 4px; }
+  .pend-zerar { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--marrom); }
+  .pend-zerar #pendZerarTxt { font-weight: 600; }
+  .pend-msg { padding: 9px 20px; font-size: 12.5px; border-bottom: 1px solid var(--borda); background: var(--ok-bg); color: var(--ok); }
+  .pend-msg.erro { background: #FDECEC; color: var(--rosa); }
 
   .tarifa-cab { text-align: right; line-height: 1.2; }
   .tarifa-cab span { display: block; font-size: 11px; color: var(--suave); }
@@ -545,14 +554,15 @@
 
   <div class="card mb" id="pendCard">
     <div class="card-cab">
-      <div><h3>Pendências <span id="pendMes" class="muted"></span></h3><span class="sub">Todos os DETRAF esperados no mês. Concluído quando a célula do Controle está preenchida, inclusive com R$ 0,00.</span></div>
+      <div><h3>Pendências <span id="pendMes" class="muted"></span></h3><span class="sub">Pendente = célula em branco no Controle: envio (I), recebimento (J) e Bill &amp; Keep (K/L). Quando o DETRAF não existe no mês, marque "sem DETRAF" para gravar R$ 0,00.</span></div>
       <div class="pend-acoes">
         <label class="bf-campo"><span class="bf-rot">Período</span><select id="pendPeriodo" class="bf-sel"></select></label>
         <button type="button" class="btn btn-sec btn-sm" id="pendAbrir">Expandir todos</button>
         <button type="button" class="btn btn-sec btn-sm" id="pendFechar">Recolher todos</button>
       </div>
     </div>
-    <div class="pend-resumo"><div class="pend-prog"><div class="barra"><i id="pendBarra"></i></div><span id="pendCont"></span></div><span class="nota" id="pendRegra"></span></div>
+    <div class="pend-resumo"><div class="pend-prog"><div class="barra"><i id="pendBarra"></i></div><span id="pendCont"></span></div><span class="nota" id="pendRegra"></span><div class="pend-zerar" id="pendZerar" hidden><span id="pendZerarTxt"></span><button type="button" class="btn btn-sec btn-sm" id="pendZerarLimpar">Desmarcar</button><button type="button" class="btn btn-pri btn-sm" id="pendZerarOk">Gravar R$ 0,00</button></div></div>
+    <div class="pend-msg" id="pendMsg" hidden></div>
     <div id="pendencias"><p class="vazio">Carregando…</p></div>
   </div>
 
@@ -1740,11 +1750,12 @@
   $('pendPeriodo').addEventListener('change', function () { pendPer = $('pendPeriodo').value; desenharPendencias(); });
   $('pendAbrir').addEventListener('click', function () { Array.prototype.forEach.call(document.querySelectorAll('#pendencias tr.clic'), function (t) { pendAbertos[t.getAttribute('data-op')] = true; }); desenharPendencias(); });
   $('pendFechar').addEventListener('click', function () { pendAbertos = {}; desenharPendencias(); });
-  // Pendências do mês escolhido (padrão: o mais recente do Controle).
-  // A receber (I) e A pagar (J): esperado se a célula do mês anterior estava preenchida (zero conta);
-  // concluído quando a célula do mês está preenchida, mesmo com R$ 0,00. Só célula em branco é pendente.
-  // Bill & Keep (K/L, SMP → SMP de VIVO, TIM e CLARO): a planilha já traz R$ 0,00 nessas células,
-  // então o B&K só conta como concluído com valor diferente de zero.
+  // Pendências do mês escolhido (padrão: o mais recente do Controle). Regra (v0.11.3, pedida pelo Rodrigo em 10/12/2026):
+  // cada lado é uma pendência própria e só célula em BRANCO é pendente (R$ 0,00 digitado = resolvido):
+  //   Envio = coluna I · Recebimento = coluna J · Bill & Keep = K e L (só linhas com E = "B&K").
+  // Quando o DETRAF não existe no mês (ex.: Roaming brisanet → TIM), o usuário marca "sem DETRAF" e o sistema grava R$ 0,00
+  // (api_pendenciaZerar: só célula ainda em branco, com Log). Roaming entra sempre, mesmo com o filtro padrão do Painel.
+  var pendMarc = {};   // 'linha|campo' → { linha, campo, cel, rot }
   function desenharPendencias() {
     var box = $('pendencias'); box.textContent = '';
     var meses = todosMeses();
@@ -1752,44 +1763,39 @@
     meses.slice().reverse().forEach(function (m) { sel.appendChild(el('option', { value: m, text: nomeMes(m) })); });
     if (meses.indexOf(pendPer) === -1) pendPer = meses[meses.length - 1] || '';
     sel.value = pendPer;
-    var atual = pendPer, ant = meses[meses.indexOf(atual) - 1];
+    var atual = pendPer;
     $('pendMes').textContent = atual ? '· ' + nomeMes(atual) : '';
-    $('pendRegra').textContent = ant ? 'Esperado = preenchido em ' + nomeMes(ant) + '.' : 'Primeiro mês do Controle: todas as linhas são esperadas.';
+    $('pendRegra').textContent = 'Pendente = PENDENTE na coluna S ou T do Controle.';
     if (!atual) { box.appendChild(vazio('Sem meses no Controle.')); return; }
-    var chave = function (l) { return l.operadora + '|' + l.tipoBrisa + '|' + l.tipoParceiro; };
-    var anterior = {}; hist.forEach(function (l) { if (l.periodo === ant) anterior[chave(l)] = l; });
-    var porOp = {}, total = 0, feitos = 0;
-    hist.filter(function (l) { return l.periodo === atual && passaFiltro(l); }).forEach(function (l) {
-      var a = anterior[chave(l)], itens = [];
-      var cheio = function (x, campo) { return x && !x[campo + 'Vazio']; };
-      var bk = l.tipoBrisa === 'SMP' && l.tipoParceiro === 'SMP' && /^(VIVO|TIM|CLARO)$/.test(l.operadora);
-      [['A receber', 'receber'], ['A pagar', 'pagar']].forEach(function (x) {
-        var esperado = !ant || cheio(a, x[1]), feito = cheio(l, x[1]);
-        if (!esperado && !feito) { itens.push({ rot: x[0], st: 'n' }); return; }
-        total++; if (feito) feitos++;
-        itens.push({ rot: x[0], st: feito ? 'c' : 'p', valor: l[x[1]] });
+    var porOp = {}, total = 0, feitos = 0, linhasMes = {};
+    hist.filter(function (l) { return l.periodo === atual && (passaFiltro(l) || (servico(l) === 'ROAMING' && (!dashOp || l.operadora === dashOp))); }).forEach(function (l) {
+      var itens = [];
+      linhasMes[l.linha] = 1;
+      [['Envio', 'I', l.receberVazio, l.receber], ['Recebimento', 'J', l.pagarVazio, -l.pagar]].forEach(function (x) {
+        total++; if (!x[2]) feitos++;
+        itens.push({ rot: x[0], campo: x[1], cel: x[1] + l.linha, st: x[2] ? 'p' : 'c', valor: x[3] });
       });
-      if (bk) {
-        var vBk = l.bkReceber || l.bkPagar, esperadoBk = !ant || (a && (a.bkReceber || a.bkPagar));
-        if (!esperadoBk && !vBk) itens.push({ rot: 'B&K', st: 'n' });
-        else { total++; if (vBk) feitos++; itens.push({ rot: 'B&K', st: vBk ? 'c' : 'p', valor: soma2(l.bkReceber, -l.bkPagar) }); }
-      }
-      if (itens.every(function (i) { return i.st === 'n'; })) return;
-      (porOp[l.operadora] = porOp[l.operadora] || []).push({ tipo: l.tipoBrisa + ' → ' + l.tipoParceiro, itens: itens });
+      if (l.ehBk) {
+        total++; if (!l.bkVazio) feitos++;
+        itens.push({ rot: 'B&K', campo: 'BK', cel: 'K' + l.linha + '/L' + l.linha, st: l.bkVazio ? 'p' : 'c', valor: soma2(l.bkReceber, -l.bkPagar) });
+      } else itens.push({ rot: 'B&K', st: 'n' });
+      (porOp[l.operadora] = porOp[l.operadora] || []).push({ tipo: l.tipoBrisa + ' → ' + l.tipoParceiro, linha: l.linha, itens: itens });
     });
+    Object.keys(pendMarc).forEach(function (k) { if (!linhasMes[pendMarc[k].linha]) delete pendMarc[k]; });   // trocou de mês: desmarca
+    atualizarZerar();
     var nomes = Object.keys(porOp).sort();
     $('pendCont').textContent = total ? feitos + ' de ' + total + ' concluídos' : 'nada esperado';
     $('pendBarra').style.width = (total ? Math.round(feitos / total * 100) : 100) + '%';
     if (!nomes.length) { box.appendChild(vazio('Nenhum DETRAF esperado com esses filtros.')); return; }
     var tabela = el('table', { class: 'pend-lista' }), tb = el('tbody');
-    tabela.appendChild(el('thead', {}, [el('tr', {}, [['Operadora', ''], ['Progresso', ''], ['A receber', 'c'], ['A pagar', 'c'], ['Bill & Keep', 'c'], ['Situação', ''], ['', '']].map(function (h) { return el('th', { class: h[1], text: h[0] }); }))]));
+    tabela.appendChild(el('thead', {}, [el('tr', {}, [['Operadora', ''], ['Progresso', ''], ['Envio (I)', 'c'], ['Recebimento (J)', 'c'], ['Bill & Keep', 'c'], ['Situação', ''], ['', '']].map(function (h) { return el('th', { class: h[1], text: h[0] }); }))]));
     var conta = function (lin, idx) {
       var t = 0, f = 0; lin.forEach(function (x) { var i = x.itens[idx]; if (i && i.st !== 'n') { t++; if (i.st === 'c') f++; } });
       return t ? el('span', { class: 'frac' + (f === t ? ' ok' : ''), text: f + '/' + t }) : el('span', { class: 'muted', text: '—' });
     };
     nomes.forEach(function (op) {
       var lin = porOp[op], pend = [], feitosOp = [];
-      lin.forEach(function (x) { x.itens.forEach(function (i) { if (i.st === 'p') pend.push({ tipo: x.tipo, rot: i.rot }); else if (i.st === 'c') feitosOp.push({ tipo: x.tipo, rot: i.rot, valor: i.valor }); }); });
+      lin.forEach(function (x) { x.itens.forEach(function (i) { if (i.st === 'p') pend.push({ tipo: x.tipo, rot: i.rot, linha: x.linha, campo: i.campo, cel: i.cel }); else if (i.st === 'c') feitosOp.push({ tipo: x.tipo, rot: i.rot, valor: i.valor, cel: i.cel }); }); });
       var tot = pend.length + feitosOp.length, pct = tot ? Math.round(feitosOp.length / tot * 100) : 100, aberta = !!pendAbertos[op];
       var tr = el('tr', { class: 'clic' + (aberta ? ' aberto' : ''), tabindex: '0', 'data-op': op, 'aria-expanded': aberta ? 'true' : 'false' }, [
         el('td', {}, [celOp(op)]),
@@ -1799,7 +1805,16 @@
         el('td', { class: 'c' }, [icone('i-seta')])]);
       tr.lastChild.firstChild.setAttribute('class', 'seta-p');
       var itemLista = function (x, ok) {
-        return el('li', { class: ok ? 'ok' : 'pend' }, [el('span', { class: 'tipo', text: x.tipo }), el('span', { class: 'lado', text: x.rot }), ok ? el('b', { text: brl(x.valor) }) : el('b', { text: 'aguardando' })]);
+        if (ok) return el('li', { class: 'ok' }, [el('span', { class: 'tipo', text: x.tipo }), el('span', { class: 'lado' }, [x.rot, el('span', { class: 'cel', text: x.cel })]), el('b', { text: brl(x.valor) })]);
+        var k = x.linha + '|' + x.campo, cb = el('input', { type: 'checkbox' });
+        cb.checked = !!pendMarc[k];
+        var li = el('li', { class: 'pend' + (cb.checked ? ' marcado' : '') }, [el('span', { class: 'tipo', text: x.tipo }), el('span', { class: 'lado' }, [x.rot, el('span', { class: 'cel', text: x.cel })]),
+          el('label', { class: 'zero', title: 'Esse DETRAF não existe no mês: grava R$ 0,00 em ' + x.cel }, [cb, 'sem DETRAF'])]);
+        cb.addEventListener('change', function () {
+          if (cb.checked) pendMarc[k] = { linha: x.linha, campo: x.campo, cel: x.cel, rot: op + ' ' + x.tipo + ' · ' + x.rot }; else delete pendMarc[k];
+          li.classList.toggle('marcado', cb.checked); atualizarZerar();
+        });
+        return li;
       };
       var caixa = function (cls, tit, itens, ok, vazioTxt) {
         return el('div', { class: 'pend-box ' + cls }, [el('h5', {}, [tit, el('span', { text: String(itens.length) })]),
@@ -1816,6 +1831,30 @@
     tabela.appendChild(tb);
     box.appendChild(el('div', { class: 'tabela-wrap' }, [tabela]));
   }
+
+  // Barra "sem DETRAF": mostra as células marcadas; o clique em Gravar é a validação humana.
+  function atualizarZerar() {
+    var ks = Object.keys(pendMarc), cels = ks.map(function (k) { return pendMarc[k].cel; });
+    $('pendZerar').hidden = !ks.length; $('pendRegra').hidden = !!ks.length;
+    $('pendZerarTxt').textContent = ks.length + ' marcada' + (ks.length > 1 ? 's' : '') + ' sem DETRAF: ' + cels.join(', ');
+    $('pendZerarOk').textContent = 'Gravar R$ 0,00 em ' + cels.length + ' célula' + (cels.length > 1 ? 's' : '');
+    $('pendZerarOk').disabled = false;
+  }
+  $('pendZerarLimpar').addEventListener('click', function () { pendMarc = {}; desenharPendencias(); });
+  $('pendZerarOk').addEventListener('click', function () {
+    var lista = Object.keys(pendMarc).map(function (k) { return { linha: pendMarc[k].linha, campo: pendMarc[k].campo }; });
+    if (!lista.length) return;
+    var msg = $('pendMsg'); $('pendZerarOk').disabled = true; $('pendZerarOk').textContent = 'Gravando…';
+    google.script.run
+      .withSuccessHandler(function (r) {
+        msg.hidden = false; msg.className = 'pend-msg' + (r.ok && !(r.puladas || []).length ? '' : ' erro');
+        msg.textContent = !r.ok ? 'Não gravou: ' + r.erro
+          : (r.gravadas.length ? 'Gravado R$ 0,00: ' + r.gravadas.join(' · ') + '.' : 'Nada gravado.') + ((r.puladas || []).length ? ' Não gravadas: ' + r.puladas.join(' · ') : '');
+        if (r.ok) { pendMarc = {}; carregarDashboard(); } else atualizarZerar();
+      })
+      .withFailureHandler(function (e) { msg.hidden = false; msg.className = 'pend-msg erro'; msg.textContent = 'Falha ao gravar: ' + e.message; atualizarZerar(); })
+      .api_pendenciaZerar(pendPer, lista);
+  });
 
   var tResize = null;
   window.addEventListener('resize', function () { clearTimeout(tResize); tResize = setTimeout(function () { if (!$('vPainel').hidden) desenharDashboard(); }, 200); });
