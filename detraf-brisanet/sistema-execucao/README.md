@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.10.0)
+# Sistema de execução DETRAF (v0.10.1)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,12 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.10.1 — Busca dos DETRAF SMP → SMP (LOCAL) e SURF SMS
+- Causa: o mapa de assuntos tinha "CLARO SA LOCAL" e "TIM SA LOCAL" (como no nome do CSV), mas o assunto real é "DETRAF BRISANET MOVEL - CLARO LOCAL - NOVEMBRO/ 2026", sem "SA". A consulta `subject:(SA)` e a comparação do assunto falhavam. VIVO funcionava porque o nome não tem "SA".
+- Regra pode ter `chaves`: palavras que precisam aparecer no assunto, em qualquer ordem e separador (`A|B` = A ou B). SMP → SMP: DETRAF, BRISANET, MOVEL, operadora (VIVO|TELEFONICA, CLARO, TIM), LOCAL|SME|HOME. Funciona com ou sem "SA".
+- SURF SMP → SMS (sem e-mail de exemplo): chaves DETRAF, BRISANET, MOVEL, SURF, SMS; arquivo precisa ter BRISANET MOVEL, SMS e SURF (`parceiroArquivo`).
+- Regras sem `chaves` seguem exatamente como antes. Mesma mudança em `automacao-planilha/ValorCredor.gs` (paridade testada).
 
 ## v0.10.0 — B&K automático
 - Problema: quando o DETRAF da brisanet SMP → SMP entra só pela busca da coluna I, o sistema não tinha as linhas (CN, EOT, tarifa, minutos) e o B&K ficava "Pendente" na conferência da operadora (caso VIVO 202611).

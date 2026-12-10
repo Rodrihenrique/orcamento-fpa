@@ -11,6 +11,9 @@
 // Escopo: GmailApp (https://mail.google.com/). Lê a caixa de quem usa o sistema.
 // ==============================================================================
 
+/** Palavras do assunto dos DETRAF SMP → SMP (LOCAL) para uma operadora ("A|B" = A ou B). */
+function AUTO_CHAVES_LOCAL(op) { return ['DETRAF', 'BRISANET', 'MOVEL', op, 'LOCAL|SME|HOME']; }
+
 // Assunto do e-mail por linha do Controle (tipo brisanet × operadora × tipo relacionada). Igual ao MAPA_OPERADORAS.
 var AUTO_REGRAS = [
   { assunto: 'DETRAF BRISANET - CLARO FIXA_ITX',          tipoBrisa: 'STFC', operadora: 'CLARO', tipoRel: 'STFC' },
@@ -27,17 +30,22 @@ var AUTO_REGRAS = [
   { assunto: 'DETRAF BRISANET_MOVEL - OI S.A._ITX',       tipoBrisa: 'SMP',  operadora: 'OI',    tipoRel: 'STFC' },
   { assunto: 'DETRAF BRISANET_MOVEL - SURF_TELECOM_ITX',  tipoBrisa: 'SMP',  operadora: 'SURF',  tipoRel: 'STFC' },
   { assunto: 'DETRAF BRISANET_MOVEL - SURF_TELECOM_ITX',  tipoBrisa: 'SMP',  operadora: 'SURF',  tipoRel: 'SMP' },
-  { assunto: 'DETRAF BRISANET_MOVEL - SURF_TELECOM_SMS',  tipoBrisa: 'SMP',  operadora: 'SURF',  tipoRel: 'SMS' },
+  // SURF SMP → SMS: sem e-mail de exemplo (10/12/2026). Padrão tolerante: assunto com DETRAF, BRISANET, MOVEL, SURF e SMS
+  // em qualquer ordem; arquivo só precisa ter SURF (além de BRISANET MOVEL e SMS, checados em Auto_validarArquivo).
+  { assunto: 'DETRAF BRISANET_MOVEL - SURF_TELECOM_SMS',  tipoBrisa: 'SMP',  operadora: 'SURF',  tipoRel: 'SMS',
+    chaves: ['DETRAF', 'BRISANET', 'MOVEL', 'SURF', 'SMS'], parceiroArquivo: 'SURF' },
   { assunto: 'DETRAF BRISANET_MOVEL - TIM SA_SMS',        tipoBrisa: 'SMP',  operadora: 'TIM',   tipoRel: 'SMS' },
   { assunto: 'DETRAF BRISANET_MOVEL - TIM SA_ITX',        tipoBrisa: 'SMP',  operadora: 'TIM',   tipoRel: 'STFC' },
   { assunto: 'DETRAF BRISANET_MOVEL - TELEFONICA MOVEL_SMS', tipoBrisa: 'SMP', operadora: 'VIVO', tipoRel: 'SMS' },
   { assunto: 'DETRAF BRISANET_MOVEL - TELEFONICA FIXA_ITX',  tipoBrisa: 'SMP', operadora: 'VIVO', tipoRel: 'STFC' },
-  { assunto: 'DETRAF BRISANET MÓVEL - VIVO LOCAL',        tipoBrisa: 'SMP',  operadora: 'VIVO',  tipoRel: 'SMP' },
-  { assunto: 'DETRAF BRISANET MÓVEL - CLARO SA LOCAL',    tipoBrisa: 'SMP',  operadora: 'CLARO', tipoRel: 'SMP' },
-  { assunto: 'DETRAF BRISANET MÓVEL - TIM SA LOCAL',      tipoBrisa: 'SMP',  operadora: 'TIM',   tipoRel: 'SMP' },
-  { assunto: 'DETRAF BRISANET MÓVEL - VIVO LOCAL',        tipoBrisa: 'SMP',  operadora: 'VIVO',  tipoRel: 'LOCAL' },
-  { assunto: 'DETRAF BRISANET MÓVEL - CLARO SA LOCAL',    tipoBrisa: 'SMP',  operadora: 'CLARO', tipoRel: 'LOCAL' },
-  { assunto: 'DETRAF BRISANET MÓVEL - TIM SA LOCAL',      tipoBrisa: 'SMP',  operadora: 'TIM',   tipoRel: 'LOCAL' }
+  // SMP → SMP (LOCAL): assunto real "DETRAF BRISANET MOVEL - CLARO LOCAL - NOVEMBRO/ 2026" (sem o "SA" que vem no nome do CSV).
+  // chaves = palavras que precisam aparecer no assunto, em qualquer ordem e separador; "A|B" = A ou B (10/12/2026).
+  { assunto: 'DETRAF BRISANET MOVEL - VIVO LOCAL',  tipoBrisa: 'SMP', operadora: 'VIVO',  tipoRel: 'SMP',   chaves: AUTO_CHAVES_LOCAL('VIVO|TELEFONICA') },
+  { assunto: 'DETRAF BRISANET MOVEL - CLARO LOCAL', tipoBrisa: 'SMP', operadora: 'CLARO', tipoRel: 'SMP',   chaves: AUTO_CHAVES_LOCAL('CLARO') },
+  { assunto: 'DETRAF BRISANET MOVEL - TIM LOCAL',   tipoBrisa: 'SMP', operadora: 'TIM',   tipoRel: 'SMP',   chaves: AUTO_CHAVES_LOCAL('TIM') },
+  { assunto: 'DETRAF BRISANET MOVEL - VIVO LOCAL',  tipoBrisa: 'SMP', operadora: 'VIVO',  tipoRel: 'LOCAL', chaves: AUTO_CHAVES_LOCAL('VIVO|TELEFONICA') },
+  { assunto: 'DETRAF BRISANET MOVEL - CLARO LOCAL', tipoBrisa: 'SMP', operadora: 'CLARO', tipoRel: 'LOCAL', chaves: AUTO_CHAVES_LOCAL('CLARO') },
+  { assunto: 'DETRAF BRISANET MOVEL - TIM LOCAL',   tipoBrisa: 'SMP', operadora: 'TIM',   tipoRel: 'LOCAL', chaves: AUTO_CHAVES_LOCAL('TIM') }
 ];
 var AUTO_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
@@ -55,14 +63,28 @@ function Auto_exigeSME(tipoBrisa, operadora, tipoRel) {
 }
 function Auto_limpar(t) { return String(t).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s\-\/\_\.]/g, ''); }
 
-function Auto_queryGmail(assunto, mesCod) {
+/** Consulta do Gmail. Aceita a regra (usa regra.chaves se houver) ou só o texto do assunto. */
+function Auto_queryGmail(regraOuAssunto, mesCod) {
+  var regra = regraOuAssunto && typeof regraOuAssunto === 'object' ? regraOuAssunto : { assunto: regraOuAssunto };
   var s = String(mesCod || '').replace(/[^0-9]/g, '');
-  if (!assunto || s.length < 6) return '';
+  if (!regra.assunto || s.length < 6) return '';
   var nomeMes = AUTO_MESES[parseInt(s.substring(4, 6), 10) - 1];
-  var palavras = String(assunto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, ' ').split(/\s+/);
   var q = '';
-  palavras.forEach(function (p) { if (p.length > 1 || p.toUpperCase() === 'OI') q += 'subject:(' + p + ') '; });
+  if (regra.chaves && regra.chaves.length) {
+    regra.chaves.forEach(function (k) { q += 'subject:(' + String(k).split('|').join(' OR ') + ') '; });
+  } else {
+    var palavras = String(regra.assunto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, ' ').split(/\s+/);
+    palavras.forEach(function (p) { if (p.length > 1 || p.toUpperCase() === 'OI') q += 'subject:(' + p + ') '; });
+  }
   return q + 'subject:(' + nomeMes + ') ' + s.substring(0, 4) + ' has:attachment';
+}
+
+/** O assunto do e-mail é desta regra? Com chaves: todas aparecem (qualquer ordem). Sem chaves: o assunto do mapa aparece inteiro. */
+function Auto_assuntoBate(assuntoEmail, regra) {
+  var a = Auto_limpar(assuntoEmail);
+  if (regra.chaves && regra.chaves.length)
+    return regra.chaves.every(function (k) { return String(k).split('|').some(function (x) { return a.indexOf(Auto_limpar(x)) !== -1; }); });
+  return a.indexOf(Auto_limpar(regra.assunto)) !== -1;
 }
 
 function Auto_testarMes(nome, mesCod) {
@@ -88,7 +110,8 @@ function Auto_validarArquivo(nomeArq, regra, exigeSME) {
   if ((ass.indexOf('FIXA') !== -1) !== (nome.indexOf('FIXA') !== -1)) return false;
   if ((ass.indexOf('SMS') !== -1) !== (nome.indexOf('SMS') !== -1)) return false;
   var partes = regra.assunto.split('-');
-  var parceiro = partes.length > 1 ? partes[1].toUpperCase().replace(/[-_\s\.]/g, '') : op;
+  var parceiro = regra.parceiroArquivo ? regra.parceiroArquivo.toUpperCase().replace(/[-_\s\.]/g, '')
+    : partes.length > 1 ? partes[1].toUpperCase().replace(/[-_\s\.]/g, '') : op;
   return nome.indexOf(parceiro) !== -1;
 }
 
@@ -198,7 +221,7 @@ function Auto_arquivosDrive(pastas, mesCod) {
 /** Anexos do 1º e-mail cujo assunto bate com a regra (sem NF e PDF; ZIP descompactado; CSV higienizado). Só lê.
  *  busca: diagnóstico (consulta, nº de conversas devolvidas, assuntos vistos) para explicar o "não encontrado". */
 function Auto_anexosEmail(regra, mesCod, cache) {
-  var q = Auto_queryGmail(regra.assunto, mesCod), alvo = Auto_limpar(regra.assunto);
+  var q = Auto_queryGmail(regra, mesCod), alvo = Auto_limpar(regra.assunto) + '|' + (regra.chaves || []).join(',');
   if (!q) return { email: null, arquivos: [], busca: { consulta: '', conversas: 0, assuntos: [] } };
   if (cache && cache[q + '|' + alvo]) return cache[q + '|' + alvo];
   var threads = GmailApp.search(q, 0, 15), vistos = [], res = null;
@@ -207,7 +230,7 @@ function Auto_anexosEmail(regra, mesCod, cache) {
     for (var m = 0; m < msgs.length; m++) {
       var assunto = msgs[m].getSubject();
       if (vistos.length < 3 && vistos.indexOf(assunto) === -1) vistos.push(assunto);
-      if (Auto_limpar(assunto).indexOf(alvo) === -1) continue;
+      if (!Auto_assuntoBate(assunto, regra)) continue;
       var arqs = [];
       msgs[m].getAttachments().forEach(function (an) {
         var nome = an.getName().toUpperCase();

@@ -22,6 +22,10 @@ var ID_PASTA_EXTRA = "1mKE3Xd9thiktxEeqk6O32C5T91SwjfRD";
 var ID_PASTA_RESUMO = "1yNDmnrEoGXew_zTv2aaXNzuvS1-eo7cT";
 
 
+// Palavras do assunto dos DETRAF SMP x SMP (LOCAL) de uma operadora ("A|B" = A ou B).
+function CHAVES_LOCAL(op) { return ["DETRAF", "BRISANET", "MOVEL", op, "LOCAL|SME|HOME"]; }
+
+
 // MAPA PADRONIZADO CONFORME MANUAL DO USUÁRIO
 var MAPA_OPERADORAS = [
   // BRISANET (STFC)
@@ -41,19 +45,24 @@ var MAPA_OPERADORAS = [
   { assunto: "DETRAF BRISANET_MOVEL - OI S.A._ITX",       tipoBrisa: "SMP",  operadora: "OI",    tipoRel: "STFC" },
   { assunto: "DETRAF BRISANET_MOVEL - SURF_TELECOM_ITX",  tipoBrisa: "SMP",  operadora: "SURF",  tipoRel: "STFC" },
   { assunto: "DETRAF BRISANET_MOVEL - SURF_TELECOM_ITX",  tipoBrisa: "SMP",  operadora: "SURF",  tipoRel: "SMP"  },
-  { assunto: "DETRAF BRISANET_MOVEL - SURF_TELECOM_SMS",  tipoBrisa: "SMP",  operadora: "SURF",  tipoRel: "SMS"  },
+  // SURF SMP x SMS: sem e-mail de exemplo (10/12/2026). Padrão tolerante: assunto com DETRAF, BRISANET, MOVEL, SURF e SMS;
+  // arquivo só precisa ter SURF (além de BRISANET MOVEL e SMS).
+  { assunto: "DETRAF BRISANET_MOVEL - SURF_TELECOM_SMS",  tipoBrisa: "SMP",  operadora: "SURF",  tipoRel: "SMS",
+    chaves: ["DETRAF", "BRISANET", "MOVEL", "SURF", "SMS"], parceiroArquivo: "SURF" },
   { assunto: "DETRAF BRISANET_MOVEL - TIM SA_SMS",        tipoBrisa: "SMP",  operadora: "TIM",   tipoRel: "SMS"  },
   { assunto: "DETRAF BRISANET_MOVEL - TIM SA_ITX",        tipoBrisa: "SMP",  operadora: "TIM",   tipoRel: "STFC" },
   { assunto: "DETRAF BRISANET_MOVEL - TELEFONICA MOVEL_SMS", tipoBrisa: "SMP", operadora: "VIVO", tipoRel: "SMS" },
   { assunto: "DETRAF BRISANET_MOVEL - TELEFONICA FIXA_ITX",  tipoBrisa: "SMP", operadora: "VIVO", tipoRel: "STFC" },
  
-  // MÓVEL LOCAL / HOME
-  { assunto: "DETRAF BRISANET MÓVEL - VIVO LOCAL",        tipoBrisa: "SMP",  operadora: "VIVO",  tipoRel: "SMP" },
-  { assunto: "DETRAF BRISANET MÓVEL - CLARO SA LOCAL",    tipoBrisa: "SMP",  operadora: "CLARO", tipoRel: "SMP" },
-  { assunto: "DETRAF BRISANET MÓVEL - TIM SA LOCAL",      tipoBrisa: "SMP",  operadora: "TIM",   tipoRel: "SMP" },
-  { assunto: "DETRAF BRISANET MÓVEL - VIVO LOCAL",        tipoBrisa: "SMP",  operadora: "VIVO",  tipoRel: "LOCAL" },
-  { assunto: "DETRAF BRISANET MÓVEL - CLARO SA LOCAL",    tipoBrisa: "SMP",  operadora: "CLARO", tipoRel: "LOCAL" },
-  { assunto: "DETRAF BRISANET MÓVEL - TIM SA LOCAL",      tipoBrisa: "SMP",  operadora: "TIM",   tipoRel: "LOCAL" }
+  // MÓVEL LOCAL / HOME (SMP x SMP)
+  // Assunto real: "DETRAF BRISANET MOVEL - CLARO LOCAL - NOVEMBRO/ 2026" (sem o "SA" que vem no nome do CSV).
+  // chaves = palavras que precisam aparecer no assunto, em qualquer ordem; "A|B" = A ou B (10/12/2026).
+  { assunto: "DETRAF BRISANET MOVEL - VIVO LOCAL",  tipoBrisa: "SMP", operadora: "VIVO",  tipoRel: "SMP",   chaves: CHAVES_LOCAL("VIVO|TELEFONICA") },
+  { assunto: "DETRAF BRISANET MOVEL - CLARO LOCAL", tipoBrisa: "SMP", operadora: "CLARO", tipoRel: "SMP",   chaves: CHAVES_LOCAL("CLARO") },
+  { assunto: "DETRAF BRISANET MOVEL - TIM LOCAL",   tipoBrisa: "SMP", operadora: "TIM",   tipoRel: "SMP",   chaves: CHAVES_LOCAL("TIM") },
+  { assunto: "DETRAF BRISANET MOVEL - VIVO LOCAL",  tipoBrisa: "SMP", operadora: "VIVO",  tipoRel: "LOCAL", chaves: CHAVES_LOCAL("VIVO|TELEFONICA") },
+  { assunto: "DETRAF BRISANET MOVEL - CLARO LOCAL", tipoBrisa: "SMP", operadora: "CLARO", tipoRel: "LOCAL", chaves: CHAVES_LOCAL("CLARO") },
+  { assunto: "DETRAF BRISANET MOVEL - TIM LOCAL",   tipoBrisa: "SMP", operadora: "TIM",   tipoRel: "LOCAL", chaves: CHAVES_LOCAL("TIM") }
 ];
 
 
@@ -102,7 +111,7 @@ function atualizarDetrafPlanilha() {
      
       if (regra) {
        
-        var queryBusca = gerarQueryGmail(regra.assunto, mesCodP);
+        var queryBusca = gerarQueryGmail(regra, mesCodP);
        
         try {
           var threads = GmailApp.search(queryBusca, 0, 15);
@@ -113,10 +122,8 @@ function atualizarDetrafPlanilha() {
             var mensagens = threads[t].getMessages();
             for (var m = 0; m < mensagens.length; m++) {
               var subjectEmail = mensagens[m].getSubject();
-              var subjectEmailLimpo = limparTextoBusca(subjectEmail);
-              var assuntoEsperadoLimpo = limparTextoBusca(regra.assunto);
              
-              if (subjectEmailLimpo.includes(assuntoEsperadoLimpo)) {
+              if (assuntoBateComRegra(subjectEmail, regra)) {
                 achouEmailValido = true;
                 var anexos = mensagens[m].getAttachments();
                 for (var a = 0; a < anexos.length; a++) {
@@ -176,7 +183,10 @@ function atualizarDetrafPlanilha() {
 // ==============================================================================
 // GERAÇÃO DE QUERY DO GMAIL
 // ==============================================================================
-function gerarQueryGmail(assunto, mesCod) {
+// Aceita a regra (usa regra.chaves se houver) ou só o texto do assunto.
+function gerarQueryGmail(regraOuAssunto, mesCod) {
+  var regra = (regraOuAssunto && typeof regraOuAssunto === "object") ? regraOuAssunto : { assunto: regraOuAssunto };
+  var assunto = regra.assunto;
   if (!mesCod || !assunto) return "";
  
   var strMes = String(mesCod).trim().replace(/[^0-9]/g, '');
@@ -188,14 +198,19 @@ function gerarQueryGmail(assunto, mesCod) {
   var mesesNomes = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   var nomeMes = mesesNomes[mesNum - 1];
  
-  var assuntoLimpo = assunto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]/g, " ");
-  var palavras = assuntoLimpo.split(/\s+/);
   var query = "";
- 
-  for (var p = 0; p < palavras.length; p++) {
-     if (palavras[p].length > 1 || palavras[p].toUpperCase() === "OI") {
-        query += "subject:(" + palavras[p] + ") ";
-     }
+  if (regra.chaves && regra.chaves.length) {
+    for (var k = 0; k < regra.chaves.length; k++) {
+      query += "subject:(" + String(regra.chaves[k]).split("|").join(" OR ") + ") ";
+    }
+  } else {
+    var assuntoLimpo = assunto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]/g, " ");
+    var palavras = assuntoLimpo.split(/\s+/);
+    for (var p = 0; p < palavras.length; p++) {
+       if (palavras[p].length > 1 || palavras[p].toUpperCase() === "OI") {
+          query += "subject:(" + palavras[p] + ") ";
+       }
+    }
   }
   query += "subject:(" + nomeMes + ") " + ano + " has:attachment";
   return query;
@@ -308,7 +323,9 @@ function validarArquivoParaRegra(nomeArq, regra, exigeSME) {
   if (isRuleSMS !== isFileSMS) return false;
  
   var parts = regra.assunto.split('-');
-  if (parts.length > 1) {
+  if (regra.parceiroArquivo) {
+      if (!nomeLimpo.includes(regra.parceiroArquivo.toUpperCase().replace(/[-_\s\.]/g, ""))) return false;
+  } else if (parts.length > 1) {
       var partnerStr = parts[1].toUpperCase().replace(/[-_\s\.]/g, "");
       if (!nomeLimpo.includes(partnerStr)) return false;
   } else {
@@ -454,6 +471,23 @@ function salvarSeNaoExistir(pasta, blobArq) {
 }
 
 
+// O assunto do e-mail é desta regra? Com chaves: todas aparecem (qualquer ordem). Sem chaves: o assunto do mapa aparece inteiro.
+function assuntoBateComRegra(assuntoEmail, regra) {
+  var a = limparTextoBusca(assuntoEmail);
+  if (regra.chaves && regra.chaves.length) {
+    for (var k = 0; k < regra.chaves.length; k++) {
+      var alternativas = String(regra.chaves[k]).split("|"), achou = false;
+      for (var x = 0; x < alternativas.length; x++) {
+        if (a.indexOf(limparTextoBusca(alternativas[x])) !== -1) { achou = true; break; }
+      }
+      if (!achou) return false;
+    }
+    return true;
+  }
+  return a.indexOf(limparTextoBusca(regra.assunto)) !== -1;
+}
+
+
 function limparTextoBusca(texto) {
   return texto.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s\-\/\_\.]/g, '');
 }
@@ -472,4 +506,4 @@ function encontrarRegra(tipoBrisa, operadora, tipoRel) {
     if (op.tipoBrisa === tipoBrisa && op.operadora === operadora && op.tipoRel === tipoRel) return op;
   }
   return null;
-}
+}

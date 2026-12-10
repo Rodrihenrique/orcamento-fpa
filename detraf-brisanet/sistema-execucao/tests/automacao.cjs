@@ -12,15 +12,46 @@ t('mesmo mapa de assuntos da planilha', () => {
 t('mesma query do Gmail para todas as regras', () => {
   const n = N('AUTO_REGRAS.length');
   for (let i = 0; i < n; i++) for (const m of ['202601', '202611', '202612'])
-    assert.strictEqual(N(`Auto_queryGmail(AUTO_REGRAS[${i}].assunto, '${m}')`), V(`gerarQueryGmail(MAPA_OPERADORAS[${i}].assunto, '${m}')`));
+    assert.strictEqual(N(`Auto_queryGmail(AUTO_REGRAS[${i}], '${m}')`), V(`gerarQueryGmail(MAPA_OPERADORAS[${i}], '${m}')`));
 });
 t('mesmo filtro de arquivo por regra (nomes reais de DETRAF)', () => {
   const nomes = ['DETRAF_FINAL_202611_BRISANET_CLARO FIXA_ITX_C_1.CSV', 'DETRAF_202611_BRISANET_MOVEL_TIM SA_SMS.CSV', 'DETRAF_202611_BRISANET_MOVEL_TIM SA_ITX.CSV',
     'DETRAF_BRISANET_MOVEL_SME_VIVO_202611_1.CSV', 'RESUMO_DETRAF_BRISANET_OI S.A._ITX_202611.RTF', 'DETRAF_BRISANET_TELEFONICA FIXA_ITX_202611.CSV',
-    'DETRAF_BRISANET_MOVEL_HOME_CLARO_202611.CSV', 'DETRAF_BRISANET_SURF_TELECOM_ITX_202611.XLSX', 'DETRAF_BRISANET_CLARO_ITX_202611.CSV'];
+    'DETRAF_BRISANET_MOVEL_HOME_CLARO_202611.CSV', 'DETRAF_BRISANET_SURF_TELECOM_ITX_202611.XLSX', 'DETRAF_BRISANET_CLARO_ITX_202611.CSV',
+    'DETRAF_BRISANET_MOVEL_TIM_SA_LOCAL_202611_20261203123522.CSV', 'DETRAF_BRISANET_MOVEL_VIVO_LOCAL_202611_20261203124251.CSV',
+    'DETRAF_BRISANET_MOVEL_CLARO_SA_LOCAL_202611_20261203124603.CSV', 'DETRAF_BRISANET_MOVEL_SURF_SMS_202611_1.CSV', 'DETRAF_BRISANET_MOVEL_SURF_TELECOM_ITX_202611.CSV'];
   const n = N('AUTO_REGRAS.length');
   for (let i = 0; i < n; i++) for (const nome of nomes) for (const sme of [true, false])
     assert.strictEqual(N(`Auto_validarArquivo(${JSON.stringify(nome)}, AUTO_REGRAS[${i}], ${sme})`), V(`validarArquivoParaRegra(${JSON.stringify(nome)}, MAPA_OPERADORAS[${i}], ${sme})`), nome + ' regra ' + i);
+});
+t('assunto do e-mail × regra: mesmo resultado na planilha e no sistema', () => {
+  const assuntos = ['DETRAF BRISANET MOVEL - CLARO LOCAL - NOVEMBRO/ 2026', 'DETRAF BRISANET MOVEL - VIVO LOCAL - NOVEMBRO/ 2026',
+    'DETRAF BRISANET MOVEL - TIM LOCAL - NOVEMBRO/ 2026', 'DETRAF BRISANET MÓVEL - TIM SA LOCAL - novembro 2026', 'DETRAF BRISANET - CLARO FIXA_ITX novembro 2026',
+    'DETRAF BRISANET_MOVEL - TIM SA_SMS novembro 2026', 'DETRAF BRISANET MOVEL - SURF SMS - NOVEMBRO/ 2026', 'DETRAF ITX - Brisanet Movel x TIM SA - novembro / 2026'];
+  const n = N('AUTO_REGRAS.length');
+  for (let i = 0; i < n; i++) for (const a of assuntos)
+    assert.strictEqual(N(`Auto_assuntoBate(${JSON.stringify(a)}, AUTO_REGRAS[${i}])`), V(`assuntoBateComRegra(${JSON.stringify(a)}, MAPA_OPERADORAS[${i}])`), a + ' regra ' + i);
+});
+t('SMP → SMP LOCAL (10/12): assunto real acha a regra certa e só ela', () => {
+  const quem = a => JSON.parse(N(`JSON.stringify(AUTO_REGRAS.filter(r => Auto_assuntoBate(${JSON.stringify(a)}, r)).map(r => r.operadora + ' ' + r.tipoBrisa + '>' + r.tipoRel))`));
+  assert.deepStrictEqual(quem('DETRAF BRISANET MOVEL - CLARO LOCAL - NOVEMBRO/ 2026'), ['CLARO SMP>SMP', 'CLARO SMP>LOCAL']);
+  assert.deepStrictEqual(quem('DETRAF BRISANET MOVEL - TIM LOCAL - NOVEMBRO/ 2026'), ['TIM SMP>SMP', 'TIM SMP>LOCAL']);
+  assert.deepStrictEqual(quem('DETRAF BRISANET MOVEL - VIVO LOCAL - NOVEMBRO/ 2026'), ['VIVO SMP>SMP', 'VIVO SMP>LOCAL']);
+  assert.deepStrictEqual(quem('DETRAF BRISANET MÓVEL - CLARO SA LOCAL - NOVEMBRO/ 2026'), ['CLARO SMP>SMP', 'CLARO SMP>LOCAL']);   // se voltar com "SA"
+  assert.deepStrictEqual(quem('DETRAF BRISANET MOVEL - SURF SMS - NOVEMBRO/ 2026'), ['SURF SMP>SMS']);
+  assert.deepStrictEqual(quem('DETRAF BRISANET_MOVEL - SURF_TELECOM_SMS novembro 2026'), ['SURF SMP>SMS']);
+  assert.strictEqual(N("Auto_queryGmail(Auto_regra('SMP','CLARO','SMP'), '202611')"),
+    'subject:(DETRAF) subject:(BRISANET) subject:(MOVEL) subject:(CLARO) subject:(LOCAL OR SME OR HOME) subject:(novembro) 2026 has:attachment');
+  // CSV real de cada operadora serve só para a linha SMP → SMP dela
+  const ok = (nome, op) => N(`Auto_validarArquivo(${JSON.stringify(nome)}, Auto_regra('SMP','${op}','SMP'), Auto_exigeSME('SMP','${op}','SMP'))`);
+  for (const [nome, dono] of [['DETRAF_BRISANET_MOVEL_TIM_SA_LOCAL_202611_20261203123522.csv', 'TIM'], ['DETRAF_BRISANET_MOVEL_VIVO_LOCAL_202611_20261203124251.csv', 'VIVO'],
+    ['DETRAF_BRISANET_MOVEL_CLARO_SA_LOCAL_202611_20261203124603.csv', 'CLARO']]) for (const op of ['TIM', 'VIVO', 'CLARO']) assert.strictEqual(ok(nome, op), op === dono, nome + ' ' + op);
+  // SURF SMS: arquivo com SURF + SMS + BRISANET MOVEL; não pega o ITX nem o SME
+  const surf = nome => N(`Auto_validarArquivo(${JSON.stringify(nome)}, Auto_regra('SMP','SURF','SMS'), false)`);
+  assert.strictEqual(surf('DETRAF_BRISANET_MOVEL_SURF_SMS_202611_1.CSV'), true);
+  assert.strictEqual(surf('DETRAF_BRISANET_MOVEL_SURF_TELECOM_SMS_202611.CSV'), true);
+  assert.strictEqual(surf('DETRAF_BRISANET_MOVEL_SURF_TELECOM_ITX_202611.CSV'), false);
+  assert.strictEqual(surf('DETRAF_BRISANET_SURF_TELECOM_SMS_202611.CSV'), false);
 });
 t('mesma soma do CSV (tipo 0/00 e fallback 10/20/30) e mesmo mês no nome', () => {
   const l = (c0, c5, v) => [c0, '', '', '', '', c5, '', '', '', '', '', '', '', '', v].join(';');
