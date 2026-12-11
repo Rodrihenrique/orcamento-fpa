@@ -79,6 +79,20 @@
   .card-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--borda); flex-wrap: wrap; }
   .card-cab h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--titulo); }
   .card-cab .sub { font-size: 12px; color: var(--suave); }
+  /* Botão de informação: fica no canto superior direito do cartão; explicação ao passar o mouse (ou ao focar com o teclado) */
+  .info { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: #F3F2F0; color: #8C8C8C;
+    font-size: 0; text-transform: none; letter-spacing: 0; cursor: help; transition: background .12s, color .12s; }
+  .info:hover, .info:focus { background: var(--laranja-bg); color: var(--laranja); outline: none; }
+  .info:focus-visible { box-shadow: 0 0 0 2px var(--laranja); }
+  .card:has(> .card-cab .info) { position: relative; }
+  .card:has(> .card-cab .info) > .card-cab { padding-right: 52px; }
+  .card-cab .info { position: absolute; top: 14px; right: 14px; }
+  .info svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  h3.secao { display: flex; align-items: center; } h3.secao .info { margin-left: auto; }
+  .info::after { content: attr(data-dica); position: absolute; right: 0; top: calc(100% + 8px); width: 280px; padding: 9px 11px; border-radius: 8px; background: #2B2B2B; color: #fff;
+    font: 400 12px/1.45 Figtree, Rubik, sans-serif; text-align: left; white-space: normal; box-shadow: 0 6px 18px rgba(0,0,0,.18); opacity: 0; visibility: hidden; transition: opacity .12s; z-index: 60; pointer-events: none; }
+  .info::before { content: ""; position: absolute; right: 7px; top: calc(100% + 3px); border: 5px solid transparent; border-bottom-color: #2B2B2B; border-top: 0; opacity: 0; visibility: hidden; transition: opacity .12s; z-index: 60; }
+  .info:hover::after, .info:focus::after, .info:hover::before, .info:focus::before { opacity: 1; visibility: visible; }
   .card-corpo { padding: 18px 20px; }
   .grade { display: grid; gap: 16px; }
   .g4 { grid-template-columns: repeat(4, minmax(0,1fr)); } .g3 { grid-template-columns: repeat(3, minmax(0,1fr)); } .g2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
@@ -506,7 +520,13 @@
   .vo-op b { font-size: 12.5px; font-weight: 700; color: var(--titulo); letter-spacing: .01em; }
   .vo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--opc); flex: none; }
   .vo-op .seta { width: 14px; height: 14px; fill: none; stroke: #B5B5B3; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; flex: none; }
-  tr.aberta .vo-op .seta { transform: rotate(180deg); stroke: var(--laranja); }
+  tr.aberta .vo-op .seta, tr.aberto .vo-op .seta { transform: rotate(180deg); stroke: var(--laranja); }
+  td.op-faixa { box-shadow: inset 3px 0 0 var(--opc); }
+  .card .tabela-wrap table.pend-lista tbody tr.clic td.op-faixa { padding-left: 14px; }
+  .sanfona.op-faixa > .card-cab { box-shadow: inset 3px 0 0 var(--opc); border-top-left-radius: var(--raio); }
+  .sanfona.op-faixa:not(.aberta) > .card-cab { border-bottom-left-radius: var(--raio); }
+  .op-tit { display: flex; align-items: center; gap: 9px; } .op-tit .vo-dot { width: 9px; height: 9px; }
+  .bk-card.op-faixa .topo-bk { box-shadow: inset 3px 0 0 var(--opc); border-top-left-radius: var(--raio); }
   table.vo-tab td.vo-zero { color: #C9C9C7; font-weight: 400; }
   table.vo-tab td.vo-enc { background: #FAFAF9; }
   table.vo-tab tbody tr.vo-mes td.vo-enc .vo-v { display: inline-block; padding: 1px 8px; border-radius: 999px; font-weight: 700; }
@@ -583,7 +603,7 @@
 <!-- ======================================================= PAINEL -->
 <section id="vPainel">
   <div class="cab-pagina">
-    <div><h1>Painel</h1><p>Indicadores e gráficos da aba Controle (colunas Detraf e Bill &amp; Keep), inclusive os meses anteriores ao sistema.</p></div>
+    <div><h1>Painel</h1><p>Visão geral do DETRAF: quanto a brisanet tem a receber e a pagar de cada operadora, o que ainda falta tratar no mês e a evolução ao longo do ano.</p></div>
     <div class="acoes">
       <span id="dashMsg" class="msg-linha" role="status"></span>
       <button type="button" class="btn btn-sec" id="dashAtualizar"><svg><use href="#i-refresh"/></svg>Atualizar</button>
@@ -641,7 +661,7 @@
 
   <div class="card mb" id="pendCard" hidden>
     <div class="card-cab">
-      <div><h3>Pendências <span id="pendMes" class="muted"></span></h3><span class="sub">Pendente = célula em branco no Controle: envio (I), recebimento (J) e Bill &amp; Keep (K/L). Quando o DETRAF não existe no mês, marque "sem DETRAF" para gravar R$ 0,00.</span></div>
+      <div><h3>Pendências <span id="pendMes" class="muted"></span></h3><span class="sub">O que ainda falta tratar no mês, por operadora: envio, recebimento e Bill &amp; Keep. Se um DETRAF não existe no mês, marque "sem DETRAF" para dar como resolvido.</span></div>
       <div class="pend-acoes">
         <label class="bf-campo"><span class="bf-rot">Período</span><select id="pendPeriodo" class="bf-sel"></select></label>
         <button type="button" class="btn btn-sec btn-sm" id="pendAbrir">Expandir todos</button>
@@ -655,16 +675,16 @@
 
   <div id="dashGraficos" hidden>
     <div class="card mb">
-      <div class="card-cab"><h3>Evolução mensal</h3><div class="legenda" id="legMensal"></div></div>
+      <div class="card-cab"><h3>Evolução mensal<span class="info" tabindex="0" role="note" aria-label="Quanto a brisanet teve a receber e a pagar em cada mês, seguindo os filtros do topo da página." data-dica="Quanto a brisanet teve a receber e a pagar em cada mês, seguindo os filtros do topo da página.">i</span></h3><div class="legenda" id="legMensal"></div></div>
       <div class="card-corpo"><div id="gMensal"></div>
         <details class="det"><summary>Ver como tabela</summary><div class="tabela-wrap" id="tMensal"></div></details></div>
     </div>
     <div class="grade g2 mb">
-      <div class="card"><div class="card-cab"><h3 id="gOpTit">Por operadora</h3><div class="legenda" id="legOp"></div></div><div class="card-corpo" id="gOp"></div></div>
-      <div class="card"><div class="card-cab"><h3>Por tipo de serviço</h3><div class="legenda" id="legTipo"></div></div><div class="card-corpo" id="gTipo"></div></div>
+      <div class="card"><div class="card-cab"><h3><span id="gOpTit">Por operadora</span><span class="info" tabindex="0" role="note" aria-label="Total do período por operadora, a receber e a pagar." data-dica="Total do período por operadora, a receber e a pagar.">i</span></h3><div class="legenda" id="legOp"></div></div><div class="card-corpo" id="gOp"></div></div>
+      <div class="card"><div class="card-cab"><h3>Por tipo de serviço<span class="info" tabindex="0" role="note" aria-label="Total do período por tipo de serviço: SMP, STFC, SMS e Roaming." data-dica="Total do período por tipo de serviço: SMP, STFC, SMS e Roaming.">i</span></h3><div class="legenda" id="legTipo"></div></div><div class="card-corpo" id="gTipo"></div></div>
     </div>
     <div class="card mb">
-      <div class="card-cab"><h3>Últimos lançamentos</h3><button type="button" class="btn btn-fant btn-sm" data-ir="consulta">Ver todos</button></div>
+      <div class="card-cab"><h3>Últimos lançamentos<span class="info" tabindex="0" role="note" aria-label="Os lançamentos aprovados mais recentes. Clique numa linha para ver o detalhe." data-dica="Os lançamentos aprovados mais recentes. Clique numa linha para ver o detalhe.">i</span></h3><button type="button" class="btn btn-fant btn-sm" data-ir="consulta">Ver todos</button></div>
       <div class="tabela-wrap"><table>
         <thead><tr><th>Período</th><th>Operadora</th><th>Tipo</th><th>Direção</th><th class="num">Valor (R$)</th><th>Situação</th><th>Lote</th></tr></thead>
         <tbody id="ultimos"><tr><td colspan="7" class="muted">Carregando…</td></tr></tbody>
@@ -709,7 +729,7 @@
     </div>
     <div class="card mt auto-card" id="autoCard">
       <div class="card-cab">
-        <div><h3>Buscar os DETRAF do mês no e-mail</h3><span class="sub">Cada arquivo é conferido como no upload e, aprovado, vira lançamento no sistema e preenche as colunas I e F do Controle. Clique numa linha para ver o detalhe.</span></div>
+        <div><h3>Buscar os DETRAF do mês no e-mail</h3><span class="sub">Procura no e-mail e no Drive os DETRAF do mês e confere cada arquivo como no envio manual. Depois da sua aprovação, o valor entra no sistema e na planilha. Clique numa linha para ver o detalhe.</span></div>
         <div class="auto-acoes">
           <label class="bf-campo"><span class="bf-rot">Período</span><input id="autoPeriodo" class="bf-sel" type="text" inputmode="numeric" maxlength="6" placeholder="AAAAMM"></label>
           <button type="button" class="btn btn-sec" id="autoBuscar"><svg><use href="#i-busca"/></svg>Buscar no e-mail</button>
@@ -743,7 +763,7 @@
     </div>
 
     <div class="card mb">
-      <div class="card-cab"><h3>Arquivos lidos</h3><span class="sub">total do arquivo × soma das linhas</span></div>
+      <div class="card-cab"><h3>Arquivos lidos</h3><span class="sub">Cada arquivo enviado, com o total que ele declara e a soma das linhas lidas. Os dois precisam bater.</span></div>
       <ul class="pontos" id="resumoLote"></ul>
       <div class="tabela-wrap"><table>
         <thead><tr><th>Arquivo</th><th class="num">Linhas</th><th class="num">Descart.</th><th class="num">Soma das linhas</th><th class="num">Total declarado</th><th>Fonte do total</th><th>Resultado</th></tr></thead>
@@ -751,16 +771,16 @@
       </table></div>
     </div>
 
-    <h3 class="secao">Projeções do faturamento</h3>
+    <h3 class="secao">Projeções do faturamento<span class="info" tabindex="0" role="note" aria-label="Os valores dos arquivos agrupados por operadora, tipo de serviço e direção, do jeito que serão lançados." data-dica="Os valores dos arquivos agrupados por operadora, tipo de serviço e direção, do jeito que serão lançados.">i</span></h3>
     <div id="projecoes" class="grade" style="gap:12px"></div>
 
     <div id="bkSecao" hidden>
-      <h3 class="secao">Bill &amp; Keep (SMP × SMP)</h3>
+      <h3 class="secao">Bill &amp; Keep (SMP × SMP)<span class="info" tabindex="0" role="note" aria-label="Prévia do Bill &amp; Keep do mês, calculada quando os DETRAF dos dois lados estão aprovados." data-dica="Prévia do Bill &amp; Keep do mês, calculada quando os DETRAF dos dois lados estão aprovados.">i</span></h3>
       <p class="nota" style="margin:-4px 0 10px">Mesma conta da aba Desbalanceamento: minutos da brisanet × minutos da operadora, por CN, EOT e tarifa. Na aprovação, as colunas Bill &amp; Keep Brisanet e Bill &amp; Keep Relacionada do Controle recebem os totais.</p>
       <div class="grade g2" id="bk"></div>
     </div>
 
-    <h3 class="secao">Erros e avisos</h3>
+    <h3 class="secao">Erros e avisos<span class="info" tabindex="0" role="note" aria-label="Erros impedem a aprovação. Avisos precisam ser lidos e aceitos antes de aprovar." data-dica="Erros impedem a aprovação. Avisos precisam ser lidos e aceitos antes de aprovar.">i</span></h3>
     <div id="checagens"></div>
 
     <div class="barra-aprov" id="aprovacao">
@@ -791,7 +811,7 @@
 <!-- ======================================================= RELATÓRIOS -->
 <section id="vConsulta" hidden>
   <div class="cab-pagina">
-    <div><h1>Relatórios</h1><p id="relDesc">Todos os lançamentos aprovados, inclusive versões substituídas e lotes estornados. Clique numa linha para ver o detalhe por EOT, as versões, os arquivos originais e gerar o CSV do GFX.</p></div>
+    <div><h1>Relatórios</h1><p id="relDesc">Todos os lançamentos aprovados, inclusive versões substituídas e estornadas. Clique numa linha para ver o detalhe, os arquivos originais e baixar o CSV do GFX.</p></div>
     <div class="acoes" id="relAcoesSist">
       <button type="button" id="consAtualizar" class="btn btn-sec"><svg><use href="#i-refresh"/></svg>Atualizar</button>
       <button type="button" id="consCsv" class="btn btn-sec"><svg><use href="#i-down"/></svg>Baixar CSV</button>
@@ -835,7 +855,7 @@
 <!-- ======================================================= B&K -->
 <section id="vBk" hidden>
   <div class="cab-pagina">
-    <div><h1>Bill &amp; Keep</h1><p>Valores gravados nas colunas Bill &amp; Keep Brisanet (a receber) e Bill &amp; Keep Relacionada (a pagar) do Controle. O cálculo roda sozinho na conferência e na busca da coluna I. Use <b>Calcular B&amp;K do mês</b> para refazer um mês com o que já está no sistema e no Drive.</p></div>
+    <div><h1>Bill &amp; Keep</h1><p>Resultado do Bill &amp; Keep de cada operadora no mês: quanto a brisanet recebe, quanto paga e o saldo. O cálculo é feito sozinho quando os DETRAF do mês são aprovados. Use <b>Calcular B&amp;K do mês</b> para refazer um mês.</p></div>
     <div class="acoes">
       <label class="campo"><span>Período</span><select id="bkPeriodo"></select></label>
       <button type="button" id="bkAtualizar" class="btn btn-sec" style="align-self:flex-end"><svg><use href="#i-refresh"/></svg>Atualizar</button>
@@ -844,7 +864,7 @@
   </div>
   <p id="bkMsg" class="nota" role="status"></p>
   <div class="card mb painel-prev" id="bkPrev" hidden>
-    <div class="card-cab"><div><h3 id="bkPrevTit">Prévia do B&amp;K</h3><span class="sub">Nada foi gravado. Confira, marque e clique em Gravar. As colunas K e L do Controle e a aba BillKeep só mudam depois disso.</span></div>
+    <div class="card-cab"><div><h3 id="bkPrevTit">Prévia do B&amp;K</h3><span class="sub">Nada foi gravado ainda. Confira os valores, marque as operadoras e clique em Gravar.</span></div>
       <button type="button" id="bkPrevFechar" class="btn btn-fant btn-sm">Fechar</button></div>
     <div id="bkPrevTab"></div>
     <div class="faixa" style="padding:12px 20px 16px">
@@ -855,8 +875,8 @@
   <div id="bkPend"></div>
   <div class="grade g3 mb" id="bkCards"></div>
   <div class="grade g2">
-    <div class="card"><div class="card-cab"><h3 id="bkParesTit">Faturamento por par de EOT</h3></div><div id="bkPares"><p class="vazio">Escolha uma operadora acima.</p></div></div>
-    <div class="card"><div class="card-cab"><h3>Histórico do período</h3><span class="sub">inclui substituídos e estornados</span></div><div class="tabela-wrap"><table>
+    <div class="card"><div class="card-cab"><h3><span id="bkParesTit">Faturamento por par de EOT</span><span class="info" tabindex="0" role="note" aria-label="Detalhe do cálculo do Bill &amp; Keep da operadora escolhida, par a par de EOT." data-dica="Detalhe do cálculo do Bill &amp; Keep da operadora escolhida, par a par de EOT.">i</span></h3></div><div id="bkPares"><p class="vazio">Escolha uma operadora acima.</p></div></div>
+    <div class="card"><div class="card-cab"><h3>Histórico do período</h3><span class="sub">Todos os cálculos de Bill &amp; Keep do mês, inclusive os substituídos e estornados.</span></div><div class="tabela-wrap"><table>
       <thead><tr><th>Operadora</th><th class="num">A receber</th><th class="num">A pagar</th><th class="num">Saldo</th><th>Situação</th><th>Lote</th><th>Data</th></tr></thead>
       <tbody id="bkHist"></tbody></table></div></div>
   </div>
@@ -865,7 +885,7 @@
 <!-- ======================================================= CONTESTAÇÕES E ENCONTRO DE CONTAS -->
 <section id="vContest" hidden>
   <div class="cab-pagina">
-    <div><h1>Contestações e encontro de contas</h1><p>Encontro de contas calculado como as fórmulas do Controle (colunas Q, R, S e T). Contestação com retenção "Sim" é descontada; com "Não" fica só como alerta. O cadastro grava as colunas M/N (brisanet) ou O/P (relacionada) e a aba BAs de Contestação, sempre depois da conferência.</p></div>
+    <div><h1>Contestações e encontro de contas</h1><p>Contestações da brisanet e das operadoras e o encontro de contas do mês. Contestação com retenção é descontada do encontro; sem retenção, fica só como alerta.</p></div>
     <div class="acoes">
       <label class="campo"><span>Período</span><select id="ctPeriodo"></select></label>
       <button type="button" id="ctAtualizar" class="btn btn-sec" style="align-self:flex-end"><svg><use href="#i-refresh"/></svg>Atualizar</button>
@@ -875,7 +895,7 @@
   <p id="ctMsg" class="nota" role="status"></p>
   <div class="grade g4 mb" id="ctKpis"></div>
   <div class="card mb" id="ctForm" hidden>
-    <div class="card-cab"><h3 id="ctFormTit">Nova contestação</h3><button type="button" class="btn btn-fant btn-sm" id="ctFechar">Fechar</button></div>
+    <div class="card-cab"><h3><span id="ctFormTit">Nova contestação</span><span class="info" tabindex="0" role="note" aria-label="Registre uma contestação da brisanet ou da operadora. Nada é gravado antes de você salvar." data-dica="Registre uma contestação da brisanet ou da operadora. Nada é gravado antes de você salvar.">i</span></h3><button type="button" class="btn btn-fant btn-sm" id="ctFechar">Fechar</button></div>
     <div class="form-ct">
       <fieldset><legend>Identificação</legend>
         <label class="campo"><span>Período (mês do lançamento)</span><select id="cfPeriodo"></select></label>
@@ -925,7 +945,7 @@
     </div>
     <div class="alerta aviso" style="margin:0 20px 16px"><svg><use href="#i-alerta"/></svg><div><p style="margin:0">Confira o lote em Relatórios antes. Os valores saem do Controle e do Devedor, e a versão anterior da projeção volta a valer.</p><p id="msgEstorno" role="status" style="font-weight:600"></p></div></div>
   </div>
-  <h3 class="secao">Últimos estornos (do Log)</h3>
+  <h3 class="secao">Últimos estornos<span class="info" tabindex="0" role="note" aria-label="Os estornos mais recentes: quem fez, quando e o motivo." data-dica="Os estornos mais recentes: quem fez, quando e o motivo.">i</span></h3>
   <div class="plano tabela-wrap"><table>
     <thead><tr><th>Data</th><th>Usuário</th><th>Lote</th><th>Resultado</th><th>Detalhe</th></tr></thead>
     <tbody id="ultEstornos"><tr><td colspan="5" class="muted">Carregando…</td></tr></tbody>
@@ -935,7 +955,7 @@
 <!-- ======================================================= LOG -->
 <section id="vLog" hidden>
   <div class="cab-pagina">
-    <div><h1>Log de auditoria</h1><p>Quem subiu, quando, arquivo, hash, resultado e versão do sistema. Somente leitura.</p></div>
+    <div><h1>Log de auditoria</h1><p>Registro de tudo o que foi feito no sistema: quem fez, quando, com qual arquivo e qual foi o resultado. Somente leitura.</p></div>
     <div class="acoes"><button type="button" id="logAtualizar" class="btn btn-sec"><svg><use href="#i-refresh"/></svg>Atualizar</button></div>
   </div>
   <div class="filtros solto">
@@ -984,7 +1004,32 @@
   function badgeSit(st, extra) { var s = SIT[st] || ['b-cinza', st]; return el('span', { class: 'badge ' + s[0], text: s[1] + (extra || '') }); }
   function badge(cls, txt) { return el('span', { class: 'badge ' + cls, text: txt }); }
   function tagTipo(txt) { var c = /STFC/i.test(txt) ? 't-stfc' : /SMS|SME/i.test(txt) ? 't-sms' : /ROAM/i.test(txt) ? 't-roam' : 't-smp'; return el('span', { class: 'tag ' + c, text: txt }); }
-  function celOp(nome) { return el('span', { class: 'op' }, [el('i', { text: String(nome || '—').substring(0, 2) }), String(nome || '—')]); }
+  // Cor de cada operadora (mesma do "Valores por operadora"). Nomes de holding caem na operadora (CLARO_FIXA → CLARO, TELEFONICA → VIVO).
+  function corOp(nome) {
+    var n = String(nome || '').toUpperCase();
+    if (VO_COR[n]) return VO_COR[n];
+    if (/TELEFONICA|VIVO/.test(n)) return VO_COR.VIVO;
+    var k = Object.keys(VO_COR).filter(function (c) { return n.indexOf(c) === 0; })[0];
+    return k ? VO_COR[k] : '#9A9A9A';
+  }
+  // Ícone do botão (i): círculo com "i", desenhado em SVG para ficar nítido.
+  function iconeInfo(alvo) {
+    var ns = 'http://www.w3.org/2000/svg', sv = document.createElementNS(ns, 'svg'); sv.setAttribute('viewBox', '0 0 24 24'); sv.setAttribute('aria-hidden', 'true');
+    [['circle', { cx: 12, cy: 12, r: 9 }], ['path', { d: 'M12 11v5' }], ['path', { d: 'M12 7.6v.1', 'stroke-width': 2.6 }]].forEach(function (x) {
+      var e = document.createElementNS(ns, x[0]); Object.keys(x[1]).forEach(function (k) { e.setAttribute(k, x[1][k]); }); sv.appendChild(e);
+    });
+    alvo.textContent = ''; alvo.appendChild(sv); return alvo;
+  }
+  function infoDica(t) { return iconeInfo(el('span', { class: 'info', tabindex: '0', role: 'note', 'aria-label': t, 'data-dica': t })); }
+  Array.prototype.forEach.call(document.querySelectorAll('.info'), iconeInfo);
+  function setaSvg() {
+    var sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.setAttribute('class', 'seta'); sv.setAttribute('viewBox', '0 0 24 24');
+    var pth = document.createElementNS('http://www.w3.org/2000/svg', 'path'); pth.setAttribute('d', 'M6 9l6 6 6-6'); sv.appendChild(pth); return sv;
+  }
+  // Operadora numa célula: ponto na cor + nome (com seta quando a linha abre e fecha).
+  function celOp(nome, comSeta) {
+    return el('span', { class: 'vo-op', style: '--opc:' + corOp(nome) }, (comSeta ? [setaSvg()] : []).concat([el('span', { class: 'vo-dot' }), el('b', { text: String(nome || '—') })]));
+  }
   function celDirecao(d) {
     var emi = d === 'EMISSAO';
     return el('span', {}, [el('span', { style: 'font-weight:800;color:var(--' + (emi ? 'laranja' : 'azul') + ')', text: emi ? '↑ ' : '↓ ' }), emi ? 'Emissão' : 'Recebimento']);
@@ -1235,7 +1280,7 @@
   }
 
   function cardBK(b, origemTxt) {
-    var c = el('div', { class: 'card bk-card' }, [el('div', { class: 'topo-bk' }, [el('b', { style: 'color:var(--titulo)', text: b.operadora + ' · SMP → SMP' }),
+    var c = el('div', { class: 'card bk-card op-faixa', style: '--opc:' + corOp(b.operadora) }, [el('div', { class: 'topo-bk' }, [el('b', { class: 'op-tit', style: 'color:var(--titulo)' }, [el('span', { class: 'vo-dot' }), b.operadora + ' · SMP → SMP']),
       b.status === 'CALCULADO' ? (b.controle ? badge('b-azul', 'Lançado no Controle') : badge('b-ok', 'Calculado')) : badge('b-aviso', 'Pendente')])]);
     if (b.status !== 'CALCULADO') {
       c.appendChild(el('div', { class: 'bk-pend' }, [el('span', { class: 'circ' }, [icone('i-relogio')]),
@@ -2010,7 +2055,7 @@
     sel.value = pendPer;
     var atual = pendPer;
     $('pendMes').textContent = atual ? '· ' + nomeMes(atual) : '';
-    $('pendRegra').textContent = 'Pendente = PENDENTE na coluna S ou T do Controle.';
+    $('pendRegra').textContent = '';
     if (!atual) { box.appendChild(vazio('Sem meses no Controle.')); return; }
     var porOp = {}, total = 0, feitos = 0, linhasMes = {};
     hist.filter(function (l) { return l.periodo === atual && (passaFiltro(l) || (servico(l) === 'ROAMING' && (!dashOp || l.operadora === dashOp))); }).forEach(function (l) {
@@ -2033,7 +2078,7 @@
     $('pendBarra').style.width = (total ? Math.round(feitos / total * 100) : 100) + '%';
     if (!nomes.length) { box.appendChild(vazio('Nenhum DETRAF esperado com esses filtros.')); return; }
     var tabela = el('table', { class: 'pend-lista' }), tb = el('tbody');
-    tabela.appendChild(el('thead', {}, [el('tr', {}, [['Operadora', ''], ['Progresso', ''], ['Envio (I)', 'c'], ['Recebimento (J)', 'c'], ['Bill & Keep', 'c'], ['Situação', ''], ['', '']].map(function (h) { return el('th', { class: h[1], text: h[0] }); }))]));
+    tabela.appendChild(el('thead', {}, [el('tr', {}, [['Operadora', ''], ['Progresso', ''], ['Envio (I)', 'c'], ['Recebimento (J)', 'c'], ['Bill & Keep', 'c'], ['Situação', '']].map(function (h) { return el('th', { class: h[1], text: h[0] }); }))]));
     var conta = function (lin, idx) {
       var t = 0, f = 0; lin.forEach(function (x) { var i = x.itens[idx]; if (i && i.st !== 'n') { t++; if (i.st === 'c') f++; } });
       return t ? el('span', { class: 'frac' + (f === t ? ' ok' : ''), text: f + '/' + t }) : el('span', { class: 'muted', text: '—' });
@@ -2043,12 +2088,10 @@
       lin.forEach(function (x) { x.itens.forEach(function (i) { if (i.st === 'p') pend.push({ tipo: x.tipo, rot: i.rot, linha: x.linha, campo: i.campo, cel: i.cel }); else if (i.st === 'c') feitosOp.push({ tipo: x.tipo, rot: i.rot, valor: i.valor, cel: i.cel }); }); });
       var tot = pend.length + feitosOp.length, pct = tot ? Math.round(feitosOp.length / tot * 100) : 100, aberta = !!pendAbertos[op];
       var tr = el('tr', { class: 'clic' + (aberta ? ' aberto' : ''), tabindex: '0', 'data-op': op, 'aria-expanded': aberta ? 'true' : 'false' }, [
-        el('td', {}, [celOp(op)]),
+        el('td', { class: 'op-faixa', style: '--opc:' + corOp(op) }, [celOp(op, true)]),
         el('td', {}, [el('div', { class: 'mini-prog' }, [el('div', { class: 'barra' }, [el('i', { style: 'width:' + pct + '%' })]), el('span', { text: feitosOp.length + ' de ' + tot })])]),
         el('td', { class: 'c' }, [conta(lin, 0)]), el('td', { class: 'c' }, [conta(lin, 1)]), el('td', { class: 'c' }, [conta(lin, 2)]),
-        el('td', {}, [pend.length ? badge('b-aviso', pend.length + ' pendente' + (pend.length > 1 ? 's' : '')) : badge('b-ok', 'Concluído')]),
-        el('td', { class: 'c' }, [icone('i-seta')])]);
-      tr.lastChild.firstChild.setAttribute('class', 'seta-p');
+        el('td', {}, [pend.length ? badge('b-aviso', pend.length + ' pendente' + (pend.length > 1 ? 's' : '')) : badge('b-ok', 'Concluído')])]);
       var itemLista = function (x, ok) {
         if (ok) return el('li', { class: 'ok' }, [el('span', { class: 'tipo', text: x.tipo }), el('span', { class: 'lado' }, [x.rot, el('span', { class: 'cel', text: x.cel })]), el('b', { text: brl(x.valor) })]);
         var k = x.linha + '|' + x.campo, cb = el('input', { type: 'checkbox' });
@@ -2065,7 +2108,7 @@
         return el('div', { class: 'pend-box ' + cls }, [el('h5', {}, [tit, el('span', { text: String(itens.length) })]),
           itens.length ? el('ul', {}, itens.map(function (x) { return itemLista(x, ok); })) : el('p', { class: 'muted', text: vazioTxt })]);
       };
-      var det = el('tr', { class: 'pend-det' }, [el('td', { colspan: 7 }, [el('div', { class: 'pend-cols' }, [
+      var det = el('tr', { class: 'pend-det' }, [el('td', { colspan: 6 }, [el('div', { class: 'pend-cols' }, [
         caixa('falta', '◷ Pendentes', pend, false, 'Nada pendente.'), caixa('feito', '✓ Concluídos', feitosOp, true, 'Nenhum ainda.')])])]);
       if (!aberta) det.hidden = true;
       var alternar = function () { pendAbertos[op] = !pendAbertos[op]; det.hidden = !pendAbertos[op]; tr.classList.toggle('aberto', pendAbertos[op]); tr.setAttribute('aria-expanded', pendAbertos[op] ? 'true' : 'false'); };
@@ -2285,10 +2328,10 @@
       tb.appendChild(el('tr', {}, [el('td', { text: 'v' + h.versao }), el('td', {}, [badgeSit(h.status)]),
         el('td', { class: 'num', text: h.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) }), el('td', { text: h.lote }), el('td', { text: dataBR(h.data) })]));
     });
-    corpo.appendChild(el('div', { class: 'card' }, [el('div', { class: 'card-cab' }, [el('h3', { text: 'Versões desta projeção' })]),
+    corpo.appendChild(el('div', { class: 'card' }, [el('div', { class: 'card-cab' }, [el('h3', {}, ['Versões desta projeção', infoDica('Todas as versões deste lançamento. Só uma vale por vez; as outras ficam como histórico.')])]),
       el('div', { class: 'tabela-wrap' }, [el('table', {}, [el('thead', {}, [el('tr', {}, ['Versão', 'Situação', 'Valor (R$)', 'Lote', 'Data'].map(function (h, i) { return el('th', { class: i === 2 ? 'num' : '', text: h }); }))]), tb])])]));
 
-    var eot = el('div', { class: 'card' }, [el('div', { class: 'card-cab' }, [el('h3', { text: 'Detalhe por EOT' })])]);
+    var eot = el('div', { class: 'card' }, [el('div', { class: 'card-cab' }, [el('h3', {}, ['Detalhe por EOT', infoDica('Os valores deste lançamento abertos por EOT de origem e destino.')])])]);
     if (r.eots.aviso) eot.appendChild(vazio(r.eots.aviso));
     else tabelaEots('EOT credora', r.eots.credoras).concat(tabelaEots('EOT devedora', r.eots.devedoras)).forEach(function (n) { eot.appendChild(n); });
     corpo.appendChild(eot);
@@ -2352,7 +2395,7 @@
         el('td', { text: c.dataInicio }), el('td', { style: 'white-space:nowrap' }, canc ? [] : [ed, ' ', ca])]));
     });
     if (!r.contestacoes.length) lt.appendChild(linhaVazia(8, 'Nenhuma contestação cadastrada no sistema para ' + nomeMes(r.periodo) + '. Valores já digitados no Controle continuam valendo.'));
-    $('ctListaSub').textContent = 'versão vigente de cada protocolo (o histórico fica na aba Contestacoes da planilha do sistema)';
+    $('ctListaSub').textContent = 'Versão atual de cada protocolo. As alterações anteriores ficam guardadas no histórico.';
   }
   // Encontro de contas agrupado por operadora (sanfona). Grupo = EC_GRUPOS; operadora com mais de um grupo ganha subtotal por grupo.
   var ctAbertos = {};
@@ -2395,10 +2438,10 @@
     if (dif) selos.push(badge('b-erro', dif + ' diferente' + (dif > 1 ? 's' : '') + ' da planilha'));
     if (!pend && !dif) selos.push(badge('b-ok', 'sem pendência'));
     var cabeca = el('div', { class: 'card-cab', role: 'button', tabindex: '0', 'aria-expanded': aberta ? 'true' : 'false' }, [
-      el('div', {}, [el('h3', { text: op }), el('span', { class: 'sub', text: d.linhas.length + ' linha(s) no Controle' + (nCont ? ' · ' + nCont + ' contestação(ões)' : ' · sem contestação') + (d.grupos.length > 1 ? ' · ' + d.grupos.length + ' grupos de encontro' : '') })]),
+      el('div', {}, [el('h3', { class: 'op-tit' }, [el('span', { class: 'vo-dot' }), op]), el('span', { class: 'sub', text: d.linhas.length + ' linha(s) no Controle' + (nCont ? ' · ' + nCont + ' contestação(ões)' : ' · sem contestação') + (d.grupos.length > 1 ? ' · ' + d.grupos.length + ' grupos de encontro' : '') })]),
       el('div', { class: 'dir' }, [el('span', { class: 'ct-status' }, selos), el('div', { class: 'bruto' }, ['Encontro de contas', el('b', { text: brl(totalOp) })]), icone('i-seta')])]);
     cabeca.lastChild.lastChild.setAttribute('class', 'seta');
-    var c = el('div', { class: 'card mb sanfona' + (aberta ? ' aberta' : '') }, [cabeca]);
+    var c = el('div', { class: 'card mb sanfona op-faixa' + (aberta ? ' aberta' : ''), style: '--opc:' + corOp(op) }, [cabeca]);
     var alternar = function () { ctAbertos[op] = !c.classList.contains('aberta'); c.classList.toggle('aberta', ctAbertos[op]); cabeca.setAttribute('aria-expanded', ctAbertos[op] ? 'true' : 'false'); };
     cabeca.addEventListener('click', alternar);
     cabeca.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); } });
@@ -2531,7 +2574,7 @@
   $('devAbrirTodos').addEventListener('click', function () { devBlocosAtuais().forEach(function (b) { devAbertos[devProvSel + '|' + b.titulo] = true; }); desenharDevedor(); });
   $('devFecharTodos').addEventListener('click', function () { devBlocosAtuais().forEach(function (b) { devAbertos[devProvSel + '|' + b.titulo] = false; }); desenharDevedor(); });
   var REL_DESC = { sist: $('relDesc').textContent,
-    dev: 'Meses já lançados na planilha DETRAF Devedor (uma aba por mês). Cada provedor com os seus blocos, na ordem da planilha, somados por CN e tarifa. Somente leitura.' };
+    dev: 'O que cada operadora cobrou da brisanet em cada mês, provedor por provedor, somado por CN e tarifa. Somente leitura.' };
   Array.prototype.forEach.call(document.querySelectorAll('#relAbas button'), function (b) {
     b.addEventListener('click', function () { trocarRel(b.getAttribute('data-rel')); });
   });

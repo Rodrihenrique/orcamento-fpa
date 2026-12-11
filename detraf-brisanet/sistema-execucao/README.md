@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.14.3)
+# Sistema de execução DETRAF (v0.14.4)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,11 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.14.4 — operadoras com cor, subtítulos e botão de informação (esboços v26–v28)
+- Operadora com ponto na cor (e faixa colorida em Pendências, Contestações e cartões do B&K), como em "Valores por operadora".
+- Subtítulos das páginas e cartões reescritos para o usuário, sem citar colunas da planilha (as notas "Fonte" continuam).
+- Botão (i) no canto superior direito dos cartões sem subtexto, com a explicação ao passar o mouse.
 
 ## v0.14.3 — carregamento do Painel (esboço v25)
 - 1ª leitura: esqueleto (filtros, indicadores, tabela) no lugar do "Carregando…"; Pendências e filtros só aparecem com conteúdo; topo com esqueleto do usuário.
