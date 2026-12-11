@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.14.0)
+# Sistema de execução DETRAF (v0.14.1)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,10 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.14.1 — SURF não era achada na busca
+- O assunto da SURF vem emendado por "_" ("Contestação_Surf_DETRAF_SMP_BRISANET_122026") e o Gmail não separa palavras no "_": `subject:(BRISANET)` não casava. A SURF tem consulta própria ("Surf" + anexo xlsx + datas); o assunto continua conferido no código.
+- Fim da aprovação: o total separa DETRAF (I/J) e contestações recebidas (O). Antes mostrava "R$ 0,00" quando só havia contestações.
 
 ## v0.14.0 — Contestações recebidas pela busca no e-mail (esboço v24)
 - A busca no e-mail da Nova conferência ganha o bloco **Contestações recebidas** (lado relacionada: coluna O = valor negativo, P = retenção). Grava no **Aprovar** pelo cadastro de contestações que já existe (`Contestacao.gs`): aba `Contestacoes` (versão, EM ESPERA), O/P do Controle, original no Drive (`Originais/<OP>/Contestação/AAAAMM`) e Log `CONTEST_RECEBIDA`. Código em `ContestRecebida.gs`.

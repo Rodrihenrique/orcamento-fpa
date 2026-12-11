@@ -1627,9 +1627,13 @@
     $('autoGravar').lastChild.textContent = !n ? 'Aprovar' : 'Aprovar ' + (partes.length ? partes.join(' + ') + ' · ' + brl(m.total) + (txtRm ? ' + ' + txtRm : '') : txtRm);
     $('autoMsg').textContent = m.falta ? 'Falta o "li e aceito" (ou a retenção) em ' + m.falta + ' item(ns) marcado(s).' : '';
   }
-  function mostrarFim(periodo, gravadas, puladas, total, bkPendentes) {
+  function mostrarFim(periodo, gravadas, puladas, total, bkPendentes, contest) {
     var box = $('autoFim'); box.textContent = '';
-    var cab = el('div', {}, ['✓ ', el('b', { text: gravadas.length + ' item(ns) aprovado(s) em ' + nomeMes(periodo) + ' · ' + brl(total) + '.' }),
+    // total = DETRAF e Roaming (colunas I/J); contest = contestações recebidas (coluna O, a pagar). Só mostra o que teve.
+    var nCr = gravadas.filter(function (g) { return g.indexOf('Contestação recebida') === 0; }).length, partes = [];
+    if (gravadas.length > nCr || !nCr) partes.push('DETRAF ' + brl(total));
+    if (nCr) partes.push('contestações recebidas ' + brl(-(contest || 0)));
+    var cab = el('div', {}, ['✓ ', el('b', { text: gravadas.length + ' item(ns) aprovado(s) em ' + nomeMes(periodo) + ' · ' + partes.join(' · ') + '.' }),
       bkPendentes.length ? ' B&K de ' + bkPendentes.join(', ') + ': pendente até o DETRAF de cada operadora entrar.' : '',
       puladas.length ? ' ' + puladas.length + ' não gravado(s).' : '']);
     box.appendChild(cab);
@@ -1645,7 +1649,7 @@
       .withSuccessHandler(function (r) {
         if (!r.ok) { $('autoMsg').textContent = 'Falha: ' + r.erro; contarAuto(); return; }
         var acc = { gravadas: (antes ? antes.gravadas : []).concat(r.gravadas), puladas: (antes ? antes.puladas : []).concat(r.puladas),
-          total: (antes ? antes.total : 0) + r.total, bk: (antes ? antes.bk : []).concat(r.bkPendentes.filter(function (o) { return !antes || antes.bk.indexOf(o) === -1; })) };
+          total: (antes ? antes.total : 0) + r.total, contest: (antes ? antes.contest || 0 : 0) + (r.totalContest || 0), bk: (antes ? antes.bk : []).concat(r.bkPendentes.filter(function (o) { return !antes || antes.bk.indexOf(o) === -1; })) };
         recarregarTudo();
         if (r.restantes && r.restantes.length) {
           autoContinuar = Object.assign({ lotes: r.restantes }, acc);
@@ -1655,7 +1659,7 @@
         }
         var periodo = autoDados.periodo;
         limparAuto('');
-        mostrarFim(periodo, acc.gravadas, acc.puladas, acc.total, acc.bk);
+        mostrarFim(periodo, acc.gravadas, acc.puladas, acc.total, acc.bk, acc.contest);
       })
       .withFailureHandler(function (e) { $('autoMsg').textContent = 'Falha: ' + e.message; contarAuto(); })
       .api_autoAprovar(autoDados.periodo, lotes, colunaI, roaming || null, contest || []);

@@ -531,7 +531,7 @@ function api_autoAprovar(periodo, lotes, colunaI, roaming, contest) {
     if (!lotes.length && !colunaI.length && !roaming && !contest.length) return { ok: false, erro: 'Nada marcado.' };
     if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' };
     temLock = true;
-    var gravadas = [], puladas = [], restantes = [], arquivos = [], bkPendentes = {}, total = 0;
+    var gravadas = [], puladas = [], restantes = [], arquivos = [], bkPendentes = {}, total = 0, totalContest = 0;
 
     // 1) Linhas só com RTF: colunas I e F (F = data da aprovação), depois do "li e aceito". Precisa da busca (o valor vem do RTF).
     if (colunaI.length) {
@@ -596,12 +596,13 @@ function api_autoAprovar(periodo, lotes, colunaI, roaming, contest) {
       try {
         var cr = CR_aprovarBusca(periodo, contest, email, {});
         cr.gravadas.forEach(function (g) { gravadas.push('Contestação recebida ' + g); });
+        totalContest = cr.total;
         cr.puladas.forEach(function (p) { puladas.push('Contestação recebida ' + p); });
       } catch (x) { puladas.push('Contestações recebidas: ' + x.message); }
     }
     Log_registrar('AUTO_PREENCHER', '', arquivos, [], gravadas.length ? 'GRAVADO' : 'NADA_GRAVADO', periodo + ' · ' + gravadas.concat(
       puladas.map(function (p) { return 'pulada ' + p; }), restantes.map(function (r) { return 'falta ' + r.chave; })).join(' | '));
-    return { ok: true, gravadas: gravadas, puladas: puladas, restantes: restantes, total: Math.round(total * 100) / 100,
+    return { ok: true, gravadas: gravadas, puladas: puladas, restantes: restantes, total: Math.round(total * 100) / 100, totalContest: totalContest,
       bkPendentes: Object.keys(bkPendentes), arquivosNovos: arquivos };
   } catch (e) {
     Log_registrar('AUTO_PREENCHER', '', [], [], 'ERRO', e.message);

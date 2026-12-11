@@ -51,6 +51,9 @@ t('assunto: TIM pelo ciclo; SURF pelo mês do envio (período + 1)', () => {
   assert.strictEqual(run("CR_operadoraDoAssunto('Contestação_Surf_DETRAF_SMP_BRISANET_122026', '202611')"), 'SURF');
   assert.strictEqual(run("CR_operadoraDoAssunto('Contestação_Surf_DETRAF_SMP_BRISANET_122026', '202612')"), 'SURF');   // o arquivo diz o período (aí dá erro)
   assert.strictEqual(run("CR_operadoraDoAssunto('DETRAF BRISANET - TIM SA_ITX novembro 2026', '202611')"), '');
+  // v0.14.1: assunto da SURF emendado por "_" não casa com subject:(BRISANET) no Gmail → consulta própria, sem palavra de assunto
+  const q = run("CR_consultas('202611')");
+  assert.ok(/subject:\(TIM\)/.test(q[0]) && !/subject:/.test(q[1]) && /^Surf filename:\(xlsx OR xls\)/.test(q[1]) && /after:2026\/12\/01 before:2027\/02\/01/.test(q[1]), q.join(' | '));
 });
 t('TIM: protocolo da carta, ciclo, tipo de serviço, soma das EOTs = TOTAL CONTESTADO', () => {
   const r = run('CR_lerTim(TIM_A.abas)');

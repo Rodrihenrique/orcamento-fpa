@@ -268,11 +268,19 @@ function CR_textoConferencia(l, corpo) {
 
 // ---- Gmail (só lê) ------------------------------------------------------------------
 
-/** Consulta do Gmail: contestações chegam no mês seguinte ao período (até 2 meses depois). */
-function CR_consulta(periodo) {
+/**
+ * Consultas do Gmail (contestações chegam no mês seguinte ao período, até 2 meses depois). O assunto é conferido no código
+ * (CR_operadoraDoAssunto), então a consulta só precisa trazer o e-mail:
+ *  - TIM: assunto com palavras separadas ("CONTESTAÇÃO - TIM S.A E BRISANET ...").
+ *  - SURF: o assunto vem todo emendado por "_" ("Contestação_Surf_DETRAF_SMP_BRISANET_122026") e o Gmail não separa palavras
+ *    no "_", então subject:(BRISANET) não acha (v0.14.0 não achava a SURF). Busca por "Surf" em qualquer parte + anexo xlsx.
+ */
+function CR_consultas(periodo) {
   var d = function (p) { return p.substring(0, 4) + '/' + p.substring(4, 6) + '/01'; };
-  return 'subject:(CONTESTACAO OR CONTESTAÇÃO) subject:(BRISANET) subject:(TIM OR SURF) has:attachment after:' + d(CR_somarMes(periodo, 1)) + ' before:' + d(CR_somarMes(periodo, 3));
+  var datas = ' has:attachment after:' + d(CR_somarMes(periodo, 1)) + ' before:' + d(CR_somarMes(periodo, 3));
+  return ['subject:(CONTESTACAO OR CONTESTAÇÃO) subject:(BRISANET) subject:(TIM)' + datas, 'Surf filename:(xlsx OR xls)' + datas];
 }
+function CR_consulta(periodo) { return CR_consultas(periodo).join(' | '); }
 
 /** xlsx do anexo: o próprio anexo (SURF) ou o xlsx dentro do ZIP (TIM). { blob, interno } ou null. */
 function CR_xlsxDoAnexo(an) {
@@ -285,9 +293,12 @@ function CR_xlsxDoAnexo(an) {
 
 /** Mensagens de contestação recebida do período: [{ operadora, ref:{msgId, nome, interno}, email, hash, lerExcel }]. */
 function CR_buscarEmails(periodo) {
-  var threads = GmailApp.search(CR_consulta(periodo), 0, 30), out = [], hashes = {};
+  var out = [], hashes = {}, vistas = {}, threads = [];
+  CR_consultas(periodo).forEach(function (q) { threads = threads.concat(GmailApp.search(q, 0, 30)); });
   threads.forEach(function (t) {
     t.getMessages().forEach(function (m) {
+      if (vistas[m.getId()]) return;
+      vistas[m.getId()] = 1;
       var op = CR_operadoraDoAssunto(m.getSubject(), periodo);
       if (!op) return;
       m.getAttachments().forEach(function (an) {
@@ -391,10 +402,10 @@ function api_autoContestRecebidas(periodo, itens) {
 /**
  * Grava as contestações recebidas marcadas na prévia. marcadas = [{operadora, ref, planilha, hash, valor, retencao, aceito}].
  * Refaz a conferência na ordem; cada item só grava se o arquivo (hash), o valor e a retenção são os da prévia e os avisos foram aceitos.
- * Devolve { gravadas:[texto], puladas:[texto] }.
+ * Devolve { gravadas:[texto], puladas:[texto], total (soma dos valores gravados, positivo) }.
  */
 function CR_aprovarBusca(periodo, marcadas, email, cacheMsg) {
-  var gravadas = [], puladas = [], d = Contest_lerControle(), lidos = Contest_ler();
+  var gravadas = [], puladas = [], soma = 0, d = Contest_lerControle(), lidos = Contest_ler();
   var porRef = {}; marcadas.forEach(function (m) { porRef[m.ref.msgId + '|' + m.ref.nome] = m; });
   CR_analisar(String(periodo), marcadas, d, lidos, cacheMsg, function (p, it, src, l) {
     var m = porRef[it.ref.msgId + '|' + it.ref.nome], rot = it.operadora + ' ' + l.protocolo;
@@ -407,11 +418,12 @@ function CR_aprovarBusca(periodo, marcadas, email, cacheMsg) {
     logs.push('Drive: ' + url);
     Log_registrar('CONTEST_RECEBIDA', p.nova.id, [it.ref.nome], [src.hash], 'GRAVADO', periodo + ' · ' + src.assunto + ' · ' + logs.join(' | '));
     var cel = p.celulas.filter(function (c) { return c.col === CTRL_COL_O; })[0];
+    soma += p.nova.valor;
     gravadas.push(rot + ' (' + l.tipoServico + ') · ' + (cel ? Controle_a1(CTRL_PRIM + cel.idx, CTRL_COL_O) + ' = ' + Auto_brl(cel.novo).replace('R$ ', '') : '') + ' · retenção ' + p.nova.retencao);
     return true;
   }).forEach(function (t) {
     if (t.status === 'APROVAR' || t.status === 'PULADA') return;   // gravada ou pulada no callback
     puladas.push(t.operadora + ' ' + (t.protocolo || t.ref.nome) + ': ' + (t.motivo || (t.erros || []).join(' | ') || (t.status === 'ESCOLHER' ? 'escolha a retenção.' : t.status)));
   });
-  return { gravadas: gravadas, puladas: puladas };
+  return { gravadas: gravadas, puladas: puladas, total: Math.round(soma * 100) / 100 };
 }
