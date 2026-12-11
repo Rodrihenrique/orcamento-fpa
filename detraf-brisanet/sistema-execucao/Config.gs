@@ -50,7 +50,7 @@ var CONFIG_PADRAO = {
     'SURF|SMP': ['SMP', 'SMP']
   }),
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.14.1'
+  VERSAO_SISTEMA: '0.14.2'
 };
 
 var CONFIG_OBRIGATORIAS = [

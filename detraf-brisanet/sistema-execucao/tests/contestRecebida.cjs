@@ -41,10 +41,20 @@ const surf = (totalSalvo) => ({ abas: {
 ctx.SURF = surf(''); ctx.SURF_SALVO_ERRADO = surf(99);
 
 const corpoTim = v => `<p>... relativo a Contesta&ccedil;&atilde;o Ciclo - Tráfego Inicial LOCAL TU_RL, referente ao ciclo 11/2026, no valor total de <b>R$ ${v} (cem reais), não serão retidos financeiramente no Encontro de Contas</b>.</p>`;
-const corpoSurf = (v, com, sem) => `<div>identificamos divergências que nos levam a apresentar a contestação de R$ ${v} (...) com retenção.</div>` +
+const corpoSurf = (v, com, sem) => `<div>identificamos divergências que nos levam a apresentar a contestação de R$ ${v} (...) ${com === '0' ? 'sem' : 'com'} retenção.</div>` +
   `<table><tr><td>Valor Contestado</td><td></td><td>Valor com Retenção</td><td></td><td>Valor sem Retenção</td><td></td></tr>` +
   `<tr><td>R$ ${v}</td><td></td><td>R$ ${com}</td><td></td><td>R$ ${sem}</td><td></td></tr></table>`;
 
+t('v0.14.2: tabela com <p> dentro das células (e-mail real da SURF) = retenção Sim; cabeçalho "Valor sem Retenção" não vira Não', () => {
+  ctx.H = '<p>apresentar a contestação de R$ 3.038,18 (Três mil e trinta e oito reais e dezoito centavos) com retenção. O tráfego</p><table><tbody>' +
+    '<tr><td><p class="MsoNormal"><span>Valor Contestado</span></p></td><td><p>&nbsp;</p></td><td><p>Valor com Retenção</p></td><td><p>&nbsp;</p></td><td><p>Valor sem Retenção</p></td><td></td></tr>' +
+    '<tr><td><p>R$ 3.038,18</p></td><td><p>&nbsp;</p></td><td><p>R$ 3.038,18</p></td><td></td><td><p>R$ 0</p></td><td></td></tr></tbody></table>';
+  assert.deepStrictEqual(JSON.parse(run('JSON.stringify(CR_lerCorpo(H))')), { valor: 3038.18, com: 3038.18, sem: 0, retencao: 'Sim', fonte: 'tabela' });
+  ctx.H = '<div>Valor Contestado</div><div>Valor com Retenção</div><div>Valor sem Retenção</div>';   // só cabeçalho, sem valores nem frase
+  assert.strictEqual(run('CR_lerCorpo(H).retencao'), '');
+  ctx.H = '<p>a contestação de R$ 10,00 (dez reais) sem retenção.</p><table><tr><td>Valor Contestado</td><td>Valor com Retenção</td><td>Valor sem Retenção</td></tr><tr><td>R$ 10,00</td><td>R$ 10,00</td><td>R$ 0</td></tr></table>';
+  assert.strictEqual(run('CR_lerCorpo(H).retencao'), 'CONFLITO');
+});
 t('assunto: TIM pelo ciclo; SURF pelo mês do envio (período + 1)', () => {
   assert.strictEqual(run("CR_operadoraDoAssunto('CONTESTAÇÃO - TIM S.A E BRISANET - LOCAL TU_RL - CICLO [112026]', '202611')"), 'TIM');
   assert.strictEqual(run("CR_operadoraDoAssunto('CONTESTAÇÃO - TIM S.A E BRISANET SMP - LONGA VU_M - CICLO [102026]', '202611')"), '');

@@ -194,40 +194,55 @@ function CR_textoHtml(html) {
     .replace(/[  ]+/g, ' ');
 }
 
+/** Células de cada linha das tabelas do HTML (<tr>/<td>), em texto, sem depender de quebras dentro da célula. */
+function CR_tabelasHtml(html) {
+  var limpa = function (x) { return CR_textoHtml(x).replace(/\s+/g, ' ').trim(); }, linhas = [];
+  (String(html || '').match(/<tr[\s\S]*?<\/tr>/gi) || []).forEach(function (tr) {
+    linhas.push((tr.match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/gi) || []).map(function (td) { return limpa(td.replace(/^<t[dh][^>]*>|<\/t[dh]>$/gi, '')); }));
+  });
+  return linhas;
+}
+
 /**
- * Valor e retenção do corpo do e-mail. Devolve { valor, com, sem, retencao: 'Sim'|'Não'|'MISTA'|'', fonte }.
+ * Valor e retenção do corpo do e-mail. Devolve { valor, com, sem, retencao: 'Sim'|'Não'|'MISTA'|'CONFLITO'|'', fonte }.
  *  - Tabela "Valor Contestado | Valor com Retenção | Valor sem Retenção" (SURF): valores na linha de baixo, mesma coluna.
+ *    Lida pelas tags <tr>/<td> (v0.14.2: na v0.14.1 a célula com <p>/<div> dentro quebrava a linha e a tabela não era achada).
  *  - Frase da TIM: "no valor total de R$ X ..., não serão retidos" / "serão retidos".
- *  - Frase da SURF: "contestação de R$ X (...) com retenção" / "sem retenção".
+ *  - Frase da SURF: "contestação de R$ X (...) com retenção" / "sem retenção" — só a frase do valor; o cabeçalho da tabela
+ *    ("Valor sem Retenção") não conta (era o que fazia a v0.14.1 cair em "Não").
+ *  - Tabela e frase dizendo coisas diferentes = CONFLITO (erro na prévia).
  */
 function CR_lerCorpo(html) {
   var txt = CR_textoHtml(html), out = { valor: null, com: null, sem: null, retencao: '', fonte: '' };
-  var linhas = txt.split('\n').map(function (l) { return l.split('\t').map(function (x) { return x.trim(); }); });
   var dinheiro = function (s) { var m = String(s).match(/R\$\s*(-?[\d\.]*\d(,\d{1,2})?)/); return m ? CR_num(m[1]) : NaN; };
-  for (var i = 0; i < linhas.length; i++) {
-    var hdr = linhas[i].map(CR_norm), jV = hdr.indexOf('VALOR CONTESTADO'), jC = hdr.indexOf('VALOR COM RETENCAO'), jS = hdr.indexOf('VALOR SEM RETENCAO');
-    if (jV === -1 || (jC === -1 && jS === -1)) continue;
-    for (var k = i + 1; k < linhas.length; k++) {
-      if (!linhas[k].some(function (x) { return x !== ''; })) continue;
-      var v = dinheiro(linhas[k][jV] || ''), c = jC === -1 ? NaN : dinheiro(linhas[k][jC] || ''), s = jS === -1 ? NaN : dinheiro(linhas[k][jS] || '');
-      if (!isNaN(v)) out.valor = v; if (!isNaN(c)) out.com = c; if (!isNaN(s)) out.sem = s;
-      break;
+  var porTags = CR_tabelasHtml(html), porTexto = txt.split('\n').map(function (l) { return l.split('\t').map(function (x) { return x.trim(); }); });
+  [porTags, porTexto].some(function (linhas) {
+    for (var i = 0; i < linhas.length; i++) {
+      var hdr = linhas[i].map(CR_norm), jV = hdr.indexOf('VALOR CONTESTADO'), jC = hdr.indexOf('VALOR COM RETENCAO'), jS = hdr.indexOf('VALOR SEM RETENCAO');
+      if (jV === -1 || (jC === -1 && jS === -1)) continue;
+      for (var k = i + 1; k < linhas.length; k++) {
+        if (!linhas[k].some(function (x) { return x !== ''; })) continue;
+        var v = dinheiro(linhas[k][jV] || ''), c = jC === -1 ? NaN : dinheiro(linhas[k][jC] || ''), s = jS === -1 ? NaN : dinheiro(linhas[k][jS] || '');
+        if (!isNaN(v)) out.valor = v; if (!isNaN(c)) out.com = c; if (!isNaN(s)) out.sem = s;
+        break;
+      }
+      if (out.valor !== null) { out.fonte = 'tabela'; return true; }
     }
-    if (out.valor !== null) { out.fonte = 'tabela'; break; }
-  }
+    return false;
+  });
   var plano = txt.replace(/\s+/g, ' ');
-  if (out.valor === null) {
-    var mT = plano.match(/valor total de R\$\s*([\d\.]*\d,\d{2})/i) || plano.match(/contesta[çc][ãa]o (?:no valor )?de R\$\s*([\d\.]*\d,\d{2})/i);
-    if (mT) { out.valor = CR_num(mT[1]); out.fonte = 'frase'; }
-  }
+  var mS = plano.match(/contesta[çc][ãa]o (?:no valor )?de R\$\s*([\d\.]*\d,\d{2})\s*(?:\([^)]*\))?\s*,?\s*(com|sem)\s+reten[çc][ãa]o/i);
+  var mT = plano.match(/valor total de R\$\s*([\d\.]*\d,\d{2})/i);
+  if (out.valor === null && (mS || mT)) { out.valor = CR_num((mS || mT)[1]); out.fonte = 'frase'; }
+  var daTabela = '', daFrase = '';
   if (out.com !== null || out.sem !== null) {
     var com = out.com || 0, sem = out.sem || 0;
-    out.retencao = com > 0 && sem > 0 ? 'MISTA' : com > 0 ? 'Sim' : sem > 0 ? 'Não' : '';
+    daTabela = com > 0 && sem > 0 ? 'MISTA' : com > 0 ? 'Sim' : sem > 0 ? 'Não' : '';
   }
-  if (!out.retencao) {
-    if (/n[ãa]o\s+ser[ãa]o\s+retid/i.test(plano) || /sem\s+reten[çc][ãa]o/i.test(plano)) out.retencao = 'Não';
-    else if (/ser[ãa]o\s+retid/i.test(plano) || /com\s+reten[çc][ãa]o/i.test(plano)) out.retencao = 'Sim';
-  }
+  if (mS) daFrase = /^com$/i.test(mS[2]) ? 'Sim' : 'Não';
+  else if (/n[ãa]o\s+ser[ãa]o\s+retid/i.test(plano)) daFrase = 'Não';
+  else if (/ser[ãa]o\s+retid/i.test(plano)) daFrase = 'Sim';
+  out.retencao = daTabela && daFrase && daTabela !== 'MISTA' && daTabela !== daFrase ? 'CONFLITO' : (daTabela || daFrase);
   return out;
 }
 
@@ -252,6 +267,7 @@ function CR_conferir(leitura, corpo, periodo, mapa, retencaoEscolhida) {
   else if (valor !== null && Math.abs(corpo.valor - valor) >= 0.005) erros.push('Corpo do e-mail diz R$ ' + CR_fmt(corpo.valor) + ' e o arquivo ' + CR_fmt(valor) + '.');
   if (corpo.com !== null && corpo.sem !== null && valor !== null && Math.abs(corpo.com + corpo.sem - valor) >= 0.005)
     erros.push('Com retenção (' + CR_fmt(corpo.com) + ') + sem retenção (' + CR_fmt(corpo.sem) + ') não fecha com o valor contestado (' + CR_fmt(valor) + ').');
+  if (corpo.retencao === 'CONFLITO') erros.push('O corpo do e-mail se contradiz sobre a retenção (tabela × frase). Confira o e-mail e cadastre pela tela Contestações.');
   if (corpo.retencao === 'MISTA') erros.push('O e-mail tem parte com retenção (' + CR_fmt(corpo.com) + ') e parte sem (' + CR_fmt(corpo.sem) + '). Cadastre pela tela Contestações.');
   var ret = corpo.retencao === 'Sim' || corpo.retencao === 'Não' ? corpo.retencao : (retencaoEscolhida === 'Sim' || retencaoEscolhida === 'Não' ? retencaoEscolhida : '');
   return { erros: erros, avisos: avisos, linha: linha, retencao: ret, valor: valor, retencaoDoEmail: corpo.retencao === 'Sim' || corpo.retencao === 'Não' };
