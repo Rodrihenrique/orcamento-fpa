@@ -62,6 +62,7 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Colunas do Controle: Detraf a receber (I) e a pagar (J), Bill & Keep a receber (K) e a pagar (L), contestação brisanet (M) e relacionada (O), encontro de contas (Q). A pagar aparece negativo, como na planilha.
 - Q é calculado no servidor (`Rel_historicoControle` → `EC_linha`, mesma regra da planilha: B&K usa K+L, demais I+J, mais contestação com retenção "Sim"). Contestação sem retenção aparece com "*" e não entra no encontro. "pendente" = célula em branco no Controle.
 - Segue os filtros de Ano, Operadora e Serviço do Painel (Roaming fora no padrão). Só lê. Esboços: esboco-visual/detraf-esboco-v19-valores-operadora.html e v20-valores-roaming.html.
+- v0.12.2 (esboço v21): visual mais leve — fonte 12px, valores sem "R$" (subtítulo diz "Valores em R$"), zero como traço, cor de cada operadora como na planilha, encontro do mês em pílula verde/vermelha. Nota "De onde vem cada número" removida na v0.12.1 (origem fica no título das colunas).
 - Com o Serviço só em Roaming, cada mês (linha do mês, mês a mês e Total) mostra a variação % contra o mês anterior (em módulo; ▲ = valor maior). Mês sem valor (célula em branco) não compara.
 
 ## v0.11.3 — Pendências por lado e validação manual "sem DETRAF"
