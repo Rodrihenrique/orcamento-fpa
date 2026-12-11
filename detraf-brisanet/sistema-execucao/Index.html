@@ -238,6 +238,21 @@
   .linha-tempo b { color: var(--titulo); } .linha-tempo small { display: block; color: var(--suave); font-size: 12px; }
 
   .vazio { text-align: center; padding: 40px 20px; color: var(--suave); }
+  /* Carregamento: esqueleto no lugar do conteúdo (1ª leitura) e conteúdo esmaecido ao atualizar */
+  .esq { display: block; border-radius: 7px; background: linear-gradient(90deg, #EEECE9 25%, #F7F6F4 40%, #EEECE9 60%); background-size: 300% 100%; animation: esq 1.3s ease-in-out infinite; }
+  @keyframes esq { from { background-position: 100% 0; } to { background-position: 0 0; } }
+  @keyframes gira { to { transform: rotate(360deg); } }
+  .btn.girando svg { animation: gira .8s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .esq, .btn.girando svg { animation: none; } }
+  .esq-filtros { padding: 16px 20px; display: flex; gap: 14px; align-items: flex-end; }
+  .esq-kpi { padding: 18px 20px; }
+  .esq-tab { padding: 6px 20px 14px; }
+  .esq-tab .lin { display: grid; grid-template-columns: 1.4fr 1fr repeat(5, .8fr); gap: 18px; padding: 12px 0; border-bottom: 1px solid var(--borda); }
+  .esq-tab .lin:last-child { border-bottom: 0; }
+  #vPainel.atualizando #dashTopo, #vPainel.atualizando #pendCard, #vPainel.atualizando #dashGraficos { opacity: .5; pointer-events: none; transition: opacity .2s; }
+  .painel-erro { padding: 28px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .painel-erro b { color: var(--titulo); display: block; margin-bottom: 2px; }
+  .usuario .esq.nome { width: 90px; height: 12px; margin-bottom: 5px; } .usuario .esq.mail { width: 150px; height: 10px; }
 
   @media (max-width: 1100px) { .g4 { grid-template-columns: repeat(2, 1fr); } .g-2-1, .g3 { grid-template-columns: 1fr; } }
 
@@ -560,7 +575,7 @@
       <div class="trilha">DETRAF / <b id="titTopo">Painel</b></div>
       <div class="espaco"></div>
       <span class="pilula" id="pilPeriodo" hidden>Último período aprovado <b id="ultPeriodo" style="margin-left:4px"></b></span>
-      <div class="usuario"><div class="avatar" id="avatar">·</div><div><b id="usuarioNome">—</b><small id="usuarioEmail"></small></div></div>
+      <div class="usuario"><div class="avatar esq" id="avatar"></div><div><b id="usuarioNome"><span class="esq nome"></span></b><small id="usuarioEmail"><span class="esq mail"></span></small></div></div>
     </header>
 
     <main class="conteudo">
@@ -575,6 +590,13 @@
       <button type="button" class="btn btn-pri" data-ir="conferir"><svg><use href="#i-upload"/></svg>Nova conferência</button>
     </div>
   </div>
+
+  <div id="painelEsq" aria-busy="true" aria-label="Carregando o painel">
+    <div class="card mb esq-filtros"><span class="esq" style="width:150px;height:38px"></span><span class="esq" style="width:200px;height:38px"></span><span class="esq" style="width:260px;height:38px"></span><span class="esq" style="flex:1;height:38px;max-width:520px"></span></div>
+    <div class="grade g4 mb"><div class="card esq-kpi"><span class="esq" style="width:45%;height:11px;margin-bottom:14px"></span><span class="esq" style="width:70%;height:24px;margin-bottom:12px"></span><span class="esq" style="width:55%;height:10px"></span></div><div class="card esq-kpi"><span class="esq" style="width:45%;height:11px;margin-bottom:14px"></span><span class="esq" style="width:70%;height:24px;margin-bottom:12px"></span><span class="esq" style="width:55%;height:10px"></span></div><div class="card esq-kpi"><span class="esq" style="width:45%;height:11px;margin-bottom:14px"></span><span class="esq" style="width:70%;height:24px;margin-bottom:12px"></span><span class="esq" style="width:55%;height:10px"></span></div><div class="card esq-kpi"><span class="esq" style="width:45%;height:11px;margin-bottom:14px"></span><span class="esq" style="width:70%;height:24px;margin-bottom:12px"></span><span class="esq" style="width:55%;height:10px"></span></div></div>
+    <div class="card mb"><div class="card-cab"><span class="esq" style="width:200px;height:16px"></span></div><div class="esq-tab"><div class="lin"><span class="esq" style="height:12px"></span><span class="esq" style="height:12px;width:70%"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span></div><div class="lin"><span class="esq" style="height:12px"></span><span class="esq" style="height:12px;width:70%"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span></div><div class="lin"><span class="esq" style="height:12px"></span><span class="esq" style="height:12px;width:70%"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span></div><div class="lin"><span class="esq" style="height:12px"></span><span class="esq" style="height:12px;width:70%"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span></div><div class="lin"><span class="esq" style="height:12px"></span><span class="esq" style="height:12px;width:70%"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span></div><div class="lin"><span class="esq" style="height:12px"></span><span class="esq" style="height:12px;width:70%"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span><span class="esq" style="height:12px"></span></div></div></div>
+  </div>
+  <div class="card mb" id="painelErro" hidden><div class="painel-erro"><div><b>Não consegui ler a aba Controle.</b><span class="nota" id="painelErroTxt"></span></div><button type="button" class="btn btn-sec" id="painelTentar"><svg><use href="#i-refresh"/></svg>Tentar de novo</button></div></div>
 
   <div id="dashTopo" hidden>
     <div class="card barra-filtros mb" role="group" aria-label="Filtros do painel">
@@ -617,7 +639,7 @@
     </div>
   </div>
 
-  <div class="card mb" id="pendCard">
+  <div class="card mb" id="pendCard" hidden>
     <div class="card-cab">
       <div><h3>Pendências <span id="pendMes" class="muted"></span></h3><span class="sub">Pendente = célula em branco no Controle: envio (I), recebimento (J) e Bill &amp; Keep (K/L). Quando o DETRAF não existe no mês, marque "sem DETRAF" para gravar R$ 0,00.</span></div>
       <div class="pend-acoes">
@@ -1700,15 +1722,25 @@
   function todosMeses() { var m = {}; (hist || []).forEach(function (l) { m[l.periodo] = 1; }); return Object.keys(m).sort(); }
   function mesesDoAno() { var a = $('dashAno').value; return todosMeses().filter(function (m) { return !a || m.substring(0, 4) === a; }); }
 
+  // 1ª leitura: esqueleto no lugar do conteúdo. Atualizar: conteúdo fica, esmaecido, e o ícone do botão gira.
+  $('painelTentar').addEventListener('click', function () { carregarDashboard(); });
   function carregarDashboard() {
-    $('dashMsg').textContent = 'Lendo a aba Controle…'; $('dashAtualizar').disabled = true;
+    var primeira = !hist, bt = $('dashAtualizar');
+    bt.disabled = true; bt.classList.add('girando'); $('dashMsg').textContent = '';
+    if (primeira) { $('painelEsq').hidden = false; $('painelErro').hidden = true; } else $('vPainel').classList.add('atualizando');
+    var fim = function () { bt.disabled = false; bt.classList.remove('girando'); $('vPainel').classList.remove('atualizando'); $('painelEsq').hidden = true; };
+    var falha = function (msg) {
+      fim();
+      if (primeira) { $('painelErroTxt').textContent = msg; $('painelErro').hidden = false; }
+      else $('dashMsg').textContent = 'Não atualizou: ' + msg;
+    };
     google.script.run
       .withSuccessHandler(function (r) {
-        $('dashAtualizar').disabled = false;
-        if (!r.ok) { $('dashMsg').textContent = 'Falha ao ler: ' + r.erro; return; }
+        if (!r.ok) { falha(r.erro); return; }
+        fim();
         carregou.dashboard = true; hist = r.linhas;
         var meses = todosMeses();
-        if (!meses.length) { $('dashTopo').hidden = $('dashGraficos').hidden = true; $('dashMsg').textContent = 'A aba Controle ainda não tem meses preenchidos.'; return; }
+        if (!meses.length) { $('dashTopo').hidden = $('dashGraficos').hidden = $('pendCard').hidden = true; $('dashMsg').textContent = 'A aba Controle ainda não tem meses preenchidos.'; return; }
         meses.forEach(function (m) { if (!mesesSel.hasOwnProperty(m)) mesesSel[m] = true; });
         var anos = {}; meses.forEach(function (m) { anos[m.substring(0, 4)] = 1; });
         var sel = $('dashAno'), atual = sel.value; sel.textContent = '';
@@ -1721,9 +1753,9 @@
         Object.keys(ops).sort().forEach(function (o) { so.appendChild(el('option', { value: o, text: o })); });
         if (!ops[dashOp]) dashOp = ''; so.value = dashOp;
         $('dashMsg').textContent = 'Atualizado em ' + r.geradoEm;
-        desenharChips(); $('dashTopo').hidden = $('dashGraficos').hidden = false; desenharDashboard();
+        desenharChips(); $('dashTopo').hidden = $('dashGraficos').hidden = $('pendCard').hidden = false; desenharDashboard();
       })
-      .withFailureHandler(function (e) { $('dashAtualizar').disabled = false; $('dashMsg').textContent = 'Falha ao ler: ' + e.message; })
+      .withFailureHandler(function (e) { falha(e.message); })
       .api_historico();
   }
   var MES_CURTO = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -2073,15 +2105,16 @@
   window.addEventListener('resize', function () { clearTimeout(tResize); tResize = setTimeout(function () { if (!$('vPainel').hidden) desenharDashboard(); }, 200); });
 
   // ---- pendências, últimos lançamentos, usuário e versão
+  function semUsuario() { if (!$('avatar').classList.contains('esq')) return; $('avatar').classList.remove('esq'); $('avatar').textContent = '·'; $('usuarioNome').textContent = '—'; $('usuarioEmail').textContent = ''; }
   function carregarPainel() {
     google.script.run
       .withSuccessHandler(function (r) {
-        if (!r.ok) { $('ultimos').textContent = ''; $('ultimos').appendChild(linhaVazia(7, 'Falha ao ler: ' + r.erro)); return; }
+        if (!r.ok) { semUsuario(); $('ultimos').textContent = ''; $('ultimos').appendChild(linhaVazia(7, 'Falha ao ler: ' + r.erro)); return; }
         carregou.painel = true;
         $('versao').textContent = 'v' + r.versao;
         var nome = String(r.usuario || '').split('@')[0];
         $('usuarioNome').textContent = nome || '—'; $('usuarioEmail').textContent = r.usuario || '';
-        $('avatar').textContent = (nome || '·').charAt(0).toUpperCase();
+        $('avatar').textContent = (nome || '·').charAt(0).toUpperCase(); $('avatar').classList.remove('esq');
         if (r.ultimoPeriodo) { $('ultPeriodo').textContent = nomeMes(r.ultimoPeriodo); $('pilPeriodo').hidden = false; }
         $('navBk').hidden = !r.bkPendentes.length; $('navBk').textContent = r.bkPendentes.length;
 
@@ -2096,7 +2129,7 @@
         });
         if (!r.ultimos.length) tb.appendChild(linhaVazia(7, 'Ainda não há lotes aprovados.'));
       })
-      .withFailureHandler(function (e) { $('ultimos').textContent = ''; $('ultimos').appendChild(linhaVazia(7, 'Falha ao ler: ' + e.message)); })
+      .withFailureHandler(function (e) { semUsuario(); $('ultimos').textContent = ''; $('ultimos').appendChild(linhaVazia(7, 'Falha ao ler: ' + e.message)); })
       .api_painel();
   }
 

@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.14.2)
+# Sistema de execução DETRAF (v0.14.3)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,11 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.14.3 — carregamento do Painel (esboço v25)
+- 1ª leitura: esqueleto (filtros, indicadores, tabela) no lugar do "Carregando…"; Pendências e filtros só aparecem com conteúdo; topo com esqueleto do usuário.
+- Atualizar: conteúdo fica esmaecido e o ícone do botão gira (sem "Lendo a aba Controle…").
+- Falha na 1ª leitura: cartão "Não consegui ler a aba Controle." com o motivo e "Tentar de novo".
 
 ## v0.14.2 — retenção da SURF lida errado (gravou "Não")
 - No e-mail real, cada célula da tabela "Valor Contestado | Valor com Retenção | Valor sem Retenção" tem `<p>`/`<span>` dentro; a v0.14.1 lia o corpo por linhas de texto, a célula quebrava a linha e a tabela não era achada. Aí caía na frase, e a busca genérica por "sem retenção" achava o **cabeçalho** "Valor sem Retenção" antes de "com retenção" → "Não".
