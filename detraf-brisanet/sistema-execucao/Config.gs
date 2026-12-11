@@ -22,7 +22,7 @@ var CONFIG_PADRAO = {
   //   'LAC' = saldo por CN com ICMS por dentro pela UF do CN (regra do arquivo da Claro, 11/12/2026).
   // icms: 'NENHUM' | 'CLARO' (ver BK_icms). arredondarLinha: ROUND(…; 2) por linha e por par.
   BK_REGRAS: JSON.stringify({
-    VIVO:  { agrupar: 'PAR',       icms: 'NENHUM', arredondarLinha: true },
+    VIVO:  { agrupar: 'PAR',       icms: 'NENHUM', arredondarLinha: true, linhaSemCn: true },
     TIM:   { agrupar: 'PAR_SINAL', icms: 'NENHUM', arredondarLinha: false, relacionadaTrunca: true },
     CLARO: { agrupar: 'LAC',       icms: 'CLARO',  arredondarLinha: false, icmsIsentas: ['J71', 'J72'] }
   }),
@@ -44,7 +44,7 @@ var CONFIG_PADRAO = {
   ROAMING_DIVISOR_MB: '1024',
   ROAMING_TARIFA_GB: '2.00',
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.13.4'
+  VERSAO_SISTEMA: '0.13.5'
 };
 
 var CONFIG_OBRIGATORIAS = [

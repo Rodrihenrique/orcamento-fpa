@@ -57,6 +57,10 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
 
+## v0.13.5 — B&K VIVO exato (linha por par EOT × tarifa)
+- Arquivo da VIVO "DESBALANCEAMENTO_TBRA SMP x BRISANET - 202611" (aba Desbalanceamento): a linha é o par EOT × tarifa, sem abrir por CN; bruto = ARRED(líquido / 0,9635; 2) por linha; soma por par.
+- A planilha Desbalanceamento abria por CN e arredondava cada pedaço: K 1.296,89. Agora `BK_REGRAS.VIVO.linhaSemCn = true` → K 1.296,87 / L −242,53, igual à VIVO. TIM e CLARO não mudam. Se `BK_REGRAS` estiver nas Propriedades do Script, incluir a chave lá também.
+
 ## v0.13.4 — B&K CLARO exato (valor total do DETRAF)
 - A Claro não usa minutos × tarifa: por LAC (CN), o lado com mais minutos (M) é credor e o valor = Σ **valor total** das linhas do DETRAF desse lado no LAC × (M − m) / (2 × M), arredondado em 2 casas por LAC. O ICMS já vem embutido no valor total do DETRAF da Claro (a alíquota por UF deixa de ser usada).
 - Conferido com o arquivo da Claro 202611 (aba billKeep): os 15 LACs batem no centavo; K 4.259,58 / L −2.293,01 (v0.13.3 dava K 4.259,48).

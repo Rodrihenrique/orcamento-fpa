@@ -15,6 +15,8 @@
 //   'PAR'       → soma o par e decide o sinal (VIVO, CLARO)
 //   'PAR_SINAL' → separa positivos e negativos dentro do par (TIM, QUERY ... GROUP BY)
 //   'LAC'       → saldo por CN sobre o valor total das linhas do DETRAF (CLARO, arquivo da Claro; ver BK_calcularPorLac)
+// regra.linhaSemCn (VIVO): a linha é o par EOT × tarifa, sem abrir por CN (arquivo da VIVO "DESBALANCEAMENTO_TBRA SMP x BRISANET",
+//   aba Desbalanceamento: valor bruto = ARRED(líquido / 0,9635; 2) por par × tarifa; conferido em 202611: K 1.296,87 / L −242,53).
 // regra.relacionadaTrunca (TIM): linhas em que a operadora é credora seguem o método do arquivo da TIM
 //   (truncamento em cada etapa, BK_linhaRelacionadaTrunca), para L bater com o que a TIM cobra.
 // K (Bill & Keep Brisanet) = soma dos positivos; L (Relacionada) = soma dos negativos.
@@ -58,7 +60,7 @@ function BK_icms(regra, n, o, eotBrisa, aliquotas) {
 /**
  * Calcula o B&K de uma operadora num período.
  *  brisa / op : [{ credora, devedora, cn, tarifa, minutos }] (linhas dos dois DETRAFs)
- *  regra      : { agrupar:'PAR'|'PAR_SINAL', icms:'NENHUM'|'CLARO', arredondarLinha:bool, icmsIsentas:[...], relacionadaTrunca:bool }
+ *  regra      : { agrupar:'PAR'|'PAR_SINAL'|'LAC', icms:'NENHUM'|'CLARO', arredondarLinha:bool, icmsIsentas:[...], relacionadaTrunca:bool, linhaSemCn:bool }
  *  params     : { fator:0.5, pisCofins:0.0365, aliquotas:{EOT: 0.2} }
  * Devolve { linhas:[...], resumo:[...], k, l, total, eotsSemAliquota:[...] }.
  */
@@ -68,6 +70,7 @@ function BK_calcular(brisa, op, regra, params) {
   var addChave = function (cn, eB, eO, t) {
     cn = String(cn || '').trim(); eB = String(eB || '').trim(); eO = String(eO || '').trim();
     if (!cn || !eB || !eO) return null;
+    if (regra.linhaSemCn) cn = 'todos';                             // VIVO: linha = par EOT × tarifa, todos os CNs juntos
     var k = [cn, eB, eO, BK_chaveTarifa(t)].join('|');
     if (!chaves[k]) { chaves[k] = { cn: cn, eotBrisa: eB, eotOp: eO, tarifa: Number(t), f: 0, g: 0, vf: [0, 0, 0, 0], vg: [0, 0, 0, 0] }; ordem.push(k); }
     return chaves[k];
