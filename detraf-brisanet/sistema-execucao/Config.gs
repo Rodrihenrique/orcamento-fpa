@@ -38,8 +38,12 @@ var CONFIG_PADRAO = {
   // Contestações: registro do sistema (planilha do sistema) e aba de protocolos no Controle.
   ABA_CONTESTACOES: 'Contestacoes',
   ABA_BAS: 'BAs de Contestação',
+  // Roaming TIM (Roaming.gs): versões na planilha do sistema; estimativa = MB ÷ divisor × tarifa por GB (até chegar o valor final)
+  ABA_ROAMING: 'Roaming',
+  ROAMING_DIVISOR_MB: '1024',
+  ROAMING_TARIFA_GB: '2.00',
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.12.2'
+  VERSAO_SISTEMA: '0.13.0'
 };
 
 var CONFIG_OBRIGATORIAS = [

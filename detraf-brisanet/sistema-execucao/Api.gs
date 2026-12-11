@@ -621,3 +621,166 @@ function Pend_planoZerar(periodo, celulas, v, f, prim) {
   });
   return { a1: a1, gravadas: gravadas, puladas: puladas };
 }
+
+// ======================= Roaming TIM (v0.13.0) =======================
+// Estimativa (txt) → valor final (Excel) → correção manual, em versões (Roaming.gs). Conferir não grava nada;
+// aprovar refaz a análise no servidor e só grava sem erro e com todos os avisos aceitos.
+
+/** Dados da página: versões do período, histórico mensal (Controle + versões) e parâmetros da estimativa. */
+function api_roaming(periodo) {
+  try {
+    Api_exigirAutorizado();
+    var regs = Roam_lerAba().regs, hist = Roam_historico(Controle_lerSemMemo().v, regs);
+    var periodos = hist.map(function (h) { return h.periodo; });
+    regs.forEach(function (r) { if (periodos.indexOf(r.periodo) === -1) periodos.push(r.periodo); });
+    periodos.sort().reverse();
+    periodo = /^\d{6}$/.test(String(periodo || '')) ? String(periodo) : (periodos[0] || '');
+    return { ok: true, periodo: periodo, periodos: periodos, historico: hist,
+      versoes: Roam_doPeriodo(regs, periodo).map(Api_roamTela),
+      tarifa: Number(Config_obter('ROAMING_TARIFA_GB')), divisor: Number(Config_obter('ROAMING_DIVISOR_MB')) };
+  } catch (e) {
+    return { ok: false, erro: e.message };
+  }
+}
+
+function Api_roamTela(r) {
+  var dt = r.data instanceof Date ? Utilities.formatDate(r.data, 'America/Sao_Paulo', 'yyyy-MM-dd HH:mm') : String(r.data || '');
+  return { id: r.id, periodo: r.periodo, versao: r.versao, etapa: r.etapa, status: r.status, valor: r.valor, mb: r.mb, gb: r.gb, tarifa: r.tarifa,
+    sdr: r.sdr, registros: r.registros, arquivo: r.arquivo, url: r.url, usuario: r.usuario, data: dt, motivo: r.motivo, obs: r.obs };
+}
+
+/**
+ * Lê e confere uma versão nova. payload = { etapa: 'ESTIMADO'|'FINAL'|'MANUAL', periodo, arquivo?:{nome, base64, planilha?},
+ * valor?, motivo?, anexo?:{nome, base64} }. Não grava. Devolve a análise com erros, avisos e o que será gravado.
+ */
+function Api_roamAnalisar(payload) {
+  var etapa = String(payload.etapa || ''), periodoInf = String(payload.periodo || '').trim(), regs = Roam_lerAba().regs;
+  var tarifa = Number(Config_obter('ROAMING_TARIFA_GB')), divisor = Number(Config_obter('ROAMING_DIVISOR_MB'));
+  var a = { etapa: etapa, periodo: periodoInf, valor: 0, leitura: null, hash: '', arquivo: '', resumo: {}, upload: null };
+  var arq = payload.arquivo || (etapa === 'MANUAL' ? payload.anexo : null);
+  if (arq && arq.base64) {
+    var bytes = Utilities.base64Decode(arq.base64);
+    a.hash = Entrada_hash(bytes); a.arquivo = arq.nome;
+    a.upload = { nome: arq.nome, base64: arq.base64, hash: a.hash, provedor: 'TIM', subpasta: 'Detraf Devedor' };
+    if (etapa === 'ESTIMADO') a.leitura = Roam_lerTxt(Roam_textoDeBytes(bytes));
+  }
+  if (etapa === 'ESTIMADO') {
+    if (!a.leitura) a.leitura = { linhas: [], total: null, erros: ['Envie o arquivo .txt (TRAFFIC OVERVIEW).'] };
+    var t = a.leitura.total, est = Roam_estimativa(t ? t.mb : 0, divisor, tarifa);
+    a.valor = est.valor;
+    a.resumo = { mb: t ? t.mb : 0, gb: est.gb, tarifa: tarifa, divisor: divisor, rpcArquivo: t ? t.rpc : null, sdr: t ? t.sdr : null, registros: t ? t.cdrs : null,
+      direcao: a.leitura.direcao, linhas: a.leitura.linhas.map(function (x) { return { tap: x.tap, servico: x.servico, cdrs: x.cdrs, mb: x.mb, sdr: x.sdr, rpc: x.rpc }; }) };
+  } else if (etapa === 'FINAL') {
+    if (!arq || !arq.planilha) a.leitura = { erros: ['Envie o Excel da declaração da TIM (.xlsx).'], porTap: {}, somaLinhas: { files: 0, registros: 0, sdr: 0, rs: 0 } };
+    else a.leitura = Roam_lerExcel(arq.planilha.abas);
+    a.periodo = a.leitura.periodo || periodoInf;
+    a.valor = a.leitura.grandTotal ? a.leitura.grandTotal.rs : 0;
+    a.resumo = { porTap: a.leitura.porTap, somaLinhas: a.leitura.somaLinhas, grandTotal: a.leitura.grandTotal, totalUf: a.leitura.totalUf };
+  } else if (etapa === 'MANUAL') {
+    var v = Modelo_numeroBR(String(payload.valor || '').replace(/R\$/g, ''));
+    a.valor = isNaN(v) ? 0 : Roam_r2(Math.abs(v));
+  } else throw new Error('Etapa inválida: ' + etapa);
+
+  var hist = Roam_historico(Controle_lerSemMemo().v, regs), antP = /^\d{6}$/.test(a.periodo) ? Persist_periodoAnterior(a.periodo) : '';
+  var ant = hist.filter(function (h) { return h.periodo === antP; })[0];
+  var val = Roam_validar({ etapa: etapa, periodo: a.periodo, periodoInformado: periodoInf, valor: a.valor, hash: etapa === 'MANUAL' ? '' : a.hash,
+    motivo: payload.motivo, leitura: a.leitura }, { regs: regs, anterior: ant && ant.controle ? ant.controle : null, limitePct: Config_obter('LIMITE_VARIACAO_PCT') });
+  var ativo = Roam_ativo(regs, a.periodo), ctrl = { erros: [], avisos: [] };
+  if (!val.erros.length) ctrl = Roam_planoControle(a.periodo, a.valor, ativo ? ativo.valor : 0);
+  a.erros = val.erros.concat(ctrl.erros); a.avisos = val.avisos.concat(ctrl.avisos);
+  a.controle = ctrl; a.ativo = ativo ? Api_roamTela(ativo) : null; a.anterior = ant && ant.controle ? { periodo: antP, valor: ant.controle } : null;
+  a.devedorExiste = false;
+  if (etapa === 'FINAL' && !a.erros.length) {
+    a.devedorExiste = !!Devedor_planilha().getSheetByName('Roaming ' + a.periodo);
+    if (a.devedorExiste) a.avisos.push({ id: 'ROAM_DEVEDOR_EXISTE', mensagem: 'O Devedor já tem a aba "Roaming ' + a.periodo + '". Ela será renomeada (fica guardada) e uma nova será criada com este Excel.' });
+  }
+  a.grava = [
+    'Controle · ' + (ctrl.rotulo || 'linha BRISANET / ROAMING / TIM de ' + a.periodo) + ': J = ' + (-a.valor).toFixed(2) + ' · F = data da aprovação' + (ctrl.criarBloco ? ' (cria o bloco do mês antes)' : ''),
+    'Sistema · aba ' + Config_obter('ABA_ROAMING') + ': versão nova ' + etapa + ' ATIVA' + (ativo ? '; versão ' + ativo.versao + ' (' + ativo.etapa + ') → SUBSTITUIDO' : '')
+  ];
+  if (etapa === 'FINAL') a.grava.push('DETRAF Devedor: aba "Roaming ' + a.periodo + '" com os TAP files e o quadro por UF');
+  if (a.upload) a.grava.push('Drive: Originais/TIM/Detraf Devedor/' + a.periodo + ' · arquivo intacto');
+  a.grava.push('Log: ROAMING_' + etapa);
+  return a;
+}
+
+function Api_roamResposta(a) {
+  return { ok: true, etapa: a.etapa, periodo: a.periodo, valor: a.valor, arquivo: a.arquivo, resumo: a.resumo, erros: a.erros, avisos: a.avisos,
+    ativo: a.ativo, anterior: a.anterior, grava: a.grava, podeAprovar: !a.erros.length };
+}
+
+function api_roamingConferir(payload) {
+  try {
+    Api_exigirAutorizado();
+    var a = Api_roamAnalisar(payload || {});
+    Log_registrar('ROAMING_CONFERIR', '', a.arquivo ? [a.arquivo] : [], a.hash ? [a.hash] : [], a.erros.length ? 'COM_ERROS' : 'OK',
+      a.etapa + ' ' + a.periodo + ' R$ ' + a.valor.toFixed(2) + ' · ' + a.erros.length + ' erro(s), ' + a.avisos.length + ' aviso(s)');
+    return Api_roamResposta(a);
+  } catch (e) {
+    Log_registrar('ROAMING_CONFERIR', '', [], [], 'ERRO', e.message);
+    return { ok: false, erro: e.message };
+  }
+}
+
+/** Grava a versão conferida. aceites = ids dos avisos marcados "li e aceito". */
+function api_roamingAprovar(payload, aceites) {
+  var lock = LockService.getScriptLock(), temLock = false, feito = [];
+  try {
+    var email = Api_exigirAutorizado();
+    if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' };
+    temLock = true;
+    Memo_desligar();
+    var a = Api_roamAnalisar(payload || {});
+    if (a.erros.length) return { ok: false, erro: a.erros.map(function (e) { return e.mensagem; }).join(' ') };
+    var pend = a.avisos.filter(function (x) { return (aceites || []).indexOf(x.id) === -1; });
+    if (pend.length) return { ok: false, erro: pend.length + ' aviso(s) sem "li e aceito". Confira de novo.' };
+    var url = a.upload ? Persist_guardarOriginal(a.periodo, a.upload) : '';
+    if (url) feito.push('Drive: original guardado.');
+    var r = a.resumo || {};
+    var v = Roam_gravarVersao(a.periodo, { etapa: a.etapa, valor: a.valor, mb: r.mb || '', gb: r.gb || '', tarifa: a.etapa === 'ESTIMADO' ? r.tarifa : '',
+      sdr: a.etapa === 'FINAL' && r.grandTotal ? r.grandTotal.sdr : (r.sdr || ''), registros: a.etapa === 'FINAL' && r.grandTotal ? r.grandTotal.registros : (r.registros || ''),
+      arquivo: a.arquivo, hash: a.hash, url: url, usuario: email, data: new Date(), motivo: String(payload.motivo || '').trim(),
+      obs: a.etapa === 'ESTIMADO' ? 'MB ' + r.mb + ' ÷ ' + r.divisor + ' × ' + r.tarifa + (r.rpcArquivo !== null ? ' · RPC do arquivo ' + r.rpcArquivo : '') :
+           a.etapa === 'FINAL' ? Object.keys(r.porTap || {}).map(function (k) { return k + ' ' + r.porTap[k].rs.toFixed(2); }).join('; ') : '' });
+    feito.push('Sistema: ' + v.id + ' ATIVA.');
+    feito = feito.concat(Roam_gravarControle(a.periodo, a.valor, !!a.controle.criarBloco));
+    if (a.etapa === 'FINAL') feito = feito.concat(Roam_gravarDevedor(a.periodo, a.leitura));
+    Log_registrar('ROAMING_' + a.etapa, v.id, a.arquivo ? [a.arquivo] : [], a.hash ? [a.hash] : [], 'GRAVADO',
+      a.periodo + ' R$ ' + a.valor.toFixed(2) + (a.ativo ? ' (antes ' + a.ativo.etapa + ' R$ ' + Number(a.ativo.valor).toFixed(2) + ')' : '') +
+      (payload.motivo ? ' · motivo: ' + payload.motivo : '') + ' · ' + feito.join(' | '));
+    return { ok: true, id: v.id, periodo: a.periodo, valor: a.valor, logs: feito };
+  } catch (e) {
+    Log_registrar('ROAMING_APROVAR', '', [], [], 'ERRO', e.message + (feito.length ? ' · já feito: ' + feito.join(' | ') : ''));
+    return { ok: false, erro: e.message + (feito.length ? ' Já gravado antes do erro: ' + feito.join(' ') : '') };
+  } finally {
+    if (temLock) { try { lock.releaseLock(); } catch (x) { /* já liberado */ } }
+  }
+}
+
+/** Estorna a versão vigente: ela vira ESTORNADO, a anterior volta a ATIVO e a J do Controle volta (se ainda valer o que o sistema gravou). */
+function api_roamingEstornar(id, motivo) {
+  var lock = LockService.getScriptLock(), temLock = false;
+  try {
+    Api_exigirAutorizado();
+    if (!id || String(motivo || '').trim().length < 5) return { ok: false, erro: 'Informe o motivo (mínimo 5 caracteres).' };
+    if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' };
+    temLock = true;
+    var l = Roam_lerAba(), p = Roam_planoEstorno(l.regs, String(id));
+    if (p.erro) return { ok: false, erro: p.erro };
+    l.aba.getRange(p.alvo.linha, ROAM_COL.status + 1).setValue('ESTORNADO');
+    l.aba.getRange(p.alvo.linha, ROAM_COL.obs + 1).setValue(('Estorno: ' + String(motivo).trim() + ' · ' + (p.alvo.obs || '')).substring(0, 45000));
+    if (p.volta) l.aba.getRange(p.volta.linha, ROAM_COL.status + 1).setValue('ATIVO');
+    var logs = [p.alvo.id + ' → ESTORNADO' + (p.volta ? '; ' + p.volta.id + ' → ATIVO' : '; nenhuma versão anterior')];
+    var d = Controle_lerSemMemo(), ach = Controle_acharLinha(d, Object.assign({ periodo: p.alvo.periodo }, ROAM_ITEM));
+    if (ach.idx !== -1 && Math.abs(Math.abs(Rel_valorControle(d.v[ach.idx][CTRL_COL_J - 1])) - p.alvo.valor) < 0.005) logs = logs.concat(Roam_gravarControle(p.alvo.periodo, p.volta ? p.volta.valor : null, false));
+    else logs.push('Controle: J da linha Roaming de ' + p.alvo.periodo + ' mudou depois da gravação (ou não existe): não alterada.');
+    if (p.alvo.etapa === 'FINAL') logs.push('Devedor: a aba "Roaming ' + p.alvo.periodo + '" não foi alterada; ajuste à mão se precisar.');
+    Log_registrar('ROAMING_ESTORNAR', p.alvo.id, [], [], 'ESTORNADO', String(motivo).trim() + ' · ' + logs.join(' | '));
+    return { ok: true, logs: logs };
+  } catch (e) {
+    Log_registrar('ROAMING_ESTORNAR', String(id || ''), [], [], 'ERRO', e.message);
+    return { ok: false, erro: e.message };
+  } finally {
+    if (temLock) { try { lock.releaseLock(); } catch (x) { /* já liberado */ } }
+  }
+}

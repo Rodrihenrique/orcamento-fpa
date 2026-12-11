@@ -505,6 +505,14 @@
   table.vo-tab tfoot tr + tr td { border-top: 0; font-weight: 600; font-size: 11.5px; color: var(--suave); padding-top: 1px; padding-bottom: 9px; }
   table.vo-tab tfoot td.vo-enc { background: #F1F1EF; }
   table.vo-tab small.vo-var { display: block; font-size: 10.5px; font-weight: 600; color: var(--suave); font-style: normal; line-height: 1.2; }
+  /* Roaming TIM (v0.13.0) */
+  .rm-etapas { display: flex; gap: 12px; flex-wrap: wrap; }
+  .rm-etapa { flex: 1; min-width: 240px; border: 1px solid var(--borda); border-radius: 12px; padding: 14px 16px; background: #fff; }
+  .rm-etapa h4 { margin: 0 0 4px; font-size: 13px; color: var(--titulo); } .rm-etapa p { margin: 0 0 10px; font-size: 12.5px; color: var(--suave); }
+  .rm-etapa .linha { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .rm-etapa input[type=text], .rm-etapa textarea { font: inherit; padding: 7px 9px; border: 1px solid var(--borda); border-radius: 8px; width: 100%; box-sizing: border-box; }
+  .rm-etapa textarea { min-height: 54px; resize: vertical; margin-top: 6px; }
+  td.rm-neg { color: var(--rosa); }
 </style>
 </head>
 <body>
@@ -543,6 +551,7 @@
       <button type="button" data-tela="conferir"><svg><use href="#i-upload"/></svg>Nova conferência</button>
       <button type="button" data-tela="consulta"><svg><use href="#i-lista"/></svg>Relatórios</button>
       <button type="button" data-tela="bk"><svg><use href="#i-balanca"/></svg>Bill &amp; Keep<span class="cont" id="navBk" hidden></span></button>
+      <button type="button" data-tela="roaming"><svg><use href="#i-fone"/></svg>Roaming TIM</button>
       <button type="button" data-tela="contest"><svg><use href="#i-alerta"/></svg>Contestações</button>
       <div class="grupo">Controle</div>
       <button type="button" data-tela="estorno"><svg><use href="#i-desfazer"/></svg>Estornos</button>
@@ -836,6 +845,36 @@
   </div>
 </section>
 
+<!-- ======================================================= ROAMING TIM -->
+<section id="vRoaming" hidden>
+  <div class="cab-pagina">
+    <div><h1>Roaming TIM</h1><p>Valor a pagar à TIM (coluna Detraf Relacionada da linha ROAMING do Controle). Até o dia 05 entra a <b>estimativa</b> (MB ÷ <span id="rmDiv">1.024</span> × R$ <span id="rmTar">2,00</span> por GB); quando a TIM manda a declaração, entra o <b>valor final</b>. Correções manuais viram versão nova. "Estimado" fica marcado só aqui no sistema.</p></div>
+    <div class="acoes">
+      <label class="campo"><span>Período</span><select id="rmPeriodo"></select></label>
+      <button type="button" id="rmAtualizar" class="btn btn-sec" style="align-self:flex-end"><svg><use href="#i-refresh"/></svg>Atualizar</button>
+    </div>
+  </div>
+  <p id="rmMsg" class="nota" role="status"></p>
+  <div class="grade g3 mb" id="rmKpis"></div>
+  <div class="rm-etapas mb">
+    <div class="rm-etapa"><h4>1 · Estimativa (até dia 05)</h4><p>Arquivo .txt "TRAFFIC OVERVIEW LAST MONTH". Usa o período escolhido acima.</p>
+      <div class="linha"><input type="file" id="rmTxt" accept=".txt,text/plain" hidden><button type="button" class="btn btn-sec btn-sm" id="rmTxtBtn"><svg><use href="#i-upload"/></svg>Enviar txt</button></div></div>
+    <div class="rm-etapa"><h4>2 · Valor final (~dia 10)</h4><p>Excel "AAAAMM_DECLARACAO ROAMING - BRABR". O período vem do próprio arquivo.</p>
+      <div class="linha"><input type="file" id="rmXls" accept=".xlsx,.xls" hidden><button type="button" class="btn btn-sec btn-sm" id="rmXlsBtn"><svg><use href="#i-upload"/></svg>Enviar Excel</button></div></div>
+    <div class="rm-etapa"><h4>3 · Correção manual</h4><p>Erro achado depois. Valor a pagar do período escolhido acima.</p>
+      <div class="linha"><input type="text" id="rmValor" placeholder="Valor (ex.: 1.461.230,10)" style="width:190px"><input type="file" id="rmAnexo" title="Anexo opcional"></div>
+      <textarea id="rmMotivo" placeholder="Motivo (obrigatório)"></textarea>
+      <div class="linha" style="margin-top:6px"><button type="button" class="btn btn-sec btn-sm" id="rmCorrBtn"><svg><use href="#i-desfazer"/></svg>Conferir correção</button></div></div>
+  </div>
+  <div class="card mb" id="rmConf" hidden></div>
+  <div class="grade g2">
+    <div class="card"><div class="card-cab"><div><h3 id="rmVerTit">Versões do período</h3><span class="sub">inclui substituídas e estornadas</span></div></div>
+      <div class="tabela-wrap"><table><thead><tr><th>Versão</th><th>Etapa</th><th class="num">Valor a pagar</th><th>Situação</th><th>Origem</th><th>Data</th><th></th></tr></thead><tbody id="rmVersoes"></tbody></table></div></div>
+    <div class="card"><div class="card-cab"><div><h3>Histórico mensal</h3><span class="sub">coluna J do Controle · antes do sistema não há estimativa registrada</span></div></div>
+      <div class="tabela-wrap"><table><thead><tr><th>Mês</th><th class="num">Valor vigente</th><th>Etapa</th><th class="num">Estimativa</th><th class="num">Final − estim.</th></tr></thead><tbody id="rmHist"></tbody></table></div></div>
+  </div>
+</section>
+
 <!-- ======================================================= CONTESTAÇÕES E ENCONTRO DE CONTAS -->
 <section id="vContest" hidden>
   <div class="cab-pagina">
@@ -973,8 +1012,8 @@
 
   // ======================= navegação =======================
   var telas = { painel: ['vPainel', 'Painel'], conferir: ['vConferir', 'Nova conferência'], consulta: ['vConsulta', 'Relatórios'],
-                bk: ['vBk', 'Bill & Keep'], contest: ['vContest', 'Contestações'], estorno: ['vEstorno', 'Estornos'], log: ['vLog', 'Log de auditoria'] };
-  var carregou = { dashboard: false, painel: false, consulta: false, devedor: false, bk: false, log: false, contest: false };
+                bk: ['vBk', 'Bill & Keep'], roaming: ['vRoaming', 'Roaming TIM'], contest: ['vContest', 'Contestações'], estorno: ['vEstorno', 'Estornos'], log: ['vLog', 'Log de auditoria'] };
+  var carregou = { dashboard: false, painel: false, consulta: false, devedor: false, bk: false, log: false, contest: false, roaming: false };
   function irPara(nome) {
     Object.keys(telas).forEach(function (k) { $(telas[k][0]).hidden = k !== nome; });
     Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) {
@@ -988,6 +1027,7 @@
     if (nome === 'consulta' && !carregou.consulta) carregarConsulta();
     if (nome === 'bk' && !carregou.bk) carregarBK();
     if (nome === 'contest' && !carregou.contest) carregarContest();
+    if (nome === 'roaming' && !carregou.roaming) carregarRoaming();
     if ((nome === 'log' || nome === 'estorno') && !carregou.log) carregarLog();
   }
   Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) { b.addEventListener('click', function () { irPara(b.getAttribute('data-tela')); }); });
@@ -2799,6 +2839,149 @@
 
   // ======================= início =======================
   irPara('painel');
+
+  // ======================= Roaming TIM (v0.13.0) =======================
+  var rmPayload = null, ETAPA_RM = { ESTIMADO: ['b-aviso', 'ESTIMADO'], FINAL: ['b-ok', 'FINAL'], MANUAL: ['b-azul', 'MANUAL'] };
+  function rmEtapa(e) { var x = ETAPA_RM[e] || ['b-cinza', e || 'planilha']; return badge(x[0], x[1]); }
+  function rmMesAnterior() { var d = new Date(), a = d.getFullYear(), m = d.getMonth(); if (m === 0) { m = 12; a--; } return a + (m < 10 ? '0' : '') + m; }
+  function carregarRoaming(periodo) {
+    $('rmMsg').textContent = 'Carregando…';
+    google.script.run.withSuccessHandler(function (r) {
+      if (!r.ok) { $('rmMsg').textContent = r.erro; return; }
+      carregou.roaming = true; $('rmMsg').textContent = '';
+      $('rmDiv').textContent = Number(r.divisor).toLocaleString('pt-BR'); $('rmTar').textContent = fmt2(r.tarifa);
+      var sel = $('rmPeriodo'), lista = r.periodos.slice(), prox = rmMesAnterior();
+      if (lista.indexOf(prox) === -1) lista.unshift(prox);
+      lista.sort().reverse();
+      sel.innerHTML = ''; lista.forEach(function (p) { sel.appendChild(el('option', { value: p, text: nomeMes(p) })); });
+      sel.value = periodo || r.periodo || prox;
+      if (sel.value !== r.periodo && periodo === undefined) { carregarRoaming(sel.value); return; }
+      desenharRoaming(r);
+    }).withFailureHandler(function (e) { $('rmMsg').textContent = 'Falha: ' + e.message; }).api_roaming(periodo || '');
+  }
+  function desenharRoaming(r) {
+    var vig = r.versoes.filter(function (v) { return v.status === 'ATIVO'; }).pop();
+    var est = r.versoes.filter(function (v) { return v.etapa === 'ESTIMADO' && v.status !== 'ESTORNADO'; }).pop();
+    var fin = r.versoes.filter(function (v) { return v.etapa !== 'ESTIMADO' && v.status === 'ATIVO'; }).pop();
+    var k = $('rmKpis'); k.innerHTML = '';
+    var kpi = function (rot, val, rod) { return el('div', { class: 'card kpi' }, [el('div', { class: 'rot', text: rot }), el('span', { class: 'val', text: val }), el('div', { class: 'rodape-kpi' }, rod)]); };
+    k.appendChild(kpi('Valor vigente · ' + nomeMes(r.periodo), vig ? fmt2(-vig.valor) : '—', vig ? [rmEtapa(vig.etapa), ' versão ' + vig.versao + ' · ' + dataBR(vig.data)] : ['nada gravado pelo sistema neste mês']));
+    k.appendChild(kpi('Estimativa do mês', est ? fmt2(-est.valor) : '—', est ? [Number(est.mb).toLocaleString('pt-BR') + ' MB ÷ ' + Number(r.divisor).toLocaleString('pt-BR') + ' × R$ ' + fmt2(r.tarifa) + (est.status === 'ATIVO' ? '' : ' · substituída')] : ['sem estimativa']));
+    var dif = est && fin ? Math.round((est.valor - fin.valor) * 100) / 100 : null;
+    k.appendChild(kpi('Final × estimativa', dif === null ? '—' : (dif > 0 ? '+' : '') + fmt2(dif), dif === null ? ['aparece quando houver estimativa e final'] : ['estimativa ficou ' + fmt2(Math.abs(dif / fin.valor * 100)) + '% ' + (dif > 0 ? 'acima' : 'abaixo') + ' do valor vigente']));
+    $('rmVerTit').textContent = 'Versões de ' + nomeMes(r.periodo);
+    var tb = $('rmVersoes'); tb.innerHTML = '';
+    if (!r.versoes.length) tb.appendChild(linhaVazia(7, 'Nenhuma versão gravada pelo sistema neste mês.'));
+    r.versoes.slice().reverse().forEach(function (v) {
+      var org = v.url ? el('a', { href: v.url, target: '_blank', text: v.arquivo || 'arquivo' }) : document.createTextNode(v.arquivo || (v.motivo ? 'Manual: ' + v.motivo : '—'));
+      var acao = el('td', {});
+      if (v.status === 'ATIVO') { var b = el('button', { type: 'button', class: 'btn btn-fant btn-sm', text: 'Estornar' }); b.addEventListener('click', function () { estornarRoaming(v); }); acao.appendChild(b); }
+      tb.appendChild(el('tr', { title: v.obs || '' }, [el('td', { text: String(v.versao) }), el('td', {}, [rmEtapa(v.etapa)]), el('td', { class: 'num rm-neg', text: fmt2(-v.valor) }),
+        el('td', {}, [badgeSit(v.status)]), el('td', { class: 'quebra' }, [org]), el('td', { text: dataBR(v.data) + (v.usuario ? ' · ' + String(v.usuario).split('@')[0] : '') }), acao]));
+    });
+    var th = $('rmHist'); th.innerHTML = '';
+    if (!r.historico.length) th.appendChild(linhaVazia(5, 'Nenhuma linha ROAMING / TIM no Controle.'));
+    r.historico.forEach(function (h) {
+      var d = h.estimado !== null && h.final !== null ? Math.round((h.estimado - h.final) * 100) / 100 : null;
+      th.appendChild(el('tr', {}, [el('td', { text: nomeMes(h.periodo) }), el('td', { class: 'num rm-neg', text: h.controle === null ? 'pendente' : fmt2(-h.controle) }),
+        el('td', {}, [rmEtapa(h.etapa)]), el('td', { class: 'num' + (h.estimado === null ? ' muted' : ''), text: h.estimado === null ? '—' : fmt2(-h.estimado) }),
+        el('td', { class: 'num' + (d === null ? ' muted' : ''), text: d === null ? '—' : (d > 0 ? '+' : '') + fmt2(d) })]));
+    });
+  }
+  $('rmPeriodo').addEventListener('change', function () { $('rmConf').hidden = true; carregarRoaming($('rmPeriodo').value); });
+  $('rmAtualizar').addEventListener('click', function () { carregarRoaming($('rmPeriodo').value); });
+  $('rmTxtBtn').addEventListener('click', function () { $('rmTxt').click(); });
+  $('rmXlsBtn').addEventListener('click', function () { $('rmXls').click(); });
+  function rmLerArquivo(f, cb) {
+    var rd = new FileReader();
+    rd.onload = function () { cb(rd.result); };
+    rd.onerror = function () { $('rmMsg').textContent = 'Não foi possível ler ' + f.name + '.'; };
+    rd.readAsArrayBuffer(f);
+  }
+  /** Excel inteiro, todas as abas, sempre a partir de A1 (o quadro por UF começa na coluna B; datas ficam como número de série). */
+  function rmLerExcel(buf) {
+    var wb = XLSX.read(buf, { type: 'array' }), abas = {};
+    wb.SheetNames.forEach(function (n) {
+      var ws = wb.Sheets[n]; if (!ws['!ref']) { abas[n] = []; return; }
+      var rg = XLSX.utils.decode_range(ws['!ref']); rg.s.r = 0; rg.s.c = 0;
+      abas[n] = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '', blankrows: true, range: XLSX.utils.encode_range(rg) });
+    });
+    return { abas: abas };
+  }
+  $('rmTxt').addEventListener('change', function (e) {
+    var f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    rmLerArquivo(f, function (buf) { conferirRoaming({ etapa: 'ESTIMADO', periodo: $('rmPeriodo').value, arquivo: { nome: f.name, base64: bufParaBase64(buf) } }); });
+  });
+  $('rmXls').addEventListener('change', function (e) {
+    var f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    rmLerArquivo(f, function (buf) {
+      var pl; try { pl = rmLerExcel(buf); } catch (x) { $('rmMsg').textContent = 'Não consegui abrir o Excel: ' + x.message; return; }
+      conferirRoaming({ etapa: 'FINAL', periodo: $('rmPeriodo').value, arquivo: { nome: f.name, base64: bufParaBase64(buf), planilha: pl } });
+    });
+  });
+  $('rmCorrBtn').addEventListener('click', function () {
+    var p = { etapa: 'MANUAL', periodo: $('rmPeriodo').value, valor: $('rmValor').value, motivo: $('rmMotivo').value }, f = $('rmAnexo').files[0];
+    if (!f) { conferirRoaming(p); return; }
+    rmLerArquivo(f, function (buf) { p.anexo = { nome: f.name, base64: bufParaBase64(buf) }; conferirRoaming(p); });
+  });
+  function conferirRoaming(payload) {
+    rmPayload = payload; var box = $('rmConf'); box.hidden = false; box.innerHTML = ''; box.appendChild(el('p', { class: 'vazio', text: 'Conferindo…' }));
+    google.script.run.withSuccessHandler(function (r) { desenharConfRoaming(r); })
+      .withFailureHandler(function (e) { box.innerHTML = ''; box.appendChild(vazio('Falha na conferência: ' + e.message)); }).api_roamingConferir(payload);
+  }
+  function desenharConfRoaming(r) {
+    var box = $('rmConf'); box.innerHTML = '';
+    if (!r.ok) { box.appendChild(vazio(r.erro)); return; }
+    var nomes = { ESTIMADO: 'estimativa', FINAL: 'valor final', MANUAL: 'correção manual' };
+    var cab = el('div', { class: 'card-cab' }, [el('div', {}, [el('h3', { text: 'Conferência · ' + nomes[r.etapa] + ' ' + nomeMes(r.periodo) }), el('span', { class: 'sub', text: 'Nada foi gravado. Confira e clique em Aprovar.' })])]);
+    var fechar = el('button', { type: 'button', class: 'btn btn-fant btn-sm', text: 'Fechar' }); fechar.addEventListener('click', function () { box.hidden = true; }); cab.appendChild(fechar);
+    box.appendChild(cab);
+    var corpo = el('div', { style: 'padding:14px 20px 4px' }); box.appendChild(corpo);
+    corpo.appendChild(el('div', { class: 'kpi', style: 'padding:0 0 10px' }, [el('div', { class: 'rot', text: 'Valor a pagar (coluna J)' }), el('span', { class: 'val', text: fmt2(-r.valor) }),
+      el('div', { class: 'rodape-kpi', text: r.etapa === 'ESTIMADO' ? Number(r.resumo.mb).toLocaleString('pt-BR') + ' MB ÷ ' + Number(r.resumo.divisor).toLocaleString('pt-BR') + ' = ' + fmt2(r.resumo.gb) + ' GB × R$ ' + fmt2(r.resumo.tarifa) + (r.resumo.rpcArquivo !== null ? ' · o arquivo traz RPC ' + fmt2(r.resumo.rpcArquivo) + ' (não é o final)' : '')
+        : r.etapa === 'FINAL' ? 'Grand Total do Resumo' + (r.anterior ? ' · mês anterior ' + fmt2(-r.anterior.valor) : '') : 'valor digitado' })]));
+    r.erros.forEach(function (e) { corpo.appendChild(el('div', { class: 'alerta erro' }, [icone('i-erro'), el('div', {}, [el('b', { text: e.mensagem })])])); });
+    var checks = [];
+    r.avisos.forEach(function (a) {
+      var cb = el('input', { type: 'checkbox' }); checks.push({ id: a.id, cb: cb });
+      cb.addEventListener('change', atualizar);
+      corpo.appendChild(el('div', { class: 'alerta aviso' }, [icone('i-alerta'), el('div', {}, [el('b', { text: a.mensagem }), el('label', {}, [cb, 'Li e aceito'])])]));
+    });
+    if (!r.erros.length && !r.avisos.length) corpo.appendChild(el('div', { class: 'alerta ok' }, [icone('i-check'), el('div', {}, [el('b', { text: 'Nenhum erro ou aviso.' })])]));
+    var linhas = [];
+    if (r.etapa === 'ESTIMADO') (r.resumo.linhas || []).forEach(function (x) { linhas.push([x.tap + ' · ' + x.servico, Number(x.cdrs).toLocaleString('pt-BR'), Number(x.mb).toLocaleString('pt-BR'), fmt2(x.sdr), fmt2(x.rpc)]); });
+    if (r.etapa === 'FINAL') Object.keys(r.resumo.porTap || {}).forEach(function (t) { var x = r.resumo.porTap[t]; linhas.push([t + ' · ' + x.files + ' TAP files', Number(x.registros).toLocaleString('pt-BR'), '', fmt2(x.sdr), fmt2(x.rs)]); });
+    if (linhas.length) {
+      var tab = el('table', {}, [el('thead', {}, [el('tr', {}, ['TAP code', 'Registros', 'MB', 'SDR', 'R$'].map(function (h, i) { return el('th', { class: i ? 'num' : '', text: h }); }))])]);
+      var tbody = el('tbody'); linhas.forEach(function (l) { tbody.appendChild(el('tr', {}, l.map(function (c, i) { return el('td', { class: i ? 'num' : '', text: c }); }))); });
+      tab.appendChild(tbody); box.appendChild(el('div', { class: 'tabela-wrap' }, [tab]));
+    }
+    box.appendChild(el('div', { class: 'subtit', text: 'O que será gravado ao aprovar' }));
+    var ul = el('ul', { style: 'margin:0 20px 8px;padding-left:18px;font-size:13px' }); r.grava.forEach(function (g) { ul.appendChild(el('li', { text: g })); }); box.appendChild(ul);
+    var btn = el('button', { type: 'button', class: 'btn btn-pri' }, [icone('i-check'), el('span', { text: 'Aprovar e gravar' })]), msg = el('span', { class: 'nota' });
+    box.appendChild(el('div', { class: 'faixa', style: 'padding:12px 20px 16px' }, [btn, ' ', msg]));
+    function atualizar() { btn.disabled = !r.podeAprovar || checks.some(function (c) { return !c.cb.checked; }); }
+    atualizar();
+    btn.addEventListener('click', function () {
+      btn.disabled = true; msg.textContent = 'Gravando…';
+      google.script.run.withSuccessHandler(function (g) {
+        if (!g.ok) { msg.textContent = g.erro; atualizar(); return; }
+        box.innerHTML = ''; box.appendChild(el('div', { class: 'alerta ok', style: 'margin:16px 20px' }, [icone('i-check'), el('div', {}, [el('b', { text: 'Gravado: ' + g.id + ' · R$ ' + fmt2(-g.valor) }), el('p', { text: g.logs.join(' ') })])]));
+        if (r.etapa === 'MANUAL') { $('rmValor').value = ''; $('rmMotivo').value = ''; $('rmAnexo').value = ''; }
+        recarregarTudo(); carregarRoaming(g.periodo);
+      }).withFailureHandler(function (e) { msg.textContent = 'Falha ao gravar: ' + e.message; atualizar(); })
+        .api_roamingAprovar(rmPayload, checks.map(function (c) { return c.id; }));
+    });
+  }
+  function estornarRoaming(v) {
+    var motivo = window.prompt('Estornar ' + v.id + ' (R$ ' + fmt2(-v.valor) + ')? A versão anterior volta a valer. Motivo:');
+    if (motivo === null) return;
+    $('rmMsg').textContent = 'Estornando…';
+    google.script.run.withSuccessHandler(function (r) {
+      $('rmMsg').textContent = r.ok ? 'Estornado. ' + r.logs.join(' ') : r.erro;
+      if (r.ok) { recarregarTudo(); carregarRoaming($('rmPeriodo').value); }
+    }).withFailureHandler(function (e) { $('rmMsg').textContent = 'Falha: ' + e.message; }).api_roamingEstornar(v.id, motivo);
+  }
 })();
 </script>
 </body>
