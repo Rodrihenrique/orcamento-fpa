@@ -2,7 +2,7 @@
 // Dados sintéticos no layout real: txt TRAFFIC OVERVIEW (UTF-16 já decodificado) e Excel da declaração da TIM, reduzidos.
 const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
 const ctx = vm.createContext({ console });
-['Modelo.gs', 'Calculo.gs', 'BillKeep.gs', 'Persistencia.gs', 'Controle.gs', 'Relatorios.gs', 'Roaming.gs'].forEach(f =>
+['Modelo.gs', 'Calculo.gs', 'BillKeep.gs', 'Persistencia.gs', 'Controle.gs', 'Relatorios.gs', 'Automacao.gs', 'Roaming.gs'].forEach(f =>
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
 const run = c => vm.runInContext(c, ctx);
 let ok = 0; const t = (n, f) => { f(); ok++; console.log('ok  -', n); };
@@ -132,6 +132,18 @@ t('grade do Devedor: TAP em A:L, UF a partir da linha 3 sem a coluna A', () => {
   assert.strictEqual(g.uf[0][0], 'DETALHAMENTO ROAMING NACIONAL -  BRABR- UF');
   assert.strictEqual(g.uf[2][0], 'OPERADORA TIM');
   assert.strictEqual(g.uf[5][4], 1050.3);
+});
+
+t('busca no e-mail: assuntos e consultas', () => {
+  assert.strictEqual(run('Roam_assuntoFinal("DECLARAÇÃO ROAMING NACIONAL GSM BRISANET - NOVEMBRO/2026", "202611")'), true);
+  assert.strictEqual(run('Roam_assuntoFinal("DECLARAÇÃO ROAMING NACIONAL GSM BRISANET - OUTUBRO/2026", "202611")'), false);
+  assert.strictEqual(run('Roam_assuntoTxt("Fwd: TRAFFIC OVERVIEW LAST MONTH")'), true);
+  assert.strictEqual(run('Roam_somarMes("202612", 1)'), '202701');
+  assert.strictEqual(run('Roam_somarMes("202611", 2)'), '202701');
+  const q = run('Roam_consultas("202611")');
+  assert.ok(/after:2026\/12\/01 before:2027\/01\/01/.test(q.txt));
+  assert.ok(/novembro\) 2026/.test(q.final));
+  assert.ok(/março OR marco/.test(run('Roam_consultas("202603").final')));
 });
 
 console.log('\n' + ok + ' teste(s) ok');

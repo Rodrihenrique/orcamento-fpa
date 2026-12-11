@@ -57,14 +57,14 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
 
-## v0.13.0 — Roaming TIM (estimativa → valor final → correção manual)
-- Página "Roaming TIM" (menu Operação). Valor a pagar à TIM na coluna J da linha BRISANET / ROAMING / TIM do Controle (negativo) e F = data da aprovação.
-- **Estimativa (até dia 05):** txt "TRAFFIC OVERVIEW LAST MONTH" (UTF-16, ";", números no padrão americano). Valor = Total MB (linha Total) ÷ `ROAMING_DIVISOR_MB` (1024) × `ROAMING_TARIFA_GB` (2,00). O RPC do txt aparece só como referência (não é o final). O txt não traz o mês: vale o período escolhido na tela.
-- **Valor final (~dia 10):** Excel "AAAAMM_DECLARACAO ROAMING - BRABR_BRISANET" (abas Resumo, Detalhamento por TAP, Detalhamento por UF). Valor = Grand Total R$ do Resumo; confere soma dos TAP files e total por UF. Período do texto "NOVEMBRO 2026". Cria a aba "Roaming AAAAMM" no Devedor (cópia de formatação da última aba Roaming; TAP em A:L, quadro por UF em O:T a partir da linha 3). Se a aba já existir, ela é renomeada, nunca apagada.
-- **Correção manual:** valor + motivo obrigatório (+ anexo opcional), inclusive depois do final.
-- Versões na aba `Roaming` da planilha do sistema (ESTIMADO / FINAL / MANUAL × ATIVO / SUBSTITUIDO / ESTORNADO). Estorno na própria página: a versão anterior volta e a J volta se ainda valer o que o sistema gravou (a aba Roaming do Devedor não é mexida no estorno).
-- Erros (bloqueiam): somas que não batem, arquivo já aprovado (mesmo hash), estimativa depois de um final (use correção manual), motivo vazio. Avisos ("li e aceito"): substitui versão vigente (com a diferença), J digitada à mão, variação acima de `LIMITE_VARIACAO_PCT`, TAP code fora de BRACS/BRARN/BRASP, mês novo no Controle, aba Roaming já existente no Devedor.
-- Fase 2 (não feito): buscar os dois e-mails sozinho ("TRAFFIC OVERVIEW LAST MONTH" e "DECLARAÇÃO ROAMING NACIONAL GSM BRISANET - MÊS/AAAA") e selo "estimado" no Painel/Pendências.
+## v0.13.1 — Roaming TIM pela busca no e-mail (esboço v23)
+- Sem página própria (a página "Roaming TIM" da v0.13.0 saiu a pedido do Rodrigo). O Roaming é mais uma linha na tabela da **busca no e-mail** da Nova conferência e grava junto no **Aprovar**: coluna J (negativo) e F da linha BRISANET / ROAMING / TIM do Controle, versão na aba `Roaming` do sistema, original no Drive (Originais/TIM/Detraf Devedor/AAAAMM) e Log.
+- E-mails: **valor final** = assunto "DECLARAÇÃO ROAMING NACIONAL GSM BRISANET - MÊS/AAAA" com o Excel "AAAAMM_DECLARACAO ROAMING - BRABR_BRISANET" (Grand Total R$ do Resumo; confere soma dos TAP files e total por UF; cria a aba "Roaming AAAAMM" no Devedor). **Estimativa** = "(Fwd:) TRAFFIC OVERVIEW LAST MONTH" com o .txt (UTF-16, número americano), recebido no mês seguinte ao período (o assunto não tem o mês): Total MB ÷ `ROAMING_DIVISOR_MB` (1024) × `ROAMING_TARIFA_GB` (2,00). Achou a declaração → final; só o txt → estimativa.
+- O Excel é lido no navegador (SheetJS, todas as abas a partir de A1) e conferido no servidor (`api_autoRoaming`); o Aprovar pega o anexo pela mensagem achada e confere hash e valor de novo.
+- Versões: ESTIMADO / FINAL / MANUAL × ATIVO / SUBSTITUIDO / ESTORNADO. Final troca a estimativa com "li e aceito" (mostra a diferença). Arquivo já aprovado = "Já no sistema". txt depois do final = "Já no sistema" (não substitui).
+- **Corrigir** (detalhe da linha Roaming): valor + motivo → versão MANUAL, inclusive depois do final (`api_autoRoamingCorrigir`).
+- **Estorno**: tela Estornos com o código da versão (ex.: ROAM-202611-v2). A versão anterior volta e a J volta se ainda valer o que o sistema gravou; a aba Roaming do Devedor não é mexida.
+- Avisos: substitui versão vigente, J digitada à mão, variação acima de `LIMITE_VARIACAO_PCT`, TAP code fora de BRACS/BRARN/BRASP, aba Roaming já existente no Devedor (é renomeada, nunca apagada).
 
 ## v0.12.0 — Painel: valores por operadora (mês e acumulado do ano)
 - Cartão "Valores por operadora" no Painel, abaixo dos indicadores: uma linha por operadora com o mês escolhido e, embaixo, o acumulado do ano até esse mês; clique na operadora para ver mês a mês. Total no rodapé.

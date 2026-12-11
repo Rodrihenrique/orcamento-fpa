@@ -43,7 +43,7 @@ var CONFIG_PADRAO = {
   ROAMING_DIVISOR_MB: '1024',
   ROAMING_TARIFA_GB: '2.00',
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.13.0'
+  VERSAO_SISTEMA: '0.13.1'
 };
 
 var CONFIG_OBRIGATORIAS = [

@@ -315,6 +315,7 @@ function Api_gravarAnalises(itens, email, acaoLog) {
 }
 
 function api_estornar(loteId, motivo) {
+  if (/^ROAM-/i.test(String(loteId || '').trim())) return api_roamingEstornar(String(loteId).trim().replace(/^roam-/i, 'ROAM-').replace(/-V(\d+)$/i, '-v$1'), motivo);   // versão do Roaming TIM
   var lock = LockService.getScriptLock();
   var temLock = false;
   try {
@@ -622,26 +623,9 @@ function Pend_planoZerar(periodo, celulas, v, f, prim) {
   return { a1: a1, gravadas: gravadas, puladas: puladas };
 }
 
-// ======================= Roaming TIM (v0.13.0) =======================
-// Estimativa (txt) → valor final (Excel) → correção manual, em versões (Roaming.gs). Conferir não grava nada;
-// aprovar refaz a análise no servidor e só grava sem erro e com todos os avisos aceitos.
-
-/** Dados da página: versões do período, histórico mensal (Controle + versões) e parâmetros da estimativa. */
-function api_roaming(periodo) {
-  try {
-    Api_exigirAutorizado();
-    var regs = Roam_lerAba().regs, hist = Roam_historico(Controle_lerSemMemo().v, regs);
-    var periodos = hist.map(function (h) { return h.periodo; });
-    regs.forEach(function (r) { if (periodos.indexOf(r.periodo) === -1) periodos.push(r.periodo); });
-    periodos.sort().reverse();
-    periodo = /^\d{6}$/.test(String(periodo || '')) ? String(periodo) : (periodos[0] || '');
-    return { ok: true, periodo: periodo, periodos: periodos, historico: hist,
-      versoes: Roam_doPeriodo(regs, periodo).map(Api_roamTela),
-      tarifa: Number(Config_obter('ROAMING_TARIFA_GB')), divisor: Number(Config_obter('ROAMING_DIVISOR_MB')) };
-  } catch (e) {
-    return { ok: false, erro: e.message };
-  }
-}
+// ======================= Roaming TIM (v0.13.1) =======================
+// Estimativa (txt) → valor final (Excel) → correção manual, em versões (Roaming.gs). Entra pela busca no e-mail
+// (Automacao.gs: Roam_previaBusca, api_autoRoaming*, api_autoAprovar). Conferir não grava; gravar refaz a análise.
 
 function Api_roamTela(r) {
   var dt = r.data instanceof Date ? Utilities.formatDate(r.data, 'America/Sao_Paulo', 'yyyy-MM-dd HH:mm') : String(r.data || '');
@@ -704,56 +688,28 @@ function Api_roamAnalisar(payload) {
   return a;
 }
 
-function Api_roamResposta(a) {
-  return { ok: true, etapa: a.etapa, periodo: a.periodo, valor: a.valor, arquivo: a.arquivo, resumo: a.resumo, erros: a.erros, avisos: a.avisos,
-    ativo: a.ativo, anterior: a.anterior, grava: a.grava, podeAprovar: !a.erros.length };
-}
-
-function api_roamingConferir(payload) {
+/** Grava uma análise de Roaming já conferida (Api_roamAnalisar). Quem chama segura o lock e já checou erros e avisos. Devolve { id, logs }. */
+function Api_roamGravar(a, email, motivo) {
+  var feito = [];
   try {
-    Api_exigirAutorizado();
-    var a = Api_roamAnalisar(payload || {});
-    Log_registrar('ROAMING_CONFERIR', '', a.arquivo ? [a.arquivo] : [], a.hash ? [a.hash] : [], a.erros.length ? 'COM_ERROS' : 'OK',
-      a.etapa + ' ' + a.periodo + ' R$ ' + a.valor.toFixed(2) + ' · ' + a.erros.length + ' erro(s), ' + a.avisos.length + ' aviso(s)');
-    return Api_roamResposta(a);
-  } catch (e) {
-    Log_registrar('ROAMING_CONFERIR', '', [], [], 'ERRO', e.message);
-    return { ok: false, erro: e.message };
-  }
-}
-
-/** Grava a versão conferida. aceites = ids dos avisos marcados "li e aceito". */
-function api_roamingAprovar(payload, aceites) {
-  var lock = LockService.getScriptLock(), temLock = false, feito = [];
-  try {
-    var email = Api_exigirAutorizado();
-    if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' };
-    temLock = true;
-    Memo_desligar();
-    var a = Api_roamAnalisar(payload || {});
-    if (a.erros.length) return { ok: false, erro: a.erros.map(function (e) { return e.mensagem; }).join(' ') };
-    var pend = a.avisos.filter(function (x) { return (aceites || []).indexOf(x.id) === -1; });
-    if (pend.length) return { ok: false, erro: pend.length + ' aviso(s) sem "li e aceito". Confira de novo.' };
     var url = a.upload ? Persist_guardarOriginal(a.periodo, a.upload) : '';
     if (url) feito.push('Drive: original guardado.');
     var r = a.resumo || {};
     var v = Roam_gravarVersao(a.periodo, { etapa: a.etapa, valor: a.valor, mb: r.mb || '', gb: r.gb || '', tarifa: a.etapa === 'ESTIMADO' ? r.tarifa : '',
       sdr: a.etapa === 'FINAL' && r.grandTotal ? r.grandTotal.sdr : (r.sdr || ''), registros: a.etapa === 'FINAL' && r.grandTotal ? r.grandTotal.registros : (r.registros || ''),
-      arquivo: a.arquivo, hash: a.hash, url: url, usuario: email, data: new Date(), motivo: String(payload.motivo || '').trim(),
-      obs: a.etapa === 'ESTIMADO' ? 'MB ' + r.mb + ' ÷ ' + r.divisor + ' × ' + r.tarifa + (r.rpcArquivo !== null ? ' · RPC do arquivo ' + r.rpcArquivo : '') :
+      arquivo: a.arquivo, hash: a.hash, url: url, usuario: email, data: new Date(), motivo: String(motivo || '').trim(),
+      obs: a.etapa === 'ESTIMADO' ? 'MB ' + r.mb + ' ÷ ' + r.divisor + ' × ' + r.tarifa + (r.rpcArquivo !== null && r.rpcArquivo !== undefined ? ' · RPC do arquivo ' + r.rpcArquivo : '') :
            a.etapa === 'FINAL' ? Object.keys(r.porTap || {}).map(function (k) { return k + ' ' + r.porTap[k].rs.toFixed(2); }).join('; ') : '' });
     feito.push('Sistema: ' + v.id + ' ATIVA.');
-    feito = feito.concat(Roam_gravarControle(a.periodo, a.valor, !!a.controle.criarBloco));
+    feito = feito.concat(Roam_gravarControle(a.periodo, a.valor, !!(a.controle && a.controle.criarBloco)));
     if (a.etapa === 'FINAL') feito = feito.concat(Roam_gravarDevedor(a.periodo, a.leitura));
     Log_registrar('ROAMING_' + a.etapa, v.id, a.arquivo ? [a.arquivo] : [], a.hash ? [a.hash] : [], 'GRAVADO',
       a.periodo + ' R$ ' + a.valor.toFixed(2) + (a.ativo ? ' (antes ' + a.ativo.etapa + ' R$ ' + Number(a.ativo.valor).toFixed(2) + ')' : '') +
-      (payload.motivo ? ' · motivo: ' + payload.motivo : '') + ' · ' + feito.join(' | '));
-    return { ok: true, id: v.id, periodo: a.periodo, valor: a.valor, logs: feito };
+      (motivo ? ' · motivo: ' + motivo : '') + ' · ' + feito.join(' | '));
+    return { id: v.id, logs: feito };
   } catch (e) {
-    Log_registrar('ROAMING_APROVAR', '', [], [], 'ERRO', e.message + (feito.length ? ' · já feito: ' + feito.join(' | ') : ''));
-    return { ok: false, erro: e.message + (feito.length ? ' Já gravado antes do erro: ' + feito.join(' ') : '') };
-  } finally {
-    if (temLock) { try { lock.releaseLock(); } catch (x) { /* já liberado */ } }
+    Log_registrar('ROAMING_' + a.etapa, '', [], [], 'ERRO', e.message + (feito.length ? ' · já feito: ' + feito.join(' | ') : ''));
+    throw new Error(e.message + (feito.length ? ' Já gravado antes do erro: ' + feito.join(' ') : ''));
   }
 }
 

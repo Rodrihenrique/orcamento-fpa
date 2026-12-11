@@ -505,14 +505,10 @@
   table.vo-tab tfoot tr + tr td { border-top: 0; font-weight: 600; font-size: 11.5px; color: var(--suave); padding-top: 1px; padding-bottom: 9px; }
   table.vo-tab tfoot td.vo-enc { background: #F1F1EF; }
   table.vo-tab small.vo-var { display: block; font-size: 10.5px; font-weight: 600; color: var(--suave); font-style: normal; line-height: 1.2; }
-  /* Roaming TIM (v0.13.0) */
-  .rm-etapas { display: flex; gap: 12px; flex-wrap: wrap; }
-  .rm-etapa { flex: 1; min-width: 240px; border: 1px solid var(--borda); border-radius: 12px; padding: 14px 16px; background: #fff; }
-  .rm-etapa h4 { margin: 0 0 4px; font-size: 13px; color: var(--titulo); } .rm-etapa p { margin: 0 0 10px; font-size: 12.5px; color: var(--suave); }
-  .rm-etapa .linha { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .rm-etapa input[type=text], .rm-etapa textarea { font: inherit; padding: 7px 9px; border: 1px solid var(--borda); border-radius: 8px; width: 100%; box-sizing: border-box; }
-  .rm-etapa textarea { min-height: 54px; resize: vertical; margin-top: 6px; }
-  td.rm-neg { color: var(--rosa); }
+  /* Roaming TIM na busca (v0.13.1) */
+  .rm-corr { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .rm-corr input[type=text] { font: inherit; padding: 5px 8px; border: 1px solid var(--borda); border-radius: 8px; }
+  .rm-corr .rm-av { width: 100%; font-size: 12.5px; }
 </style>
 </head>
 <body>
@@ -551,7 +547,6 @@
       <button type="button" data-tela="conferir"><svg><use href="#i-upload"/></svg>Nova conferência</button>
       <button type="button" data-tela="consulta"><svg><use href="#i-lista"/></svg>Relatórios</button>
       <button type="button" data-tela="bk"><svg><use href="#i-balanca"/></svg>Bill &amp; Keep<span class="cont" id="navBk" hidden></span></button>
-      <button type="button" data-tela="roaming"><svg><use href="#i-fone"/></svg>Roaming TIM</button>
       <button type="button" data-tela="contest"><svg><use href="#i-alerta"/></svg>Contestações</button>
       <div class="grupo">Controle</div>
       <button type="button" data-tela="estorno"><svg><use href="#i-desfazer"/></svg>Estornos</button>
@@ -845,36 +840,6 @@
   </div>
 </section>
 
-<!-- ======================================================= ROAMING TIM -->
-<section id="vRoaming" hidden>
-  <div class="cab-pagina">
-    <div><h1>Roaming TIM</h1><p>Valor a pagar à TIM (coluna Detraf Relacionada da linha ROAMING do Controle). Até o dia 05 entra a <b>estimativa</b> (MB ÷ <span id="rmDiv">1.024</span> × R$ <span id="rmTar">2,00</span> por GB); quando a TIM manda a declaração, entra o <b>valor final</b>. Correções manuais viram versão nova. "Estimado" fica marcado só aqui no sistema.</p></div>
-    <div class="acoes">
-      <label class="campo"><span>Período</span><select id="rmPeriodo"></select></label>
-      <button type="button" id="rmAtualizar" class="btn btn-sec" style="align-self:flex-end"><svg><use href="#i-refresh"/></svg>Atualizar</button>
-    </div>
-  </div>
-  <p id="rmMsg" class="nota" role="status"></p>
-  <div class="grade g3 mb" id="rmKpis"></div>
-  <div class="rm-etapas mb">
-    <div class="rm-etapa"><h4>1 · Estimativa (até dia 05)</h4><p>Arquivo .txt "TRAFFIC OVERVIEW LAST MONTH". Usa o período escolhido acima.</p>
-      <div class="linha"><input type="file" id="rmTxt" accept=".txt,text/plain" hidden><button type="button" class="btn btn-sec btn-sm" id="rmTxtBtn"><svg><use href="#i-upload"/></svg>Enviar txt</button></div></div>
-    <div class="rm-etapa"><h4>2 · Valor final (~dia 10)</h4><p>Excel "AAAAMM_DECLARACAO ROAMING - BRABR". O período vem do próprio arquivo.</p>
-      <div class="linha"><input type="file" id="rmXls" accept=".xlsx,.xls" hidden><button type="button" class="btn btn-sec btn-sm" id="rmXlsBtn"><svg><use href="#i-upload"/></svg>Enviar Excel</button></div></div>
-    <div class="rm-etapa"><h4>3 · Correção manual</h4><p>Erro achado depois. Valor a pagar do período escolhido acima.</p>
-      <div class="linha"><input type="text" id="rmValor" placeholder="Valor (ex.: 1.461.230,10)" style="width:190px"><input type="file" id="rmAnexo" title="Anexo opcional"></div>
-      <textarea id="rmMotivo" placeholder="Motivo (obrigatório)"></textarea>
-      <div class="linha" style="margin-top:6px"><button type="button" class="btn btn-sec btn-sm" id="rmCorrBtn"><svg><use href="#i-desfazer"/></svg>Conferir correção</button></div></div>
-  </div>
-  <div class="card mb" id="rmConf" hidden></div>
-  <div class="grade g2">
-    <div class="card"><div class="card-cab"><div><h3 id="rmVerTit">Versões do período</h3><span class="sub">inclui substituídas e estornadas</span></div></div>
-      <div class="tabela-wrap"><table><thead><tr><th>Versão</th><th>Etapa</th><th class="num">Valor a pagar</th><th>Situação</th><th>Origem</th><th>Data</th><th></th></tr></thead><tbody id="rmVersoes"></tbody></table></div></div>
-    <div class="card"><div class="card-cab"><div><h3>Histórico mensal</h3><span class="sub">coluna J do Controle · antes do sistema não há estimativa registrada</span></div></div>
-      <div class="tabela-wrap"><table><thead><tr><th>Mês</th><th class="num">Valor vigente</th><th>Etapa</th><th class="num">Estimativa</th><th class="num">Final − estim.</th></tr></thead><tbody id="rmHist"></tbody></table></div></div>
-  </div>
-</section>
-
 <!-- ======================================================= CONTESTAÇÕES E ENCONTRO DE CONTAS -->
 <section id="vContest" hidden>
   <div class="cab-pagina">
@@ -1012,8 +977,8 @@
 
   // ======================= navegação =======================
   var telas = { painel: ['vPainel', 'Painel'], conferir: ['vConferir', 'Nova conferência'], consulta: ['vConsulta', 'Relatórios'],
-                bk: ['vBk', 'Bill & Keep'], roaming: ['vRoaming', 'Roaming TIM'], contest: ['vContest', 'Contestações'], estorno: ['vEstorno', 'Estornos'], log: ['vLog', 'Log de auditoria'] };
-  var carregou = { dashboard: false, painel: false, consulta: false, devedor: false, bk: false, log: false, contest: false, roaming: false };
+                bk: ['vBk', 'Bill & Keep'], contest: ['vContest', 'Contestações'], estorno: ['vEstorno', 'Estornos'], log: ['vLog', 'Log de auditoria'] };
+  var carregou = { dashboard: false, painel: false, consulta: false, devedor: false, bk: false, log: false, contest: false };
   function irPara(nome) {
     Object.keys(telas).forEach(function (k) { $(telas[k][0]).hidden = k !== nome; });
     Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) {
@@ -1027,7 +992,6 @@
     if (nome === 'consulta' && !carregou.consulta) carregarConsulta();
     if (nome === 'bk' && !carregou.bk) carregarBK();
     if (nome === 'contest' && !carregou.contest) carregarContest();
-    if (nome === 'roaming' && !carregou.roaming) carregarRoaming();
     if ((nome === 'log' || nome === 'estorno') && !carregou.log) carregarLog();
   }
   Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) { b.addEventListener('click', function () { irPara(b.getAttribute('data-tela')); }); });
@@ -1359,7 +1323,7 @@
     google.script.run
       .withSuccessHandler(function (r) {
         $('btnEstornar').disabled = false;
-        $('msgEstorno').textContent = r.ok ? r.estornados + ' lançamento(s) estornado(s).' + ((r.reativadas || []).length ? ' ' + r.reativadas.length + ' versão(ões) anterior(es) voltou(aram) a valer.' : '') : r.erro;
+        $('msgEstorno').textContent = r.ok && r.logs ? 'Roaming: ' + r.logs.join(' ') : r.ok ? r.estornados + ' lançamento(s) estornado(s).' + ((r.reativadas || []).length ? ' ' + r.reativadas.length + ' versão(ões) anterior(es) voltou(aram) a valer.' : '') : r.erro;
         if (r.ok) { recarregarTudo(); carregarLog(); }
       })
       .withFailureHandler(function (e) { $('btnEstornar').disabled = false; $('msgEstorno').textContent = 'Falha: ' + e.message; })
@@ -1483,6 +1447,7 @@
         if (!r.ok) { $('autoStatus').textContent = 'Falha na busca: ' + r.erro; return; }
         autoDados = r; $('autoStatus').textContent = '';
         if (r.mesNovo) { desenharMesNovo(r.mesNovo); return; }
+        if (r.roaming && r.roaming.status === 'LER_EXCEL') { lerExcelRoaming(r); return; }
         desenharAuto();
       })
       .withFailureHandler(function (e) { $('autoBuscar').disabled = false; $('autoStatus').textContent = 'Falha na busca: ' + e.message; })
@@ -1548,6 +1513,9 @@
     var res = $('autoResumo'); res.textContent = '';
     res.appendChild(el('b', { style: 'color:var(--titulo);margin-right:6px', text: nomeMes(autoDados.periodo) + ':' }));
     Object.keys(AUTO_ST).forEach(function (k) { if (cont[k]) res.appendChild(badge(AUTO_ST[k][0], cont[k] + ' ' + AUTO_ST[k][2])); });
+    var rmR = autoDados.roaming;
+    if (rmR) res.appendChild(badge(rmR.status === 'APROVAR' ? (rmR.avisos.length ? 'b-aviso' : 'b-ok') : rmR.status === 'ERRO' ? 'b-erro' : 'b-cinza',
+      'Roaming: ' + (rmR.status === 'APROVAR' ? (rmR.etapa === 'FINAL' ? 'valor final' : 'estimativa') + (rmR.avisos.length ? ' com aviso' : '') : AUTO_ST[rmR.status] ? AUTO_ST[rmR.status][1].toLowerCase() : rmR.status)));
     // Faixa dos avisos comuns
     var nComuns = {}, arqComuns = 0;
     (autoDados.lotes || []).forEach(function (t) { var c = avisosComuns(t); if (c.length && t.status === 'AVISO') arqComuns++; c.forEach(function (a) { nComuns[a.id] = (nComuns[a.id] || 0) + 1; }); });
@@ -1600,7 +1568,8 @@
       tr.addEventListener('click', function (e) { if (e.target.tagName === 'INPUT' || e.target.tagName === 'LABEL') return; det.hidden = !det.hidden; tr.classList.toggle('aberto', !det.hidden); });
       tb.appendChild(tr); tb.appendChild(det);
     });
-    if (!autoDados.linhas.length) tb.appendChild(linhaVazia(8, 'O Controle não tem linhas de ' + nomeMes(autoDados.periodo) + '.'));
+    if (autoDados.roaming) desenharRoamAuto(tb, autoDados.roaming);
+    if (!autoDados.linhas.length && !autoDados.roaming) tb.appendChild(linhaVazia(8, 'O Controle não tem linhas de ' + nomeMes(autoDados.periodo) + '.'));
     $('autoRes').hidden = false; $('autoMsg').textContent = ''; $('autoFim').hidden = true; contarAuto();
   }
   // Linhas do mesmo arquivo andam juntas (um lote por arquivo).
@@ -1612,10 +1581,14 @@
   function marcadoAceite(i) { var c = document.querySelector('#autoLinhas input.auto-aceite[data-i="' + i + '"]'); return !!(c && c.checked); }
   /** { lotes: [{chave, total, hash, refs, aceito}], colunaI: [{linha, valor, aceito}], falta, total } */
   function marcadasAuto() {
-    var out = { lotes: [], colunaI: [], falta: 0, total: 0 }, vistos = {}, comunsOk = !!($('autoComunsOk') && $('autoComunsOk').checked);
+    var out = { lotes: [], colunaI: [], roaming: null, falta: 0, total: 0 }, vistos = {}, comunsOk = !!($('autoComunsOk') && $('autoComunsOk').checked);
     var porChave = {}; ((autoDados && autoDados.lotes) || []).forEach(function (t) { porChave[t.chave] = t; });
     Array.prototype.forEach.call(document.querySelectorAll('#autoLinhas input.auto-sel'), function (c) {
       if (!c.checked || c.disabled) return;
+      if (c.getAttribute('data-i') === 'roam') {
+        var rm = autoDados.roaming, okR = !rm.avisos.length || marcadoAceite('roam'); if (!okR) out.falta++;
+        out.roaming = { etapa: rm.etapa, ref: rm.ref, planilha: rm.planilha || null, hash: rm.hash, valor: rm.valor, aceito: okR }; return;
+      }
       var i = Number(c.getAttribute('data-i')), l = autoDados.linhas[i];
       if (l.status === 'SO_COLUNA_I') {
         var ok = marcadoAceite(i); if (!ok) out.falta++;
@@ -1630,12 +1603,13 @@
     return out;
   }
   function contarAuto() {
-    var m = marcadasAuto(), n = m.lotes.length + m.colunaI.length;
+    var m = marcadasAuto(), n = m.lotes.length + m.colunaI.length + (m.roaming ? 1 : 0);
     $('autoGravar').disabled = !n || m.falta > 0;
     var partes = [];
     if (m.lotes.length) partes.push(m.lotes.length + ' arquivo(s)');
     if (m.colunaI.length) partes.push(m.colunaI.length + ' só coluna I');
-    $('autoGravar').lastChild.textContent = n ? 'Aprovar ' + partes.join(' + ') + ' · ' + brl(m.total) : 'Aprovar';
+    var txtRm = m.roaming ? 'Roaming ' + fmt2(-m.roaming.valor) : '';
+    $('autoGravar').lastChild.textContent = !n ? 'Aprovar' : 'Aprovar ' + (partes.length ? partes.join(' + ') + ' · ' + brl(m.total) + (txtRm ? ' + ' + txtRm : '') : txtRm);
     $('autoMsg').textContent = m.falta ? 'Falta o "li e aceito" em ' + m.falta + ' item(ns) marcado(s).' : '';
   }
   function mostrarFim(periodo, gravadas, puladas, total, bkPendentes) {
@@ -1650,7 +1624,7 @@
     box.className = puladas.length && !gravadas.length ? 'res-ok res-av' : 'res-ok';
     box.hidden = false;
   }
-  function aprovarAuto(lotes, colunaI, antes) {
+  function aprovarAuto(lotes, colunaI, antes, roaming) {
     $('autoGravar').disabled = true; $('autoMsg').textContent = 'Aprovando… cada arquivo é conferido de novo antes de gravar.';
     google.script.run
       .withSuccessHandler(function (r) {
@@ -1669,14 +1643,14 @@
         mostrarFim(periodo, acc.gravadas, acc.puladas, acc.total, acc.bk);
       })
       .withFailureHandler(function (e) { $('autoMsg').textContent = 'Falha: ' + e.message; contarAuto(); })
-      .api_autoAprovar(autoDados.periodo, lotes, colunaI);
+      .api_autoAprovar(autoDados.periodo, lotes, colunaI, roaming || null);
   }
   var autoContinuar = null;
   $('autoGravar').addEventListener('click', function () {
     if (autoContinuar) { aprovarAuto(autoContinuar.lotes, [], autoContinuar); return; }
     var m = marcadasAuto();
-    if ((!m.lotes.length && !m.colunaI.length) || m.falta) return;
-    aprovarAuto(m.lotes, m.colunaI, null);
+    if ((!m.lotes.length && !m.colunaI.length && !m.roaming) || m.falta) return;
+    aprovarAuto(m.lotes, m.colunaI, null, m.roaming);
   });
 
   // ======================= Painel (histórico da aba Controle) =======================
@@ -2840,147 +2814,98 @@
   // ======================= início =======================
   irPara('painel');
 
-  // ======================= Roaming TIM (v0.13.0) =======================
-  var rmPayload = null, ETAPA_RM = { ESTIMADO: ['b-aviso', 'ESTIMADO'], FINAL: ['b-ok', 'FINAL'], MANUAL: ['b-azul', 'MANUAL'] };
-  function rmEtapa(e) { var x = ETAPA_RM[e] || ['b-cinza', e || 'planilha']; return badge(x[0], x[1]); }
-  function rmMesAnterior() { var d = new Date(), a = d.getFullYear(), m = d.getMonth(); if (m === 0) { m = 12; a--; } return a + (m < 10 ? '0' : '') + m; }
-  function carregarRoaming(periodo) {
-    $('rmMsg').textContent = 'Carregando…';
-    google.script.run.withSuccessHandler(function (r) {
-      if (!r.ok) { $('rmMsg').textContent = r.erro; return; }
-      carregou.roaming = true; $('rmMsg').textContent = '';
-      $('rmDiv').textContent = Number(r.divisor).toLocaleString('pt-BR'); $('rmTar').textContent = fmt2(r.tarifa);
-      var sel = $('rmPeriodo'), lista = r.periodos.slice(), prox = rmMesAnterior();
-      if (lista.indexOf(prox) === -1) lista.unshift(prox);
-      lista.sort().reverse();
-      sel.innerHTML = ''; lista.forEach(function (p) { sel.appendChild(el('option', { value: p, text: nomeMes(p) })); });
-      sel.value = periodo || r.periodo || prox;
-      if (sel.value !== r.periodo && periodo === undefined) { carregarRoaming(sel.value); return; }
-      desenharRoaming(r);
-    }).withFailureHandler(function (e) { $('rmMsg').textContent = 'Falha: ' + e.message; }).api_roaming(periodo || '');
-  }
-  function desenharRoaming(r) {
-    var vig = r.versoes.filter(function (v) { return v.status === 'ATIVO'; }).pop();
-    var est = r.versoes.filter(function (v) { return v.etapa === 'ESTIMADO' && v.status !== 'ESTORNADO'; }).pop();
-    var fin = r.versoes.filter(function (v) { return v.etapa !== 'ESTIMADO' && v.status === 'ATIVO'; }).pop();
-    var k = $('rmKpis'); k.innerHTML = '';
-    var kpi = function (rot, val, rod) { return el('div', { class: 'card kpi' }, [el('div', { class: 'rot', text: rot }), el('span', { class: 'val', text: val }), el('div', { class: 'rodape-kpi' }, rod)]); };
-    k.appendChild(kpi('Valor vigente · ' + nomeMes(r.periodo), vig ? fmt2(-vig.valor) : '—', vig ? [rmEtapa(vig.etapa), ' versão ' + vig.versao + ' · ' + dataBR(vig.data)] : ['nada gravado pelo sistema neste mês']));
-    k.appendChild(kpi('Estimativa do mês', est ? fmt2(-est.valor) : '—', est ? [Number(est.mb).toLocaleString('pt-BR') + ' MB ÷ ' + Number(r.divisor).toLocaleString('pt-BR') + ' × R$ ' + fmt2(r.tarifa) + (est.status === 'ATIVO' ? '' : ' · substituída')] : ['sem estimativa']));
-    var dif = est && fin ? Math.round((est.valor - fin.valor) * 100) / 100 : null;
-    k.appendChild(kpi('Final × estimativa', dif === null ? '—' : (dif > 0 ? '+' : '') + fmt2(dif), dif === null ? ['aparece quando houver estimativa e final'] : ['estimativa ficou ' + fmt2(Math.abs(dif / fin.valor * 100)) + '% ' + (dif > 0 ? 'acima' : 'abaixo') + ' do valor vigente']));
-    $('rmVerTit').textContent = 'Versões de ' + nomeMes(r.periodo);
-    var tb = $('rmVersoes'); tb.innerHTML = '';
-    if (!r.versoes.length) tb.appendChild(linhaVazia(7, 'Nenhuma versão gravada pelo sistema neste mês.'));
-    r.versoes.slice().reverse().forEach(function (v) {
-      var org = v.url ? el('a', { href: v.url, target: '_blank', text: v.arquivo || 'arquivo' }) : document.createTextNode(v.arquivo || (v.motivo ? 'Manual: ' + v.motivo : '—'));
-      var acao = el('td', {});
-      if (v.status === 'ATIVO') { var b = el('button', { type: 'button', class: 'btn btn-fant btn-sm', text: 'Estornar' }); b.addEventListener('click', function () { estornarRoaming(v); }); acao.appendChild(b); }
-      tb.appendChild(el('tr', { title: v.obs || '' }, [el('td', { text: String(v.versao) }), el('td', {}, [rmEtapa(v.etapa)]), el('td', { class: 'num rm-neg', text: fmt2(-v.valor) }),
-        el('td', {}, [badgeSit(v.status)]), el('td', { class: 'quebra' }, [org]), el('td', { text: dataBR(v.data) + (v.usuario ? ' · ' + String(v.usuario).split('@')[0] : '') }), acao]));
-    });
-    var th = $('rmHist'); th.innerHTML = '';
-    if (!r.historico.length) th.appendChild(linhaVazia(5, 'Nenhuma linha ROAMING / TIM no Controle.'));
-    r.historico.forEach(function (h) {
-      var d = h.estimado !== null && h.final !== null ? Math.round((h.estimado - h.final) * 100) / 100 : null;
-      th.appendChild(el('tr', {}, [el('td', { text: nomeMes(h.periodo) }), el('td', { class: 'num rm-neg', text: h.controle === null ? 'pendente' : fmt2(-h.controle) }),
-        el('td', {}, [rmEtapa(h.etapa)]), el('td', { class: 'num' + (h.estimado === null ? ' muted' : ''), text: h.estimado === null ? '—' : fmt2(-h.estimado) }),
-        el('td', { class: 'num' + (d === null ? ' muted' : ''), text: d === null ? '—' : (d > 0 ? '+' : '') + fmt2(d) })]));
-    });
-  }
-  $('rmPeriodo').addEventListener('change', function () { $('rmConf').hidden = true; carregarRoaming($('rmPeriodo').value); });
-  $('rmAtualizar').addEventListener('click', function () { carregarRoaming($('rmPeriodo').value); });
-  $('rmTxtBtn').addEventListener('click', function () { $('rmTxt').click(); });
-  $('rmXlsBtn').addEventListener('click', function () { $('rmXls').click(); });
-  function rmLerArquivo(f, cb) {
-    var rd = new FileReader();
-    rd.onload = function () { cb(rd.result); };
-    rd.onerror = function () { $('rmMsg').textContent = 'Não foi possível ler ' + f.name + '.'; };
-    rd.readAsArrayBuffer(f);
-  }
-  /** Excel inteiro, todas as abas, sempre a partir de A1 (o quadro por UF começa na coluna B; datas ficam como número de série). */
-  function rmLerExcel(buf) {
-    var wb = XLSX.read(buf, { type: 'array' }), abas = {};
-    wb.SheetNames.forEach(function (n) {
+
+  // ======================= Roaming TIM na busca do e-mail (v0.13.1) =======================
+  // Uma linha a mais na tabela: estimativa (txt) ou valor final (Excel da TIM). O Excel é lido aqui (SheetJS) e conferido no servidor.
+  function rmLerExcel(base64) {
+    var bin = atob(base64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var wb = XLSX.read(bytes, { type: 'array' }), abas = {};
+    wb.SheetNames.forEach(function (n) {   // todas as abas, sempre a partir de A1 (o quadro por UF começa na coluna B)
       var ws = wb.Sheets[n]; if (!ws['!ref']) { abas[n] = []; return; }
       var rg = XLSX.utils.decode_range(ws['!ref']); rg.s.r = 0; rg.s.c = 0;
       abas[n] = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '', blankrows: true, range: XLSX.utils.encode_range(rg) });
     });
     return { abas: abas };
   }
-  $('rmTxt').addEventListener('change', function (e) {
-    var f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    rmLerArquivo(f, function (buf) { conferirRoaming({ etapa: 'ESTIMADO', periodo: $('rmPeriodo').value, arquivo: { nome: f.name, base64: bufParaBase64(buf) } }); });
-  });
-  $('rmXls').addEventListener('change', function (e) {
-    var f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    rmLerArquivo(f, function (buf) {
-      var pl; try { pl = rmLerExcel(buf); } catch (x) { $('rmMsg').textContent = 'Não consegui abrir o Excel: ' + x.message; return; }
-      conferirRoaming({ etapa: 'FINAL', periodo: $('rmPeriodo').value, arquivo: { nome: f.name, base64: bufParaBase64(buf), planilha: pl } });
-    });
-  });
-  $('rmCorrBtn').addEventListener('click', function () {
-    var p = { etapa: 'MANUAL', periodo: $('rmPeriodo').value, valor: $('rmValor').value, motivo: $('rmMotivo').value }, f = $('rmAnexo').files[0];
-    if (!f) { conferirRoaming(p); return; }
-    rmLerArquivo(f, function (buf) { p.anexo = { nome: f.name, base64: bufParaBase64(buf) }; conferirRoaming(p); });
-  });
-  function conferirRoaming(payload) {
-    rmPayload = payload; var box = $('rmConf'); box.hidden = false; box.innerHTML = ''; box.appendChild(el('p', { class: 'vazio', text: 'Conferindo…' }));
-    google.script.run.withSuccessHandler(function (r) { desenharConfRoaming(r); })
-      .withFailureHandler(function (e) { box.innerHTML = ''; box.appendChild(vazio('Falha na conferência: ' + e.message)); }).api_roamingConferir(payload);
+  function lerExcelRoaming(r) {
+    var rm = r.roaming, base = { periodo: rm.periodo, linha: rm.linha, atual: rm.atual, vigente: rm.vigente, email: rm.email, ref: rm.ref }, pl;
+    try { pl = rmLerExcel(rm.lerExcel); } catch (x) { r.roaming = Object.assign(base, { status: 'ERRO', etapa: 'FINAL', erros: ['Não consegui abrir o Excel: ' + x.message], avisos: [] }); desenharAuto(); return; }
+    $('autoStatus').textContent = 'Conferindo a declaração de Roaming da TIM…';
+    google.script.run.withSuccessHandler(function (x) {
+      $('autoStatus').textContent = '';
+      r.roaming = x.ok ? Object.assign(x.roaming, { planilha: pl }) : Object.assign(base, { status: 'ERRO', etapa: 'FINAL', erros: [x.erro], avisos: [] });
+      desenharAuto();
+    }).withFailureHandler(function (e) {
+      $('autoStatus').textContent = ''; r.roaming = Object.assign(base, { status: 'ERRO', etapa: 'FINAL', erros: [e.message], avisos: [] }); desenharAuto();
+    }).api_autoRoaming(r.periodo, { ref: rm.ref, planilha: pl, base: base });
   }
-  function desenharConfRoaming(r) {
-    var box = $('rmConf'); box.innerHTML = '';
-    if (!r.ok) { box.appendChild(vazio(r.erro)); return; }
-    var nomes = { ESTIMADO: 'estimativa', FINAL: 'valor final', MANUAL: 'correção manual' };
-    var cab = el('div', { class: 'card-cab' }, [el('div', {}, [el('h3', { text: 'Conferência · ' + nomes[r.etapa] + ' ' + nomeMes(r.periodo) }), el('span', { class: 'sub', text: 'Nada foi gravado. Confira e clique em Aprovar.' })])]);
-    var fechar = el('button', { type: 'button', class: 'btn btn-fant btn-sm', text: 'Fechar' }); fechar.addEventListener('click', function () { box.hidden = true; }); cab.appendChild(fechar);
-    box.appendChild(cab);
-    var corpo = el('div', { style: 'padding:14px 20px 4px' }); box.appendChild(corpo);
-    corpo.appendChild(el('div', { class: 'kpi', style: 'padding:0 0 10px' }, [el('div', { class: 'rot', text: 'Valor a pagar (coluna J)' }), el('span', { class: 'val', text: fmt2(-r.valor) }),
-      el('div', { class: 'rodape-kpi', text: r.etapa === 'ESTIMADO' ? Number(r.resumo.mb).toLocaleString('pt-BR') + ' MB ÷ ' + Number(r.resumo.divisor).toLocaleString('pt-BR') + ' = ' + fmt2(r.resumo.gb) + ' GB × R$ ' + fmt2(r.resumo.tarifa) + (r.resumo.rpcArquivo !== null ? ' · o arquivo traz RPC ' + fmt2(r.resumo.rpcArquivo) + ' (não é o final)' : '')
-        : r.etapa === 'FINAL' ? 'Grand Total do Resumo' + (r.anterior ? ' · mês anterior ' + fmt2(-r.anterior.valor) : '') : 'valor digitado' })]));
-    r.erros.forEach(function (e) { corpo.appendChild(el('div', { class: 'alerta erro' }, [icone('i-erro'), el('div', {}, [el('b', { text: e.mensagem })])])); });
-    var checks = [];
-    r.avisos.forEach(function (a) {
-      var cb = el('input', { type: 'checkbox' }); checks.push({ id: a.id, cb: cb });
-      cb.addEventListener('change', atualizar);
-      corpo.appendChild(el('div', { class: 'alerta aviso' }, [icone('i-alerta'), el('div', {}, [el('b', { text: a.mensagem }), el('label', {}, [cb, 'Li e aceito'])])]));
-    });
-    if (!r.erros.length && !r.avisos.length) corpo.appendChild(el('div', { class: 'alerta ok' }, [icone('i-check'), el('div', {}, [el('b', { text: 'Nenhum erro ou aviso.' })])]));
-    var linhas = [];
-    if (r.etapa === 'ESTIMADO') (r.resumo.linhas || []).forEach(function (x) { linhas.push([x.tap + ' · ' + x.servico, Number(x.cdrs).toLocaleString('pt-BR'), Number(x.mb).toLocaleString('pt-BR'), fmt2(x.sdr), fmt2(x.rpc)]); });
-    if (r.etapa === 'FINAL') Object.keys(r.resumo.porTap || {}).forEach(function (t) { var x = r.resumo.porTap[t]; linhas.push([t + ' · ' + x.files + ' TAP files', Number(x.registros).toLocaleString('pt-BR'), '', fmt2(x.sdr), fmt2(x.rs)]); });
-    if (linhas.length) {
-      var tab = el('table', {}, [el('thead', {}, [el('tr', {}, ['TAP code', 'Registros', 'MB', 'SDR', 'R$'].map(function (h, i) { return el('th', { class: i ? 'num' : '', text: h }); }))])]);
-      var tbody = el('tbody'); linhas.forEach(function (l) { tbody.appendChild(el('tr', {}, l.map(function (c, i) { return el('td', { class: i ? 'num' : '', text: c }); }))); });
-      tab.appendChild(tbody); box.appendChild(el('div', { class: 'tabela-wrap' }, [tab]));
+  var ETAPA_RM = { ESTIMADO: ['b-aviso', 'estimativa'], FINAL: ['b-ok', 'final'], MANUAL: ['b-azul', 'manual'] };
+  function rmBadge(e) { var x = ETAPA_RM[e]; return x ? badge(x[0], x[1]) : document.createTextNode(''); }
+  function desenharRoamAuto(tb, rm) {
+    var marcavel = rm.status === 'APROVAR';
+    var cb = el('input', { type: 'checkbox', class: 'auto-sel', 'data-i': 'roam', 'aria-label': 'Aprovar Roaming TIM' });
+    cb.checked = marcavel; cb.disabled = !marcavel; cb.addEventListener('change', contarAuto);
+    var conf = el('td', { class: 'conf' }), av = rm.avisos || [], er = rm.erros || [];
+    if (rm.status === 'ERRO') conf.appendChild(el('span', { class: 'lin-er', title: er.join(' | '), text: '✕ ' + (er[0] || 'Erro') }));
+    else if (marcavel && av.length) conf.appendChild(el('span', { class: 'lin-av', title: av.map(function (a) { return a.mensagem; }).join(' | '), text: '! ' + av[0].mensagem }));
+    else if (marcavel) conf.appendChild(el('span', { class: 'lin-ok', text: '✓ conferido' }));
+    else conf.appendChild(el('span', { class: 'muted', title: rm.motivo || '', text: rm.motivo || '—' }));
+    if (marcavel && av.length) {
+      var ac = el('input', { type: 'checkbox', class: 'auto-aceite', 'data-i': 'roam' });
+      ac.addEventListener('click', function (e) { e.stopPropagation(); }); ac.addEventListener('change', contarAuto);
+      conf.appendChild(el('label', { class: 'aceite-mini', title: 'Li e aceito' }, [ac, 'aceito']));
     }
-    box.appendChild(el('div', { class: 'subtit', text: 'O que será gravado ao aprovar' }));
-    var ul = el('ul', { style: 'margin:0 20px 8px;padding-left:18px;font-size:13px' }); r.grava.forEach(function (g) { ul.appendChild(el('li', { text: g })); }); box.appendChild(ul);
-    var btn = el('button', { type: 'button', class: 'btn btn-pri' }, [icone('i-check'), el('span', { text: 'Aprovar e gravar' })]), msg = el('span', { class: 'nota' });
-    box.appendChild(el('div', { class: 'faixa', style: 'padding:12px 20px 16px' }, [btn, ' ', msg]));
-    function atualizar() { btn.disabled = !r.podeAprovar || checks.some(function (c) { return !c.cb.checked; }); }
-    atualizar();
-    btn.addEventListener('click', function () {
-      btn.disabled = true; msg.textContent = 'Gravando…';
-      google.script.run.withSuccessHandler(function (g) {
-        if (!g.ok) { msg.textContent = g.erro; atualizar(); return; }
-        box.innerHTML = ''; box.appendChild(el('div', { class: 'alerta ok', style: 'margin:16px 20px' }, [icone('i-check'), el('div', {}, [el('b', { text: 'Gravado: ' + g.id + ' · R$ ' + fmt2(-g.valor) }), el('p', { text: g.logs.join(' ') })])]));
-        if (r.etapa === 'MANUAL') { $('rmValor').value = ''; $('rmMotivo').value = ''; $('rmAnexo').value = ''; }
-        recarregarTudo(); carregarRoaming(g.periodo);
-      }).withFailureHandler(function (e) { msg.textContent = 'Falha ao gravar: ' + e.message; atualizar(); })
-        .api_roamingAprovar(rmPayload, checks.map(function (c) { return c.id; }));
+    var st = rm.status === 'APROVAR' && av.length ? 'AVISO' : rm.status, stv = AUTO_ST[st] || ['b-cinza', st];
+    var atual = el('td', { class: 'num' + (rm.atual === null ? ' muted' : '') }, [rm.atual === null ? 'em branco' : fmt2(-rm.atual)]);
+    if (rm.atual !== null && rm.vigente) { atual.appendChild(document.createTextNode(' ')); atual.appendChild(rmBadge(rm.vigente.etapa)); }
+    var tr = el('tr', { class: 'lin' + (rm.status === 'ERRO' ? ' bloq' : '') }, [el('td', { class: 'c' }, [cb]), el('td', { class: 'muted', text: String(rm.linha || '') }),
+      el('td', {}, [el('b', { text: 'TIM' }), ' ', tagTipo('ROAMING'), ' ', rmBadge(rm.status === 'APROVAR' || rm.status === 'JA_NO_SISTEMA' ? rm.etapa : '')]),
+      atual, rm.valor ? el('td', { class: 'num', style: 'font-weight:700', text: fmt2(-rm.valor) }) : el('td', { class: 'num muted', text: '—' }), conf,
+      el('td', {}, [badge(stv[0], stv[1])]), setaTd()]);
+    var dl = el('dl', {}), item = function (k, v) { dl.appendChild(el('dt', { text: k })); var dd = el('dd', {}); if (typeof v === 'string') dd.textContent = v; else dd.appendChild(v); dl.appendChild(dd); return dd; };
+    if (rm.email) item('E-mail', '"' + rm.email.assunto + '" de ' + rm.email.data + ' · ' + (rm.ref ? rm.ref.nome : ''));
+    var r = rm.resumo || {};
+    if (rm.etapa === 'ESTIMADO' && r.mb) item('Cálculo', 'Total MB ' + Number(r.mb).toLocaleString('pt-BR') + ' ÷ ' + Number(r.divisor).toLocaleString('pt-BR') + ' = ' + fmt2(r.gb) + ' GB × R$ ' + fmt2(r.tarifa) + ' = ' + fmt2(rm.valor) +
+      (r.rpcArquivo !== null && r.rpcArquivo !== undefined ? ' (o RPC do txt, ' + fmt2(r.rpcArquivo) + ', não é usado)' : ''));
+    if (rm.etapa === 'FINAL' && r.somaLinhas) item('Conferência', r.somaLinhas.files + ' TAP files somam ' + fmt2(r.somaLinhas.rs) + (r.grandTotal ? ' · Grand Total ' + fmt2(r.grandTotal.rs) : '') +
+      (r.totalUf !== null && r.totalUf !== undefined ? ' · total por UF ' + fmt2(r.totalUf) : '') + ' · ' + Object.keys(r.porTap || {}).map(function (k) { return k + ' ' + fmt2(r.porTap[k].rs); }).join(' · '));
+    if (rm.etapa === 'ESTIMADO' && rm.status === 'APROVAR') item('Ainda não chegou', 'A declaração da TIM do mês. Quando chegar, a próxima busca troca a estimativa pelo valor final.');
+    if (er.length) item('Erro', er.join(' | '));
+    if (av.length) item('Avisos', av.map(function (a) { return a.mensagem; }).join(' | '));
+    if (rm.vigente) item('No sistema', 'versão ' + rm.vigente.versao + ' (' + (ETAPA_RM[rm.vigente.etapa] || [0, rm.vigente.etapa])[1] + ') · ' + fmt2(-rm.vigente.valor) + ' · estorno pela tela Estornos com ' + rm.vigente.id);
+    if (marcavel) item('Vai gravar', (rm.grava || []).join(' · '));
+    else if (rm.motivo && rm.status !== 'APROVAR') item('Situação', rm.motivo);
+    // Correção manual (vira versão MANUAL; vale também depois do final)
+    var vIn = el('input', { type: 'text', placeholder: 'valor a pagar', style: 'width:140px' }), mIn = el('input', { type: 'text', placeholder: 'motivo (obrigatório)', style: 'width:260px' });
+    var bC = el('button', { type: 'button', class: 'btn btn-sec btn-sm', text: 'Conferir correção' }), out = el('div', { class: 'rm-av' });
+    var corr = el('div', { class: 'rm-corr' }, [vIn, mIn, bC, el('span', { class: 'muted', text: 'vira versão MANUAL' }), out]);
+    item('Corrigir', corr);
+    [vIn, mIn].forEach(function (x) { x.addEventListener('click', function (e) { e.stopPropagation(); }); });
+    bC.addEventListener('click', function (e) {
+      e.stopPropagation(); out.textContent = 'Conferindo…';
+      google.script.run.withSuccessHandler(function (c) {
+        out.textContent = '';
+        if (!c.ok) { out.textContent = c.erro; return; }
+        if (c.erros.length) { out.appendChild(el('span', { class: 'lin-er', text: '✕ ' + c.erros.join(' | ') })); return; }
+        var cbs = c.avisos.map(function (a) { var x = el('input', { type: 'checkbox' }); out.appendChild(el('div', {}, [el('span', { class: 'lin-av', text: '! ' + a.mensagem + ' ' }), el('label', {}, [x, ' li e aceito'])])); return x; });
+        var bG = el('button', { type: 'button', class: 'btn btn-pri btn-sm', text: 'Gravar correção · ' + fmt2(-c.valor) });
+        out.appendChild(bG);
+        bG.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (cbs.some(function (x) { return !x.checked; })) { bG.textContent = 'Marque o li e aceito'; return; }
+          bG.disabled = true; bG.textContent = 'Gravando…';
+          google.script.run.withSuccessHandler(function (g) {
+            if (!g.ok) { bG.disabled = false; bG.textContent = 'Gravar correção'; out.appendChild(el('div', { class: 'lin-er', text: g.erro })); return; }
+            recarregarTudo(); limparAuto('✓ Roaming corrigido: ' + g.id + ' · J = ' + fmt2(-g.valor) + '. ' + g.logs.join(' '));
+          }).withFailureHandler(function (x) { bG.disabled = false; out.appendChild(el('div', { class: 'lin-er', text: x.message })); })
+            .api_autoRoamingCorrigir(autoDados.periodo, vIn.value, mIn.value, c.avisos.map(function (a) { return a.id; }));
+        });
+      }).withFailureHandler(function (x) { out.textContent = 'Falha: ' + x.message; }).api_autoRoamingCorrigir(autoDados.periodo, vIn.value, mIn.value, null);
     });
-  }
-  function estornarRoaming(v) {
-    var motivo = window.prompt('Estornar ' + v.id + ' (R$ ' + fmt2(-v.valor) + ')? A versão anterior volta a valer. Motivo:');
-    if (motivo === null) return;
-    $('rmMsg').textContent = 'Estornando…';
-    google.script.run.withSuccessHandler(function (r) {
-      $('rmMsg').textContent = r.ok ? 'Estornado. ' + r.logs.join(' ') : r.erro;
-      if (r.ok) { recarregarTudo(); carregarRoaming($('rmPeriodo').value); }
-    }).withFailureHandler(function (e) { $('rmMsg').textContent = 'Falha: ' + e.message; }).api_roamingEstornar(v.id, motivo);
+    var det = el('tr', { class: 'det-l', hidden: 'hidden' }, [el('td', { colspan: '8' }, [dl])]);
+    tr.addEventListener('click', function (e) { if (e.target.tagName === 'INPUT' || e.target.tagName === 'LABEL') return; det.hidden = !det.hidden; tr.classList.toggle('aberto', !det.hidden); });
+    tb.appendChild(tr); tb.appendChild(det);
   }
 })();
 </script>

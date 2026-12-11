@@ -264,7 +264,7 @@ function Auto_conta() {
 }
 
 /**
- * Prévia de um período: para cada linha do Controle (sem Roaming), procura o e-mail e calcula o valor.
+ * Prévia de um período: para cada linha do Controle (sem Roaming; o Roaming é tratado em Roam_previaBusca), procura o e-mail e calcula o valor.
  * soLinhas (opcional): {numeroDaLinha:true} para refazer só algumas (usado na gravação).
  * Status: PREENCHER (vazia e achou), JA_PREENCHIDA (aviso, não grava), NAO_ACHOU, SEM_REGRA, ERRO.
  * Como na planilha (que salva todos os anexos no Drive antes de ler), os anexos de TODOS os e-mails
@@ -418,7 +418,9 @@ function Auto_previa(periodo) {
     else if (t.motivo) l.motivo = t.motivo;
     else if (l.status === 'APROVAR') delete l.motivo;
   });
-  return { linhas: linhas, lotes: lotes };
+  var roaming = null;
+  try { roaming = Roam_previaBusca(periodo); } catch (e) { roaming = { periodo: String(periodo), status: 'ERRO', erros: ['Roaming: ' + e.message], avisos: [] }; }
+  return { linhas: linhas, lotes: lotes, roaming: roaming };
 }
 
 /**
@@ -447,8 +449,9 @@ function api_autoBuscar(periodo) {
     if (mesNovo) return { ok: true, periodo: periodo, conta: Auto_conta(), linhas: [], mesNovo: mesNovo };
     var pv = Auto_previa(periodo);
     var cont = {}; pv.linhas.forEach(function (l) { cont[l.status] = (cont[l.status] || 0) + 1; });
-    Log_registrar('AUTO_BUSCAR', '', pv.lotes.map(function (t) { return t.chave; }), [], 'OK', periodo + ': ' + JSON.stringify(cont) + ' · ' + pv.lotes.length + ' arquivo(s) conferido(s)');
-    return { ok: true, periodo: periodo, conta: Auto_conta(), linhas: pv.linhas, lotes: pv.lotes };
+    Log_registrar('AUTO_BUSCAR', '', pv.lotes.map(function (t) { return t.chave; }), [], 'OK', periodo + ': ' + JSON.stringify(cont) + ' · ' + pv.lotes.length + ' arquivo(s) conferido(s)' +
+      (pv.roaming ? ' · Roaming: ' + pv.roaming.status + (pv.roaming.etapa ? ' ' + pv.roaming.etapa : '') : ''));
+    return { ok: true, periodo: periodo, conta: Auto_conta(), linhas: pv.linhas, lotes: pv.lotes, roaming: pv.roaming };
   } catch (e) {
     Log_registrar('AUTO_BUSCAR', '', [], [], 'ERRO', e.message);
     return { ok: false, erro: e.message };
@@ -517,13 +520,13 @@ function Auto_blobRef(ref, cacheMsg) {
  * e se os avisos foram aceitos. Grava todos de uma vez (Api_gravarAnalises): um lote por arquivo, Controle e Devedor uma vez só.
  * Se a conferência passar de AUTO_LIMITE_MS, grava o que já conferiu e devolve o resto em `restantes` (a tela oferece "Continuar").
  */
-function api_autoAprovar(periodo, lotes, colunaI) {
+function api_autoAprovar(periodo, lotes, colunaI, roaming) {
   var lock = LockService.getScriptLock(), temLock = false, inicio = Date.now();
   try {
     var email = Api_exigirAutorizado();
     periodo = String(periodo || '');
     lotes = lotes || []; colunaI = colunaI || [];
-    if (!lotes.length && !colunaI.length) return { ok: false, erro: 'Nada marcado.' };
+    if (!lotes.length && !colunaI.length && !roaming) return { ok: false, erro: 'Nada marcado.' };
     if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' };
     temLock = true;
     var gravadas = [], puladas = [], restantes = [], arquivos = [], bkPendentes = {}, total = 0;
@@ -578,6 +581,13 @@ function api_autoAprovar(periodo, lotes, colunaI) {
         total += it.total;
         (telas[i].bk || []).forEach(function (b) { if (b.status !== 'CALCULADO') bkPendentes[b.operadora] = true; });
       });
+    }
+    // 3) Roaming TIM (linha J): estimativa (txt) ou valor final (Excel), conferido de novo antes de gravar.
+    if (roaming) {
+      try {
+        var rr = Roam_aprovarBusca(periodo, roaming, email, cacheMsg);
+        if (rr.gravada) gravadas.push(rr.gravada); else puladas.push(rr.pulada);
+      } catch (x) { puladas.push('Roaming TIM: ' + x.message); }
     }
     Log_registrar('AUTO_PREENCHER', '', arquivos, [], gravadas.length ? 'GRAVADO' : 'NADA_GRAVADO', periodo + ' · ' + gravadas.concat(
       puladas.map(function (p) { return 'pulada ' + p; }), restantes.map(function (r) { return 'falta ' + r.chave; })).join(' | '));

@@ -1,5 +1,5 @@
 // ==============================================================================
-// ROAMING TIM (v0.13.0) — valor a pagar à TIM pelo roaming nacional (col. J da linha BRISANET / ROAMING / TIM).
+// ROAMING TIM (v0.13.1, pela busca no e-mail) — valor a pagar à TIM pelo roaming nacional (col. J da linha BRISANET / ROAMING / TIM).
 //
 // Fluxo em versões, por período (aba ABA_ROAMING da planilha do sistema):
 //   1) ESTIMADO (até o dia 05): txt "TRAFFIC OVERVIEW LAST MONTH" → Total MB ÷ ROAMING_DIVISOR_MB × ROAMING_TARIFA_GB.
@@ -337,4 +337,136 @@ function Roam_gravarDevedor(periodo, leitura) {
   if (hdr !== -1 && g.tap.length > hdr + 1) aba.getRange(hdr + 2, 5, g.tap.length - hdr - 1, 3).setNumberFormat('dd/mm/yyyy hh:mm:ss');   // datas vêm como número de série
   logs.push('Devedor: aba "' + nome + '" criada' + (modelo ? ' no layout de "Roaming ' + modelo + '"' : ' em branco (sem aba Roaming anterior)') + ': ' + g.tap.length + ' linhas de TAP e ' + g.uf.length + ' do quadro por UF.');
   return logs;
+}
+
+// ---- Busca no e-mail (v0.13.1) ---------------------------------------------------------
+// O Roaming entra como mais uma linha da busca da Nova conferência (Automacao.gs). Dois e-mails:
+//   final      : assunto "DECLARAÇÃO ROAMING NACIONAL GSM BRISANET - NOVEMBRO/2026", anexo .xlsx
+//   estimativa : assunto "(Fwd:) TRAFFIC OVERVIEW LAST MONTH", anexo .txt; o assunto não tem o mês, então vale o
+//                e-mail recebido no mês seguinte ao período (o mais recente).
+// Achou a declaração → valor final. Só o txt → estimativa. O Excel é lido no navegador (SheetJS), como no upload:
+// a prévia manda o anexo para a tela, que devolve as abas em api_autoRoaming.
+
+/** AAAAMM + n meses. */
+function Roam_somarMes(p, n) {
+  var a = parseInt(String(p).substring(0, 4), 10), m = parseInt(String(p).substring(4, 6), 10) - 1 + n;
+  a += Math.floor(m / 12); m = ((m % 12) + 12) % 12 + 1;
+  return a + (m < 10 ? '0' : '') + m;
+}
+
+/** Consultas do Gmail para o período. */
+function Roam_consultas(periodo) {
+  var mes = AUTO_MESES[parseInt(String(periodo).substring(4, 6), 10) - 1], semAc = mes.normalize('NFD').replace(/[̀-ͯ]/g, '');
+  var d = function (p) { return p.substring(0, 4) + '/' + p.substring(4, 6) + '/01'; };
+  return {
+    final: 'subject:(DECLARACAO OR DECLARAÇÃO) subject:(ROAMING) subject:(NACIONAL) subject:(BRISANET) subject:(' + (mes === semAc ? mes : mes + ' OR ' + semAc) + ') ' +
+      String(periodo).substring(0, 4) + ' has:attachment',
+    txt: 'subject:(TRAFFIC OVERVIEW) has:attachment after:' + d(Roam_somarMes(periodo, 1)) + ' before:' + d(Roam_somarMes(periodo, 2))
+  };
+}
+
+/** O assunto é da declaração deste período? / é o TRAFFIC OVERVIEW? */
+function Roam_assuntoFinal(assunto, periodo) {
+  var a = Auto_limpar(assunto), mes = Auto_limpar(AUTO_MESES[parseInt(String(periodo).substring(4, 6), 10) - 1]);
+  return a.indexOf('DECLARACAOROAMINGNACIONAL') !== -1 && a.indexOf('BRISANET') !== -1 && a.indexOf(mes + String(periodo).substring(0, 4)) !== -1;
+}
+function Roam_assuntoTxt(assunto) { return Auto_limpar(assunto).indexOf('TRAFFICOVERVIEWLASTMONTH') !== -1; }
+
+/** E-mail mais recente que bate com o assunto e tem anexo com a extensão. { msgId, assunto, data, nome, blob } ou null. */
+function Roam_buscarEmail(consulta, bate, ext) {
+  var threads = GmailApp.search(consulta, 0, 10), achado = null;
+  threads.forEach(function (t) {
+    t.getMessages().forEach(function (m) {
+      if (!bate(m.getSubject())) return;
+      var an = m.getAttachments().filter(function (x) { return ext.test(x.getName()); })[0];
+      if (!an || (achado && achado._quando >= m.getDate().getTime())) return;
+      achado = { msgId: m.getId(), assunto: m.getSubject(), data: Utilities.formatDate(m.getDate(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm'),
+        nome: an.getName(), blob: an.copyBlob(), _quando: m.getDate().getTime() };
+    });
+  });
+  if (achado) delete achado._quando;
+  return achado;
+}
+
+/** Linha do Roaming na tela da busca a partir da análise (Api_roamAnalisar). */
+function Roam_telaBusca(base, a) {
+  var t = Object.assign({}, base, { etapa: a.etapa, valor: a.valor, arquivo: a.arquivo, hash: a.hash, resumo: a.resumo, grava: a.grava,
+    erros: a.erros.map(function (e) { return e.mensagem; }), avisos: a.avisos.map(function (x) { return { id: x.id, mensagem: x.mensagem }; }) });
+  var cod = a.erros.map(function (e) { return e.codigo; });
+  if (a.etapa === 'FINAL' && a.periodo !== base.periodo) { t.status = 'ERRO'; t.erros = ['O Excel é de ' + a.periodo + ', não de ' + base.periodo + '.']; }
+  else if (cod.indexOf('ROAM_DUPLICADO') !== -1) { t.status = 'JA_NO_SISTEMA'; t.motivo = 'Este ' + (a.etapa === 'FINAL' ? 'valor final' : 'txt') + ' já está no sistema.'; }
+  else if (cod.indexOf('ROAM_JA_FINAL') !== -1) { t.status = 'JA_NO_SISTEMA'; t.motivo = 'O valor final (ou correção) já está gravado; o txt não substitui. Para mudar, use Corrigir.'; }
+  else if (a.erros.length) t.status = 'ERRO';
+  else t.status = 'APROVAR';
+  return t;
+}
+
+/**
+ * Linha do Roaming na prévia da busca. null quando o Controle não tem a linha ROAMING / TIM no período.
+ * Final achado: devolve lerExcel (base64) para a tela ler e chamar api_autoRoaming. Só txt: já devolve a conferência.
+ */
+function Roam_previaBusca(periodo) {
+  var d = Controle_ler(), ach = Controle_acharLinha(d, Object.assign({ periodo: String(periodo) }, ROAM_ITEM));
+  if (ach.idx === -1) return null;
+  var bruto = d.v[ach.idx][CTRL_COL_J - 1], vazia = Rel_textoControle(bruto) === '', regs = Roam_lerAba().regs, ativo = Roam_ativo(regs, periodo);
+  var base = { periodo: String(periodo), linha: CTRL_PRIM + ach.idx, atual: vazia ? null : Math.abs(Rel_valorControle(bruto)),
+    vigente: ativo ? { etapa: ativo.etapa, valor: ativo.valor, versao: ativo.versao, id: ativo.id } : null };
+  var q = Roam_consultas(periodo), fin = null, txt = null;
+  try {
+    fin = Roam_buscarEmail(q.final, function (s) { return Roam_assuntoFinal(s, periodo); }, /\.xlsx?$/i);
+    if (!fin) txt = Roam_buscarEmail(q.txt, Roam_assuntoTxt, /\.txt$/i);
+  } catch (e) { return Object.assign(base, { status: 'ERRO', erros: ['Falha no Gmail: ' + e.message], avisos: [] }); }
+  var em = fin || txt;
+  if (!em) return Object.assign(base, { status: 'NAO_ACHOU', erros: [], avisos: [],
+    motivo: 'Nem a declaração da TIM ("DECLARAÇÃO ROAMING NACIONAL GSM BRISANET - ' + AUTO_MESES[parseInt(String(periodo).substring(4, 6), 10) - 1].toUpperCase() + '/' +
+      String(periodo).substring(0, 4) + '") nem o "TRAFFIC OVERVIEW LAST MONTH" recebido em ' + Roam_somarMes(periodo, 1) + ' foram achados no Gmail de ' + (Auto_conta() || 'quem está usando') + '.' });
+  base.email = { assunto: em.assunto, data: em.data }; base.ref = { nome: em.nome, msgId: em.msgId };
+  if (fin) return Object.assign(base, { status: 'LER_EXCEL', etapa: 'FINAL', lerExcel: Utilities.base64Encode(fin.blob.getBytes()) });
+  return Roam_telaBusca(base, Api_roamAnalisar({ etapa: 'ESTIMADO', periodo: periodo, arquivo: { nome: em.nome, base64: Utilities.base64Encode(em.blob.getBytes()) } }));
+}
+
+/** Conferência do Excel final, com as abas lidas no navegador. dados = { ref, planilha, base }. Não grava. */
+function api_autoRoaming(periodo, dados) {
+  try {
+    Api_exigirAutorizado();
+    var blob = Auto_blobRef(dados.ref, {});
+    var a = Api_roamAnalisar({ etapa: 'FINAL', periodo: periodo, arquivo: { nome: dados.ref.nome, base64: Utilities.base64Encode(blob.getBytes()), planilha: dados.planilha } });
+    return { ok: true, roaming: Roam_telaBusca(dados.base, a) };
+  } catch (e) {
+    return { ok: false, erro: e.message };
+  }
+}
+
+/** Correção manual pela linha do Roaming na busca. aceites = null: só confere. Com aceites: grava (lock). */
+function api_autoRoamingCorrigir(periodo, valor, motivo, aceites) {
+  var lock = LockService.getScriptLock(), temLock = false;
+  try {
+    var email = Api_exigirAutorizado(), payload = { etapa: 'MANUAL', periodo: String(periodo), valor: valor, motivo: motivo };
+    if (aceites) { if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' }; temLock = true; }
+    var a = Api_roamAnalisar(payload);
+    var r = { ok: true, valor: a.valor, erros: a.erros.map(function (e) { return e.mensagem; }), avisos: a.avisos.map(function (x) { return { id: x.id, mensagem: x.mensagem }; }), grava: a.grava };
+    if (!aceites) return r;
+    if (a.erros.length) return { ok: false, erro: r.erros.join(' ') };
+    if (a.avisos.some(function (x) { return aceites.indexOf(x.id) === -1; })) return { ok: false, erro: 'Falta o "li e aceito". Confira de novo.' };
+    var g = Api_roamGravar(a, email, motivo);
+    return { ok: true, gravado: true, id: g.id, logs: g.logs, valor: a.valor };
+  } catch (e) {
+    return { ok: false, erro: e.message };
+  } finally { if (temLock) lock.releaseLock(); }
+}
+
+/**
+ * Grava o Roaming marcado na busca (chamado por api_autoAprovar, dentro do lock). rm = { etapa, ref, planilha?, hash, valor, aceito }.
+ * Refaz a conferência com o anexo da mensagem achada e só grava se o arquivo e o valor são os da prévia. Devolve { gravada } ou { pulada }.
+ */
+function Roam_aprovarBusca(periodo, rm, email, cacheMsg) {
+  var blob = Auto_blobRef(rm.ref, cacheMsg);
+  var a = Api_roamAnalisar({ etapa: rm.etapa, periodo: periodo, arquivo: { nome: rm.ref.nome, base64: Utilities.base64Encode(blob.getBytes()), planilha: rm.planilha } });
+  var t = Roam_telaBusca({ periodo: String(periodo) }, a);
+  if (t.status !== 'APROVAR') return { pulada: 'Roaming TIM: ' + (t.motivo || t.erros.join(' | ') || t.status) };
+  if (rm.hash && a.hash !== rm.hash) return { pulada: 'Roaming TIM: o arquivo mudou desde a prévia. Busque de novo.' };
+  if (Math.abs(a.valor - Number(rm.valor)) >= 0.005) return { pulada: 'Roaming TIM: o valor mudou desde a prévia. Busque de novo.' };
+  if (a.avisos.length && !rm.aceito) return { pulada: 'Roaming TIM: ' + a.avisos.length + ' aviso(s) sem "li e aceito".' };
+  var g = Api_roamGravar(a, email, '');
+  return { gravada: 'TIM ROAMING (' + (a.etapa === 'FINAL' ? 'valor final' : 'estimativa') + ') · J = ' + Auto_brl(-a.valor).replace('R$ ', '') + ' · ' + g.id, logs: g.logs };
 }
