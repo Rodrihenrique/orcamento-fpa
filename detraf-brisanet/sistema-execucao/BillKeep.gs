@@ -14,10 +14,29 @@
 // Resumo (colunas T:W): por par EOT Brisanet × EOT operadora.
 //   'PAR'       → soma o par e decide o sinal (VIVO, CLARO)
 //   'PAR_SINAL' → separa positivos e negativos dentro do par (TIM, QUERY ... GROUP BY)
+// regra.relacionadaTrunca (TIM): linhas em que a operadora é credora seguem o método do arquivo da TIM
+//   (truncamento em cada etapa, BK_linhaRelacionadaTrunca), para L bater com o que a TIM cobra.
 // K (Bill & Keep Brisanet) = soma dos positivos; L (Relacionada) = soma dos negativos.
 // ==============================================================================
 
 function BK_round2(x) { return Math.round((x + (x >= 0 ? 1e-9 : -1e-9)) * 100) / 100; }
+
+/** Trunca x ≥ 0 em `casas` decimais (corta, sem arredondar), com folga para ruído de ponto flutuante. */
+function BK_trunc(x, casas) { var f = Math.pow(10, casas); return Math.floor(x * f + 1e-7) / f; }
+function BK_round(x, casas) { var f = Math.pow(10, casas); return Math.round((x + 1e-12) * f) / f; }
+
+/**
+ * Linha em que a OPERADORA é credora, pelo método do arquivo de B&K da TIM (DETRAF_TIM_..._LOC_AAAAMM):
+ *   % crédito arredondado em 5 casas; % desbalanceamento = % crédito − fator, truncado em 4 casas;
+ *   minutos balanceados = total × % desbalanceamento, truncado em 1 casa;
+ *   líquido = minutos × tarifa e PIS/COFINS = líquido / (1 − PIS/COFINS) − líquido, ambos truncados em 2 casas.
+ * Conferido com o arquivo da TIM de 202611 (L = −1.903,15). Devolve valores com sinal negativo (a pagar).
+ */
+function BK_linhaRelacionadaTrunca(g, h, tarifa, fator, pis) {
+  var des = BK_trunc(BK_round(g / h, 5) - fator, 4);
+  var mb = BK_trunc(h * des, 1), n = BK_trunc(mb * tarifa, 2), o = BK_trunc(n / (1 - pis) - n, 2);
+  return { i: -mb, n: -n, o: -o };
+}
 
 /** Chave da tarifa sem ruído de ponto flutuante (0,01499 → "14990"). */
 function BK_chaveTarifa(t) { return String(Math.round(Number(t) * 1e6)); }
@@ -38,7 +57,7 @@ function BK_icms(regra, n, o, eotBrisa, aliquotas) {
 /**
  * Calcula o B&K de uma operadora num período.
  *  brisa / op : [{ credora, devedora, cn, tarifa, minutos }] (linhas dos dois DETRAFs)
- *  regra      : { agrupar:'PAR'|'PAR_SINAL', icms:'NENHUM'|'CLARO', arredondarLinha:bool, icmsIsentas:[...] }
+ *  regra      : { agrupar:'PAR'|'PAR_SINAL', icms:'NENHUM'|'CLARO', arredondarLinha:bool, icmsIsentas:[...], relacionadaTrunca:bool }
  *  params     : { fator:0.5, pisCofins:0.0365, aliquotas:{EOT: 0.2} }
  * Devolve { linhas:[...], resumo:[...], k, l, total, eotsSemAliquota:[...] }.
  */
@@ -60,6 +79,7 @@ function BK_calcular(brisa, op, regra, params) {
     var c = chaves[k], h = c.f + c.g;
     var i = h ? h * (c.f / h - fator) : 0;
     var n = i * c.tarifa, o = n / (1 - pis) - n;
+    if (regra.relacionadaTrunca && i < 0) { var t = BK_linhaRelacionadaTrunca(c.g, h, c.tarifa, fator, pis); i = t.i; n = t.n; o = t.o; }
     if (regra.icms === 'CLARO' && n < 0 && (regra.icmsIsentas || []).indexOf(c.eotBrisa) === -1 && !aliq.hasOwnProperty(c.eotBrisa)) semAliquota[c.eotBrisa] = true;
     var p = BK_icms(regra, n, o, c.eotBrisa, aliq), q = n + o + p;
     if (regra.arredondarLinha) q = BK_round2(q);

@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.11.2)
+# Sistema de execução DETRAF (v0.13.2)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,10 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.13.2 — B&K TIM: L pelo método do arquivo da TIM
+- A TIM trunca em cada etapa (% crédito arredondado em 5 casas; % desbalanceamento truncado em 4; minutos balanceados truncados em 1; líquido e PIS/COFINS truncados em 2). Conferido com `DETRAF_TIM_SMP_X_BRISANET_SMP_SMP_SMP_LOC_112026_V00.xlsx`: L 202611 = −1.903,15 (antes −1.903,33, igual à planilha Desbalanceamento).
+- Só as linhas em que a TIM é credora (coluna L). K continua pela planilha (decisão do Rodrigo em 11/12). Regra `relacionadaTrunca: true` em `BK_REGRAS.TIM`; se `BK_REGRAS` estiver nas Propriedades do Script, incluir a chave lá também.
 
 ## v0.13.1 — Roaming TIM pela busca no e-mail (esboço v23)
 - Sem página própria (a página "Roaming TIM" da v0.13.0 saiu a pedido do Rodrigo). O Roaming é mais uma linha na tabela da **busca no e-mail** da Nova conferência e grava junto no **Aprovar**: coluna J (negativo) e F da linha BRISANET / ROAMING / TIM do Controle, versão na aba `Roaming` do sistema, original no Drive (Originais/TIM/Detraf Devedor/AAAAMM) e Log.

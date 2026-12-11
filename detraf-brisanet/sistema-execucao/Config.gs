@@ -22,7 +22,7 @@ var CONFIG_PADRAO = {
   // icms: 'NENHUM' | 'CLARO' (ver BK_icms). arredondarLinha: ROUND(…; 2) por linha e por par.
   BK_REGRAS: JSON.stringify({
     VIVO:  { agrupar: 'PAR',       icms: 'NENHUM', arredondarLinha: true },
-    TIM:   { agrupar: 'PAR_SINAL', icms: 'NENHUM', arredondarLinha: false },
+    TIM:   { agrupar: 'PAR_SINAL', icms: 'NENHUM', arredondarLinha: false, relacionadaTrunca: true },
     CLARO: { agrupar: 'PAR',       icms: 'CLARO',  arredondarLinha: false, icmsIsentas: ['J71', 'J72'] }
   }),
   // Semente da aba ICMS_BK ("Praticada Brisanet" da aba ICMS Telecom da planilha da Claro). A aba manda.
@@ -43,7 +43,7 @@ var CONFIG_PADRAO = {
   ROAMING_DIVISOR_MB: '1024',
   ROAMING_TARIFA_GB: '2.00',
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.13.1'
+  VERSAO_SISTEMA: '0.13.2'
 };
 
 var CONFIG_OBRIGATORIAS = [

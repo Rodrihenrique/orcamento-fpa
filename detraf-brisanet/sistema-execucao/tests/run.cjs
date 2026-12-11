@@ -330,4 +330,20 @@ t('B&K lado brisanet do arquivo: só EMISSAO SMP×SMP da operadora; arquivo repe
   assert.strictEqual(o.linhas.length, 0); assert.ok(/nenhuma linha brisanet SMP → TIM/.test(o.erros[0]));
 });
 
+t('B&K TIM: lado da relacionada pelo método do arquivo da TIM (truncamento) — 202611 L = −1.903,15; K não muda', () => {
+  // minutos reais de 202611 (arquivo DETRAF_TIM_SMP_X_BRISANET_SMP_SMP_SMP_LOC_112026_V00 e planilha Desbalanceamento)
+  ctx.tB = [{ credora: 'J73', devedora: '073', cn: '81', tarifa: 0.01499, minutos: 64704.1 }, { credora: 'J74', devedora: '080', cn: '81', tarifa: 0.01499, minutos: 24389.9 },
+            { credora: 'J71', devedora: '089', cn: '81', tarifa: 0.01499, minutos: 756439.6 }];
+  ctx.tO = [{ credora: '073', devedora: 'J73', cn: '81', tarifa: 0.01499, minutos: 265276.8 }, { credora: '074', devedora: 'J75', cn: '71', tarifa: 0.01499, minutos: 7531.1 },
+            { credora: '080', devedora: 'J74', cn: '81', tarifa: 0.01499, minutos: 60964.3 }, { credora: '089', devedora: 'J71', cn: '81', tarifa: 0.01499, minutos: 403196.8 }];
+  const p = '{ fator: 0.5, pisCofins: 0.0365, aliquotas: {} }';
+  const r = run('BK_calcular(tB, tO, { agrupar: "PAR_SINAL", icms: "NENHUM", relacionadaTrunca: true }, ' + p + ')');
+  const porPar = Object.fromEntries(Array.from(r.resumo).map(x => [x.credora + '>' + x.devedora, Math.round(x.valor * 100) / 100]));
+  assert.strictEqual(porPar['073>J73'], -1560.15); assert.strictEqual(porPar['080>J74'], -284.43); assert.strictEqual(porPar['074>J75'], -58.57);
+  assert.strictEqual(r.l, -1903.15);
+  const sem = run('BK_calcular(tB, tO, { agrupar: "PAR_SINAL", icms: "NENHUM" }, ' + p + ')');
+  assert.strictEqual(sem.l, -1903.33);                      // regra antiga (planilha Desbalanceamento)
+  assert.strictEqual(r.k, sem.k);                           // lado brisanet igual
+});
+
 console.log('\n' + ok + ' testes passaram');
