@@ -412,7 +412,26 @@ function Persist_garantirAbaIcms() {
 
 /** Parâmetros do cálculo (fator, PIS/COFINS, alíquotas). */
 function Persist_paramsBK() {
-  return { fator: Number(Config_obter('BK_FATOR')), pisCofins: Number(Config_obter('BK_PIS_COFINS')), aliquotas: Persist_aliquotasIcms() };
+  var uf = Persist_aliquotasIcmsUF();
+  return { fator: Number(Config_obter('BK_FATOR')), pisCofins: Number(Config_obter('BK_PIS_COFINS')), aliquotas: Persist_aliquotasIcms(),
+           aliquotasUF: uf.aliquotasUF, eotUF: uf.eotUF };
+}
+
+/** Da mesma aba ICMS_BK (ou da semente): { aliquotasUF: {UF: a}, eotUF: {EOT: UF} }. Usado pela regra por LAC (CLARO). */
+function Persist_aliquotasIcmsUF() {
+  var aba = Persist_sistema().getSheetByName(Config_obter('ABA_ICMS_BK')), linhas;
+  if (aba && aba.getLastRow() > 1) linhas = aba.getRange(2, 1, aba.getLastRow() - 1, 3).getValues();
+  else linhas = JSON.parse(Config_obter('BK_ALIQUOTAS_PADRAO'));
+  var out = { aliquotasUF: {}, eotUF: {} };
+  linhas.forEach(function (r) {
+    var eot = Modelo_normalizarEot(r[0]), uf = String(r[1] || '').trim().toUpperCase();
+    if (!uf) return;
+    var a = typeof r[2] === 'number' ? r[2] : Modelo_numeroBR(String(r[2]).replace('%', ''));
+    if (a > 1) a = a / 100;
+    if (eot) out.eotUF[eot] = uf;
+    out.aliquotasUF[uf] = a;
+  });
+  return out;
 }
 
 /**

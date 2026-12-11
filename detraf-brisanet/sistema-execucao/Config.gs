@@ -18,17 +18,18 @@ var CONFIG_PADRAO = {
   ABA_ICMS_BK: 'ICMS_BK',          // planilha do sistema: alíquota de ICMS por EOT Brisanet (criada na 1ª aprovação)
   BK_FATOR: '0.5',                 // nu_fator_desb
   BK_PIS_COFINS: '0.0365',         // gross-up de PIS/COFINS
-  // agrupar: 'PAR' = soma o par de EOTs e decide o sinal; 'PAR_SINAL' = separa + e − dentro do par.
+  // agrupar: 'PAR' = soma o par de EOTs e decide o sinal; 'PAR_SINAL' = separa + e − dentro do par;
+  //   'LAC' = saldo por CN com ICMS por dentro pela UF do CN (regra do arquivo da Claro, 11/12/2026).
   // icms: 'NENHUM' | 'CLARO' (ver BK_icms). arredondarLinha: ROUND(…; 2) por linha e por par.
   BK_REGRAS: JSON.stringify({
     VIVO:  { agrupar: 'PAR',       icms: 'NENHUM', arredondarLinha: true },
     TIM:   { agrupar: 'PAR_SINAL', icms: 'NENHUM', arredondarLinha: false, relacionadaTrunca: true },
-    CLARO: { agrupar: 'PAR',       icms: 'CLARO',  arredondarLinha: false, icmsIsentas: ['J71', 'J72'] }
+    CLARO: { agrupar: 'LAC',       icms: 'CLARO',  arredondarLinha: false, icmsIsentas: ['J71', 'J72'] }
   }),
   // Semente da aba ICMS_BK ("Praticada Brisanet" da aba ICMS Telecom da planilha da Claro). A aba manda.
   BK_ALIQUOTAS_PADRAO: JSON.stringify([
     ['J76', 'AL', 0.215], ['J75', 'BA', 0.205], ['J72', 'CE', 0.20], ['K12', 'GO', 0.19], ['J77', 'MA', 0.23],
-    ['R59', 'MT', 0.19], ['Q39', 'MS', 0.17], ['J73', 'PB', 0.20], ['J74', 'PE', 0.205], ['J79', 'PI', 0.225],
+    ['R59', 'MT', 0.19], ['Q39', 'MS', 0.17], ['J73', 'PB', 0.22], ['J74', 'PE', 0.205], ['J79', 'PI', 0.225],
     ['J71', 'RN', 0.20], ['J78', 'SE', 0.19], ['K13', 'DF', 0.20]
   ]),
   // Encontro de contas (coluna R do Controle): pares "tipoBrisanet×tipoRelacionada" somados juntos.
@@ -43,7 +44,7 @@ var CONFIG_PADRAO = {
   ROAMING_DIVISOR_MB: '1024',
   ROAMING_TARIFA_GB: '2.00',
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.13.2'
+  VERSAO_SISTEMA: '0.13.3'
 };
 
 var CONFIG_OBRIGATORIAS = [

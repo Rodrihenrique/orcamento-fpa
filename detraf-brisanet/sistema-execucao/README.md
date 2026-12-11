@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.13.2)
+# Sistema de execução DETRAF (v0.13.3)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,11 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.13.3 — B&K CLARO pela regra do arquivo da Claro
+- Arquivo "Desbalanceamento Brisanet SMP x Claro 202611" (aba billKeep): saldo **por LAC (CN)**, juntando todos os pares de EOT; total = líquido / (1 − 3,65% − ICMS), "por dentro"; ICMS só nos LACs em que a Claro recebe, pela UF do CN; CE/RN (UFs de J72/J71) isentos. LAC positivo → K, negativo → L.
+- Conferido com os minutos do arquivo: L 2.293,01 (igual); K 4.259,48 × 4.259,58 da Claro (a Claro arredonda linhas internas que o arquivo não mostra; LACs 74/75/79/82).
+- `BK_REGRAS.CLARO.agrupar = 'LAC'` (BK_calcularPorLac; UF pelo DDD em BK_DDD_UF; alíquota por UF da aba ICMS_BK). Semente PB passa a 22% (a aba ICMS_BK manda: trocar lá se já existir). Decisão do Rodrigo em 11/12: K e L pela regra da Claro.
 
 ## v0.13.2 — B&K TIM: L pelo método do arquivo da TIM
 - A TIM trunca em cada etapa (% crédito arredondado em 5 casas; % desbalanceamento truncado em 4; minutos balanceados truncados em 1; líquido e PIS/COFINS truncados em 2). Conferido com `DETRAF_TIM_SMP_X_BRISANET_SMP_SMP_SMP_LOC_112026_V00.xlsx`: L 202611 = −1.903,15 (antes −1.903,33, igual à planilha Desbalanceamento).

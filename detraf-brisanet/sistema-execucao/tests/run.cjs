@@ -346,4 +346,27 @@ t('B&K TIM: lado da relacionada pelo método do arquivo da TIM (truncamento) —
   assert.strictEqual(r.k, sem.k);                           // lado brisanet igual
 });
 
+t('B&K CLARO por LAC (arquivo da Claro 202611): saldo por CN, ICMS por dentro pela UF, CE/RN isentos', () => {
+  // minutos do arquivo "Desbalanceamento Brisanet SMP x Claro 202611" (interna = Claro, externa = brisanet)
+  const L = [['71', 2.2, 0], ['74', 420.1, 476.4], ['75', 4.2, 3230.1], ['79', 0, 1049.8], ['81', 70212.4, 547245.6], ['82', 41.2, 17878.3], ['83', 197360.7, 129400.3],
+    ['84', 218071.9, 127362.3], ['85', 328692.9, 377056.3], ['86', 21468.0, 16010.2], ['87', 43036.0, 29925.3], ['88', 192985.1, 126765.5], ['89', 16653.5, 114.9],
+    ['98', 598.1, 529.5], ['99', 3294.7, 0]];
+  // divide os minutos de cada LAC em dois pares de EOT, para provar que o saldo é por CN e não por par
+  ctx.cB = []; ctx.cO = [];
+  L.forEach(([cn, claro, bri]) => {
+    ctx.cB.push({ credora: 'J72', devedora: '28', cn, tarifa: 0.01499, minutos: bri * 0.7 }, { credora: 'J73', devedora: '24', cn, tarifa: 0.01499, minutos: bri * 0.3 });
+    ctx.cO.push({ credora: '28', devedora: 'J72', cn, tarifa: 0.01499, minutos: claro * 0.2 }, { credora: '24', devedora: 'J73', cn, tarifa: 0.01499, minutos: claro * 0.8 });
+  });
+  ctx.cP = { fator: 0.5, pisCofins: 0.0365, aliquotas: {}, aliquotasUF: { PB: 0.22, PE: 0.205, PI: 0.225, MA: 0.23, CE: 0.20, RN: 0.20, BA: 0.205, SE: 0.19, AL: 0.215 },
+    eotUF: { J71: 'RN', J72: 'CE' } };
+  const r = run('BK_calcular(cB, cO, { agrupar: "LAC", icms: "CLARO", icmsIsentas: ["J71", "J72"] }, cP)');
+  const porCn = Object.fromEntries(Array.from(r.linhas).map(x => [x.cn, x.total]));
+  // valores por LAC do arquivo da Claro (até 5 centavos: a Claro soma linhas internas arredondadas que o arquivo não mostra)
+  const claro = { 83: -685.09, 84: -705.62, 86: -55.39, 87: -129.56, 88: -515.12, 89: -167.84, 98: -0.70, 99: -33.67, 81: 3710.83, 85: 376.21 };
+  Object.entries(claro).forEach(([cn, v]) => assert.ok(Math.abs(porCn[cn] - v) <= 0.05, cn + ': ' + porCn[cn] + ' × ' + v));
+  assert.strictEqual(r.l, -2293.01);                                                        // igual ao arquivo da Claro
+  assert.strictEqual(r.k, 4259.48);                                                         // Claro: 4.259,58 (LACs 74/75/79/82 com 1 casa no arquivo)
+  assert.strictEqual(r.resumo.length, 15);
+});
+
 console.log('\n' + ok + ' testes passaram');
