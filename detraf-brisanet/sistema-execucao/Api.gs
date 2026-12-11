@@ -61,6 +61,8 @@ function Api_analisar(payload) {
       if (b.calc && b.calc.eotsSemAliquota.length) validacao.avisos.push({ id: 'BK_SEM_ALIQUOTA:' + b.operadora, detalhe: null,
         mensagem: 'B&K ' + b.operadora + ': EOT(s) ' + b.calc.eotsSemAliquota.join(', ') + ' sem alíquota de ICMS na aba ' + Config_obter('ABA_ICMS_BK') +
           '. O ICMS dessas linhas foi calculado com alíquota 0, como faz a planilha.' });
+      if (b.calc && (b.calc.lacsSemValor || []).length) validacao.avisos.push({ id: 'BK_SEM_VALOR:' + b.operadora, detalhe: null,
+        mensagem: 'B&K ' + b.operadora + ': ' + b.calc.lacsSemValor.join(', ') + ' sem valor total nas linhas do DETRAF. Esses LACs ficaram com R$ 0,00; confira antes de aceitar.' });
     });
     if (plano) {
       bk.forEach(function (b) { var av = b.status === 'CALCULADO' ? BKM_avisoColunaI(plano.dados, b) : null; if (av) validacao.avisos.push(av); });
@@ -122,7 +124,7 @@ function Api_calcularBK(agrupado, periodo) {
   ops.forEach(function (op) { var b = BK_blocos(op); titulos.push(b.brisa, b.op); });
   var det = Persist_linhasDetalheBK(periodo, titulos), params = Persist_paramsBK();
   var doLote = function (g) {
-    return g.registros.map(function (r) { return Persist_linhaBK(r.eotBilhetagem, r.eotRelacionada, r.detalhe.cn, r.detalhe.tarifa, r.minutos); });
+    return g.registros.map(function (r) { return BK_linhaDeRegistro(r); });
   };
   var cache = {};
   return ops.map(function (op) {

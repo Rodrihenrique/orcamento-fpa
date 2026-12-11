@@ -14,7 +14,7 @@
 // Resumo (colunas T:W): por par EOT Brisanet × EOT operadora.
 //   'PAR'       → soma o par e decide o sinal (VIVO, CLARO)
 //   'PAR_SINAL' → separa positivos e negativos dentro do par (TIM, QUERY ... GROUP BY)
-//   'LAC'       → saldo por CN, ICMS "por dentro" pela UF do CN (CLARO, arquivo da Claro; ver BK_calcularPorLac)
+//   'LAC'       → saldo por CN sobre o valor total das linhas do DETRAF (CLARO, arquivo da Claro; ver BK_calcularPorLac)
 // regra.relacionadaTrunca (TIM): linhas em que a operadora é credora seguem o método do arquivo da TIM
 //   (truncamento em cada etapa, BK_linhaRelacionadaTrunca), para L bater com o que a TIM cobra.
 // K (Bill & Keep Brisanet) = soma dos positivos; L (Relacionada) = soma dos negativos.
@@ -69,11 +69,13 @@ function BK_calcular(brisa, op, regra, params) {
     cn = String(cn || '').trim(); eB = String(eB || '').trim(); eO = String(eO || '').trim();
     if (!cn || !eB || !eO) return null;
     var k = [cn, eB, eO, BK_chaveTarifa(t)].join('|');
-    if (!chaves[k]) { chaves[k] = { cn: cn, eotBrisa: eB, eotOp: eO, tarifa: Number(t), f: 0, g: 0 }; ordem.push(k); }
+    if (!chaves[k]) { chaves[k] = { cn: cn, eotBrisa: eB, eotOp: eO, tarifa: Number(t), f: 0, g: 0, vf: [0, 0, 0, 0], vg: [0, 0, 0, 0] }; ordem.push(k); }
     return chaves[k];
   };
-  (brisa || []).forEach(function (r) { var c = addChave(r.cn, r.credora, r.devedora, r.tarifa); if (c) c.f += Number(r.minutos) || 0; });
-  (op || []).forEach(function (r) { var c = addChave(r.cn, r.devedora, r.credora, r.tarifa); if (c) c.g += Number(r.minutos) || 0; });
+  // vf / vg = [valor total, líquido, PIS/COFINS, ICMS] das linhas do DETRAF (só a regra por LAC usa)
+  var somaV = function (v, r) { v[0] += Number(r.bruto) || 0; v[1] += Number(r.liquido) || 0; v[2] += Number(r.pisCofins) || 0; v[3] += Number(r.icms) || 0; };
+  (brisa || []).forEach(function (r) { var c = addChave(r.cn, r.credora, r.devedora, r.tarifa); if (c) { c.f += Number(r.minutos) || 0; somaV(c.vf, r); } });
+  (op || []).forEach(function (r) { var c = addChave(r.cn, r.devedora, r.credora, r.tarifa); if (c) { c.g += Number(r.minutos) || 0; somaV(c.vg, r); } });
 
   if (regra.agrupar === 'LAC') return BK_calcularPorLac(ordem.map(function (k) { return chaves[k]; }), regra, params);
   var semAliquota = {};
@@ -109,13 +111,15 @@ function BK_calcular(brisa, op, regra, params) {
 }
 
 // ---- Regra por LAC (CLARO) ------------------------------------------------------
-// Método do arquivo "Desbalanceamento Brisanet SMP x Claro AAAAMM" (aba billKeep), conferido em 202611:
-//   saldo por LAC (CN), juntando todos os pares de EOT; minutos balanceados = (brisanet − operadora) / 2;
-//   líquido = minutos × tarifa; total = líquido / (1 − PIS/COFINS − ICMS) ("por dentro"), arredondado em 2 casas;
-//   ICMS só nos LACs em que a operadora recebe, pela UF do CN (alíquota da aba ICMS_BK por UF);
-//   UFs isentas = UFs das EOTs em regra.icmsIsentas (J71 RN, J72 CE). LAC positivo → K, negativo → L.
+// Método do arquivo "Desbalanceamento Brisanet SMP x Claro AAAAMM" (aba billKeep), conferido em 202611
+// (os 15 LACs batem no centavo: K 4.259,58 / L −2.293,01):
+//   por LAC (CN), juntando todos os pares de EOT: M = minutos do lado com MAIS minutos, m = do outro lado;
+//   valor = valor total (bruto) das linhas do DETRAF desse lado no LAC × (1 − fator × (M + m) / M),
+//   arredondado em 2 casas por LAC. Com fator 0,5: valor total × (M − m) / (2 × M).
+//   O valor total já traz PIS/COFINS e ICMS como cada operadora cobrou linha a linha no DETRAF,
+//   então não há alíquota de ICMS a aplicar aqui. Brisanet com mais minutos → K; operadora → L.
 
-/** UF do código de área (DDD). */
+/** UF do código de área (DDD). Só para o rótulo da linha. */
 var BK_DDD_UF = { 11: 'SP', 12: 'SP', 13: 'SP', 14: 'SP', 15: 'SP', 16: 'SP', 17: 'SP', 18: 'SP', 19: 'SP', 21: 'RJ', 22: 'RJ', 24: 'RJ', 27: 'ES', 28: 'ES',
   31: 'MG', 32: 'MG', 33: 'MG', 34: 'MG', 35: 'MG', 37: 'MG', 38: 'MG', 41: 'PR', 42: 'PR', 43: 'PR', 44: 'PR', 45: 'PR', 46: 'PR', 47: 'SC', 48: 'SC', 49: 'SC',
   51: 'RS', 53: 'RS', 54: 'RS', 55: 'RS', 61: 'DF', 62: 'GO', 64: 'GO', 63: 'TO', 65: 'MT', 66: 'MT', 67: 'MS', 68: 'AC', 69: 'RO', 71: 'BA', 73: 'BA', 74: 'BA',
@@ -123,28 +127,27 @@ var BK_DDD_UF = { 11: 'SP', 12: 'SP', 13: 'SP', 14: 'SP', 15: 'SP', 16: 'SP', 17
   92: 'AM', 97: 'AM', 95: 'RR', 96: 'AP', 98: 'MA', 99: 'MA' };
 function BK_ufDoCn(cn) { return BK_DDD_UF[parseInt(String(cn || '').replace(/\D/g, ''), 10)] || ''; }
 
-/** Resultado por LAC (ver comentário acima). linhasPar: linhas já somadas por CN+EOTs+tarifa (f, g). */
+/** Resultado por LAC (ver comentário acima). linhasPar: linhas já somadas por CN+EOTs+tarifa (f, g, vf, vg). */
 function BK_calcularPorLac(linhasPar, regra, params) {
-  var fator = Number(params.fator), pis = Number(params.pisCofins), aliqUF = params.aliquotasUF || {}, eotUF = params.eotUF || {};
-  var isentas = {}; (regra.icmsIsentas || []).forEach(function (e) { if (eotUF[e]) isentas[eotUF[e]] = true; });
-  var lacs = {}, ordem = [], semAliq = {};
+  var fator = Number(params.fator);
+  var lacs = {}, ordem = [], semValor = {};
   linhasPar.forEach(function (c) {
     var l = lacs[c.cn];
-    if (!l) { l = lacs[c.cn] = { cn: c.cn, f: 0, g: 0, n: 0, tarifas: {} }; ordem.push(c.cn); }
-    var h = c.f + c.g;
-    l.f += c.f; l.g += c.g; l.n += (h ? h * (c.f / h - fator) : 0) * c.tarifa; l.tarifas[c.tarifa] = true;
+    if (!l) { l = lacs[c.cn] = { cn: c.cn, f: 0, g: 0, vf: [0, 0, 0, 0], vg: [0, 0, 0, 0], tarifas: {} }; ordem.push(c.cn); }
+    l.f += c.f; l.g += c.g; l.tarifas[c.tarifa] = true;
+    for (var x = 0; x < 4; x++) { l.vf[x] += (c.vf || [])[x] || 0; l.vg[x] += (c.vg || [])[x] || 0; }
   });
   ordem.sort(function (a, b) { return Number(a) - Number(b); });
   var linhas = ordem.map(function (cn) {
-    var l = lacs[cn], h = l.f + l.g, uf = BK_ufDoCn(cn), a = 0;
-    if (l.n < 0 && regra.icms === 'CLARO' && !isentas[uf]) {
-      if (aliqUF.hasOwnProperty(uf)) a = Number(aliqUF[uf]); else semAliq[uf || 'CN ' + cn] = true;
-    }
-    var q = BK_round2(l.n / (1 - pis - a)), ts = Object.keys(l.tarifas);
+    var l = lacs[cn], h = l.f + l.g, uf = BK_ufDoCn(cn);
+    var brisaMaior = l.f > l.g, M = brisaMaior ? l.f : l.g, v = brisaMaior ? l.vf : l.vg, s = brisaMaior ? 1 : -1;
+    var prop = M > 0 && l.f !== l.g ? 1 - fator * h / M : 0;        // parte do valor do lado maior que vira desbalanceamento
+    if (prop && !v[0]) semValor['CN ' + cn] = true;                  // linhas sem valor total (detalhe antigo?) → avisa
+    var q = s * BK_round2(v[0] * prop), ts = Object.keys(l.tarifas);
     return { cn: cn, eotBrisa: 'CN ' + cn + (uf ? ' (' + uf + ')' : ''), eotOp: 'todas', tarifa: ts.length === 1 ? Number(ts[0]) : 0,
       minBrisa: Math.round(l.f * 10) / 10, minOp: Math.round(l.g * 10) / 10, minTotal: Math.round(h * 10) / 10,
       minBalanceados: h ? h * (l.f / h - fator) : 0, pctBrisa: h ? l.f / h * 100 : 0,
-      liquido: l.n, pisCofins: q * pis, icms: q * a, total: q, aliquotaIcms: a };
+      liquido: s * v[1] * prop, pisCofins: s * v[2] * prop, icms: s * v[3] * prop, total: q, valorLadoMaior: v[0] };
   });
   var resumo = linhas.map(function (x) {
     var rot = 'CN ' + x.cn;
@@ -153,7 +156,8 @@ function BK_calcularPorLac(linhasPar, regra, params) {
   });
   var k = 0, lv = 0;
   linhas.forEach(function (x) { if (x.total < 0) lv += x.total; else k += x.total; });
-  return { linhas: linhas, resumo: resumo, k: BK_round2(k), l: BK_round2(lv), total: BK_round2(k + lv), eotsSemAliquota: Object.keys(semAliq) };
+  return { linhas: linhas, resumo: resumo, k: BK_round2(k), l: BK_round2(lv), total: BK_round2(k + lv), eotsSemAliquota: [],
+           lacsSemValor: Object.keys(semValor) };
 }
 
 /** Holding (como em Calculo_holding) do par SMP × SMP de cada operadora com B&K. */
@@ -178,8 +182,10 @@ function BK_blocos(op) {
 
 /** Registro do parser (Parsers_registroDeColunas) → linha do B&K. */
 function BK_linhaDeRegistro(r) {
+  var d = r.detalhe || {};
   return { credora: Modelo_normalizarEot(r.eotBilhetagem), devedora: Modelo_normalizarEot(r.eotRelacionada),
-           cn: String((r.detalhe && r.detalhe.cn) || '').trim(), tarifa: Number(r.detalhe && r.detalhe.tarifa) || 0, minutos: Number(r.minutos) || 0 };
+           cn: String(d.cn || '').trim(), tarifa: Number(d.tarifa) || 0, minutos: Number(r.minutos) || 0,
+           bruto: (Number(r.valorCentavos) || 0) / 100, liquido: Number(d.liquido) || 0, pisCofins: Number(d.piscofins) || 0, icms: Number(d.icms) || 0 };
 }
 
 /**

@@ -325,7 +325,8 @@ t('B&K lado brisanet do arquivo: só EMISSAO SMP×SMP da operadora; arquivo repe
                 { nome: 'DETRAF_BRISANET_MOVEL_SME_VIVO_202611_1 (2).CSV', texto: csvBrisaVivo, hash: 'h1' }];
   const l = run('BK_ladoBrisaDeArquivos(arqsBK, "VIVO", mapaBK)');
   assert.strictEqual(l.linhas.length, 2); assert.strictEqual(l.totalCentavos, 166); assert.strictEqual(l.arquivos.length, 1);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(l.linhas[0])), { credora: 'J71', devedora: '454', cn: '85', tarifa: 0.01499, minutos: 100 });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(l.linhas[0])), { credora: 'J71', devedora: '454', cn: '85', tarifa: 0.01499, minutos: 100,
+    bruto: 1.5, liquido: 0, pisCofins: 0, icms: 0 });
   const o = run('BK_ladoBrisaDeArquivos(arqsBK, "TIM", mapaBK)');
   assert.strictEqual(o.linhas.length, 0); assert.ok(/nenhuma linha brisanet SMP → TIM/.test(o.erros[0]));
 });
@@ -346,27 +347,44 @@ t('B&K TIM: lado da relacionada pelo método do arquivo da TIM (truncamento) —
   assert.strictEqual(r.k, sem.k);                           // lado brisanet igual
 });
 
-t('B&K CLARO por LAC (arquivo da Claro 202611): saldo por CN, ICMS por dentro pela UF, CE/RN isentos', () => {
-  // minutos do arquivo "Desbalanceamento Brisanet SMP x Claro 202611" (interna = Claro, externa = brisanet)
-  const L = [['71', 2.2, 0], ['74', 420.1, 476.4], ['75', 4.2, 3230.1], ['79', 0, 1049.8], ['81', 70212.4, 547245.6], ['82', 41.2, 17878.3], ['83', 197360.7, 129400.3],
-    ['84', 218071.9, 127362.3], ['85', 328692.9, 377056.3], ['86', 21468.0, 16010.2], ['87', 43036.0, 29925.3], ['88', 192985.1, 126765.5], ['89', 16653.5, 114.9],
-    ['98', 598.1, 529.5], ['99', 3294.7, 0]];
-  // divide os minutos de cada LAC em dois pares de EOT, para provar que o saldo é por CN e não por par
+t('B&K CLARO por LAC (arquivo da Claro 202611): valor total do lado maior × (M − m) / 2M, bate os 15 LACs no centavo', () => {
+  // Somas por LAC do detalhe ATIVO 202611 (sistema TESTE, aba 202611): blocos "brisanet SMP - CLARO SMP" e "CLARO SMP - brisanet SMP".
+  // [cn, [min, valor total, líquido, PIS/COFINS, ICMS] brisanet, [...] Claro]
+  const L = [
+    ['71', [0, 0, 0, 0, 0], [2.2, 0.04, 0.03, 0.0, 0.01]],
+    ['74', [476.4, 7.43, 7.13, 0.3, 0.0], [420.1, 8.31, 6.3, 0.3, 1.7]],
+    ['75', [3230.1, 50.27, 48.38, 1.89, 0.0], [4.2, 0.07, 0.06, 0.0, 0.01]],
+    ['79', [1049.8, 16.39, 15.75, 0.64, 0.0], [0, 0, 0, 0, 0]],
+    ['81', [547245.6, 8514.03, 8203.08, 310.95, 0.0], [70212.4, 1387.58, 1052.48, 50.66, 284.45]],
+    ['82', [17878.3, 278.24, 268.07, 10.17, 0.0], [41.2, 0.81, 0.61, 0.03, 0.17]],
+    ['83', [129400.3, 2013.16, 1939.71, 73.45, 0.0], [197360.7, 3979.05, 2958.42, 145.25, 875.41]],
+    ['84', [127362.3, 1981.52, 1909.09, 72.43, 0.0], [218071.9, 3392.71, 3268.89, 123.82, 0.0]],
+    ['85', [377056.3, 5866.16, 5652.1, 214.06, 0.0], [328692.9, 5113.76, 4927.12, 186.64, 0.0]],
+    ['86', [16010.2, 249.02, 239.97, 9.05, 0.0], [21468.0, 435.76, 321.81, 15.91, 98.04]],
+    ['87', [29925.3, 465.56, 448.53, 17.03, 0.0], [43036.0, 850.54, 645.13, 31.05, 174.36]],
+    ['88', [126765.5, 1972.21, 1900.23, 71.98, 0.0], [192985.1, 3002.43, 2892.85, 109.58, 0.0]],
+    ['89', [114.9, 1.86, 1.77, 0.09, 0.0], [16653.5, 338.02, 249.63, 12.33, 76.05]],
+    ['98', [529.5, 8.26, 7.95, 0.31, 0.0], [598.1, 12.22, 8.97, 0.45, 2.8]],
+    ['99', [0, 0, 0, 0, 0], [3294.7, 67.34, 49.4, 2.46, 15.49]]
+  ];
+  // divide cada LAC em dois pares de EOT, para provar que o saldo é por CN e não por par
   ctx.cB = []; ctx.cO = [];
-  L.forEach(([cn, claro, bri]) => {
-    ctx.cB.push({ credora: 'J72', devedora: '28', cn, tarifa: 0.01499, minutos: bri * 0.7 }, { credora: 'J73', devedora: '24', cn, tarifa: 0.01499, minutos: bri * 0.3 });
-    ctx.cO.push({ credora: '28', devedora: 'J72', cn, tarifa: 0.01499, minutos: claro * 0.2 }, { credora: '24', devedora: 'J73', cn, tarifa: 0.01499, minutos: claro * 0.8 });
+  const parte = (v, f) => ({ minutos: v[0] * f, bruto: v[1] * f, liquido: v[2] * f, pisCofins: v[3] * f, icms: v[4] * f });
+  L.forEach(([cn, b, c]) => {
+    ctx.cB.push(Object.assign({ credora: 'J72', devedora: '28', cn, tarifa: 0.01499 }, parte(b, 0.7)), Object.assign({ credora: 'J73', devedora: '24', cn, tarifa: 0.01499 }, parte(b, 0.3)));
+    ctx.cO.push(Object.assign({ credora: '28', devedora: 'J72', cn, tarifa: 0.01499 }, parte(c, 0.2)), Object.assign({ credora: '24', devedora: 'J73', cn, tarifa: 0.01499 }, parte(c, 0.8)));
   });
-  ctx.cP = { fator: 0.5, pisCofins: 0.0365, aliquotas: {}, aliquotasUF: { PB: 0.22, PE: 0.205, PI: 0.225, MA: 0.23, CE: 0.20, RN: 0.20, BA: 0.205, SE: 0.19, AL: 0.215 },
-    eotUF: { J71: 'RN', J72: 'CE' } };
+  ctx.cP = { fator: 0.5, pisCofins: 0.0365, aliquotas: {} };
   const r = run('BK_calcular(cB, cO, { agrupar: "LAC", icms: "CLARO", icmsIsentas: ["J71", "J72"] }, cP)');
   const porCn = Object.fromEntries(Array.from(r.linhas).map(x => [x.cn, x.total]));
-  // valores por LAC do arquivo da Claro (até 5 centavos: a Claro soma linhas internas arredondadas que o arquivo não mostra)
-  const claro = { 83: -685.09, 84: -705.62, 86: -55.39, 87: -129.56, 88: -515.12, 89: -167.84, 98: -0.70, 99: -33.67, 81: 3710.83, 85: 376.21 };
-  Object.entries(claro).forEach(([cn, v]) => assert.ok(Math.abs(porCn[cn] - v) <= 0.05, cn + ': ' + porCn[cn] + ' × ' + v));
-  assert.strictEqual(r.l, -2293.01);                                                        // igual ao arquivo da Claro
-  assert.strictEqual(r.k, 4259.48);                                                         // Claro: 4.259,58 (LACs 74/75/79/82 com 1 casa no arquivo)
+  // aba billKeep do arquivo da Claro (sinal da Claro invertido: + = brisanet recebe)
+  const claro = { 71: -0.02, 74: 0.44, 75: 25.10, 79: 8.20, 81: 3710.83, 82: 138.80, 83: -685.09, 84: -705.62, 85: 376.21, 86: -55.39, 87: -129.56,
+    88: -515.12, 89: -167.84, 98: -0.70, 99: -33.67 };
+  Object.entries(claro).forEach(([cn, v]) => assert.strictEqual(porCn[cn], v, 'CN ' + cn));
+  assert.strictEqual(r.k, 4259.58);                       // arquivo da Claro: 4.259,58
+  assert.strictEqual(r.l, -2293.01);                      // arquivo da Claro: −2.293,01
   assert.strictEqual(r.resumo.length, 15);
+  assert.strictEqual(r.lacsSemValor.length, 0);
 });
 
 console.log('\n' + ok + ' testes passaram');

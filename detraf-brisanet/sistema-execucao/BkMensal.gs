@@ -103,6 +103,8 @@ function BKM_plano(bks) {
       if (b.calc.eotsSemAliquota.length) p.avisos.push({ id: 'BK_SEM_ALIQUOTA:' + b.operadora, detalhe: null,
         mensagem: 'B&K ' + b.operadora + ': EOT(s) ' + b.calc.eotsSemAliquota.join(', ') + ' sem alíquota de ICMS na aba ' + Config_obter('ABA_ICMS_BK') +
           '. O ICMS dessas linhas foi calculado com alíquota 0, como faz a planilha.' });
+      if ((b.calc.lacsSemValor || []).length) p.avisos.push({ id: 'BK_SEM_VALOR:' + b.operadora, detalhe: null,
+        mensagem: 'B&K ' + b.operadora + ': ' + b.calc.lacsSemValor.join(', ') + ' sem valor total nas linhas do DETRAF. Esses LACs ficaram com R$ 0,00; confira antes de aceitar.' });
     }
     porOp[b.operadora] = p;
   });

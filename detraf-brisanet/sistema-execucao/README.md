@@ -57,6 +57,11 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
 
+## v0.13.4 — B&K CLARO exato (valor total do DETRAF)
+- A Claro não usa minutos × tarifa: por LAC (CN), o lado com mais minutos (M) é credor e o valor = Σ **valor total** das linhas do DETRAF desse lado no LAC × (M − m) / (2 × M), arredondado em 2 casas por LAC. O ICMS já vem embutido no valor total do DETRAF da Claro (a alíquota por UF deixa de ser usada).
+- Conferido com o arquivo da Claro 202611 (aba billKeep): os 15 LACs batem no centavo; K 4.259,58 / L −2.293,01 (v0.13.3 dava K 4.259,48).
+- Linhas do B&K passam a levar valor total, líquido, PIS/COFINS e ICMS (`Persist_linhaBK`, `BK_linhaDeRegistro`). LAC sem valor total → aviso `BK_SEM_VALOR`.
+
 ## v0.13.3 — B&K CLARO pela regra do arquivo da Claro
 - Arquivo "Desbalanceamento Brisanet SMP x Claro 202611" (aba billKeep): saldo **por LAC (CN)**, juntando todos os pares de EOT; total = líquido / (1 − 3,65% − ICMS), "por dentro"; ICMS só nos LACs em que a Claro recebe, pela UF do CN; CE/RN (UFs de J72/J71) isentos. LAC positivo → K, negativo → L.
 - Conferido com os minutos do arquivo: L 2.293,01 (igual); K 4.259,48 × 4.259,58 da Claro (a Claro arredonda linhas internas que o arquivo não mostra; LACs 74/75/79/82).

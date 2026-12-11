@@ -366,10 +366,12 @@ function Persist_estornarBK(periodo, op, motivo) {
   return antes;
 }
 
-/** Linha do detalhe/registro → linha do B&K. */
-function Persist_linhaBK(credora, devedora, cn, tarifa, minutos) {
+/** Linha do detalhe/registro → linha do B&K. v = [valor total, líquido, PIS/COFINS, ICMS] da linha (usado pela regra por LAC). */
+function Persist_linhaBK(credora, devedora, cn, tarifa, minutos, v) {
+  v = v || [];
   return { credora: Modelo_normalizarEot(credora), devedora: Modelo_normalizarEot(devedora), cn: String(cn || '').trim(),
-           tarifa: Modelo_numeroBR(tarifa) || 0, minutos: Modelo_numeroBR(minutos) || 0 };
+           tarifa: Modelo_numeroBR(tarifa) || 0, minutos: Modelo_numeroBR(minutos) || 0,
+           bruto: Modelo_numeroBR(v[0]) || 0, liquido: Modelo_numeroBR(v[1]) || 0, pisCofins: Modelo_numeroBR(v[2]) || 0, icms: Modelo_numeroBR(v[3]) || 0 };
 }
 
 /** Linhas ATIVAS do detalhe do período, por título de bloco (só os títulos pedidos). Uma leitura. */
@@ -380,7 +382,7 @@ function Persist_linhasDetalheBK(periodo, titulos) {
     return !aba || aba.getLastRow() < 2 ? [] : aba.getRange(2, 1, aba.getLastRow() - 1, DET_CAB.length).getValues();
   });
   vals.forEach(function (r) {
-    if (r[DET_COL.STATUS] === 'ATIVO' && quer[r[DET_COL.BLOCO]]) out[r[DET_COL.BLOCO]].push(Persist_linhaBK(r[0], r[1], r[15], r[10], r[9]));
+    if (r[DET_COL.STATUS] === 'ATIVO' && quer[r[DET_COL.BLOCO]]) out[r[DET_COL.BLOCO]].push(Persist_linhaBK(r[0], r[1], r[15], r[10], r[9], [r[14], r[11], r[12], r[13]]));
   });
   return out;
 }
@@ -412,26 +414,7 @@ function Persist_garantirAbaIcms() {
 
 /** Parâmetros do cálculo (fator, PIS/COFINS, alíquotas). */
 function Persist_paramsBK() {
-  var uf = Persist_aliquotasIcmsUF();
-  return { fator: Number(Config_obter('BK_FATOR')), pisCofins: Number(Config_obter('BK_PIS_COFINS')), aliquotas: Persist_aliquotasIcms(),
-           aliquotasUF: uf.aliquotasUF, eotUF: uf.eotUF };
-}
-
-/** Da mesma aba ICMS_BK (ou da semente): { aliquotasUF: {UF: a}, eotUF: {EOT: UF} }. Usado pela regra por LAC (CLARO). */
-function Persist_aliquotasIcmsUF() {
-  var aba = Persist_sistema().getSheetByName(Config_obter('ABA_ICMS_BK')), linhas;
-  if (aba && aba.getLastRow() > 1) linhas = aba.getRange(2, 1, aba.getLastRow() - 1, 3).getValues();
-  else linhas = JSON.parse(Config_obter('BK_ALIQUOTAS_PADRAO'));
-  var out = { aliquotasUF: {}, eotUF: {} };
-  linhas.forEach(function (r) {
-    var eot = Modelo_normalizarEot(r[0]), uf = String(r[1] || '').trim().toUpperCase();
-    if (!uf) return;
-    var a = typeof r[2] === 'number' ? r[2] : Modelo_numeroBR(String(r[2]).replace('%', ''));
-    if (a > 1) a = a / 100;
-    if (eot) out.eotUF[eot] = uf;
-    out.aliquotasUF[uf] = a;
-  });
-  return out;
+  return { fator: Number(Config_obter('BK_FATOR')), pisCofins: Number(Config_obter('BK_PIS_COFINS')), aliquotas: Persist_aliquotasIcms() };
 }
 
 /**

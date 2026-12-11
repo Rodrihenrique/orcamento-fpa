@@ -480,9 +480,9 @@ t('B&K 202611: lado VIVO aprovado + CSV brisanet no Drive → calcula, avisa se 
   assert.strictEqual(b.arquivosBrisa[0].hash.length, 64);
   // I = (120 − 40)/2 = 40 min × 0,01 = 0,40 → /0,9635 = 0,4152 → 0,42 (VIVO arredonda por linha)
   assert.strictEqual(b.calc.k, 0.42); assert.strictEqual(b.calc.l, 0);
-  // Mesmo valor que a conferência daria com o arquivo da brisanet no lote (Persist_linhaBK sobre os registros).
+  // Mesmo valor que a conferência daria com o arquivo da brisanet no lote (BK_linhaDeRegistro sobre os registros).
   ctx.regsB = run('Parsers_ler({ nome: "DETRAF_BRISANET_MOVEL_SME_VIVO_202611_1.CSV", texto: ' + JSON.stringify(texto) + ', hash: "x" }).registros');
-  const viaLote = run('BK_calcular(regsB.map(function (r) { return Persist_linhaBK(r.eotBilhetagem, r.eotRelacionada, r.detalhe.cn, r.detalhe.tarifa, r.minutos); }),' +
+  const viaLote = run('BK_calcular(regsB.map(BK_linhaDeRegistro),' +
     ' Persist_linhasDetalheBK("202611", [BK_blocos("VIVO").op])[BK_blocos("VIVO").op], Config_regrasBK().VIVO, Persist_paramsBK())');
   assert.strictEqual(viaLote.k, b.calc.k); assert.strictEqual(viaLote.l, b.calc.l);
 
