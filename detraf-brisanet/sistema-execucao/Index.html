@@ -1447,8 +1447,7 @@
         if (!r.ok) { $('autoStatus').textContent = 'Falha na busca: ' + r.erro; return; }
         autoDados = r; $('autoStatus').textContent = '';
         if (r.mesNovo) { desenharMesNovo(r.mesNovo); return; }
-        if (r.roaming && r.roaming.status === 'LER_EXCEL') { lerExcelRoaming(r); return; }
-        desenharAuto();
+        posBusca(r);
       })
       .withFailureHandler(function (e) { $('autoBuscar').disabled = false; $('autoStatus').textContent = 'Falha na busca: ' + e.message; })
       .api_autoBuscar(p);
@@ -1516,6 +1515,12 @@
     var rmR = autoDados.roaming;
     if (rmR) res.appendChild(badge(rmR.status === 'APROVAR' ? (rmR.avisos.length ? 'b-aviso' : 'b-ok') : rmR.status === 'ERRO' ? 'b-erro' : 'b-cinza',
       'Roaming: ' + (rmR.status === 'APROVAR' ? (rmR.etapa === 'FINAL' ? 'valor final' : 'estimativa') + (rmR.avisos.length ? ' com aviso' : '') : AUTO_ST[rmR.status] ? AUTO_ST[rmR.status][1].toLowerCase() : rmR.status)));
+    var crR = autoDados.contest;
+    if (crR) {
+      var nPr = crR.itens.filter(function (x) { return x.status === 'APROVAR' || x.status === 'ESCOLHER'; }).length, nJa = crR.itens.filter(function (x) { return x.status === 'JA_NO_SISTEMA'; }).length;
+      var nEr = crR.itens.filter(function (x) { return x.status === 'ERRO'; }).length + (crR.erro ? 1 : 0);
+      res.appendChild(badge(nEr ? 'b-erro' : nPr ? 'b-ok' : 'b-cinza', 'Contestações recebidas: ' + (crR.itens.length || crR.erro ? [nPr ? nPr + ' pronta(s)' : '', nJa ? nJa + ' já no sistema' : '', nEr ? nEr + ' com erro' : ''].filter(Boolean).join(', ') : 'nenhuma no e-mail')));
+    }
     // Faixa dos avisos comuns
     var nComuns = {}, arqComuns = 0;
     (autoDados.lotes || []).forEach(function (t) { var c = avisosComuns(t); if (c.length && t.status === 'AVISO') arqComuns++; c.forEach(function (a) { nComuns[a.id] = (nComuns[a.id] || 0) + 1; }); });
@@ -1569,7 +1574,8 @@
       tb.appendChild(tr); tb.appendChild(det);
     });
     if (autoDados.roaming) desenharRoamAuto(tb, autoDados.roaming);
-    if (!autoDados.linhas.length && !autoDados.roaming) tb.appendChild(linhaVazia(8, 'O Controle não tem linhas de ' + nomeMes(autoDados.periodo) + '.'));
+    if (autoDados.contest) desenharContestAuto(tb, autoDados.contest);
+    if (!autoDados.linhas.length && !autoDados.roaming && !(autoDados.contest && autoDados.contest.itens.length)) tb.appendChild(linhaVazia(8, 'O Controle não tem linhas de ' + nomeMes(autoDados.periodo) + '.'));
     $('autoRes').hidden = false; $('autoMsg').textContent = ''; $('autoFim').hidden = true; contarAuto();
   }
   // Linhas do mesmo arquivo andam juntas (um lote por arquivo).
@@ -1581,13 +1587,20 @@
   function marcadoAceite(i) { var c = document.querySelector('#autoLinhas input.auto-aceite[data-i="' + i + '"]'); return !!(c && c.checked); }
   /** { lotes: [{chave, total, hash, refs, aceito}], colunaI: [{linha, valor, aceito}], falta, total } */
   function marcadasAuto() {
-    var out = { lotes: [], colunaI: [], roaming: null, falta: 0, total: 0 }, vistos = {}, comunsOk = !!($('autoComunsOk') && $('autoComunsOk').checked);
+    var out = { lotes: [], colunaI: [], roaming: null, contest: [], falta: 0, total: 0 }, vistos = {}, comunsOk = !!($('autoComunsOk') && $('autoComunsOk').checked);
     var porChave = {}; ((autoDados && autoDados.lotes) || []).forEach(function (t) { porChave[t.chave] = t; });
     Array.prototype.forEach.call(document.querySelectorAll('#autoLinhas input.auto-sel'), function (c) {
       if (!c.checked || c.disabled) return;
       if (c.getAttribute('data-i') === 'roam') {
         var rm = autoDados.roaming, okR = !rm.avisos.length || marcadoAceite('roam'); if (!okR) out.falta++;
         out.roaming = { etapa: rm.etapa, ref: rm.ref, planilha: rm.planilha || null, hash: rm.hash, valor: rm.valor, aceito: okR }; return;
+      }
+      if (/^cr\d+$/.test(c.getAttribute('data-i'))) {
+        var k = c.getAttribute('data-i'), it = autoDados.contest.itens[Number(k.substring(2))];
+        var okC = !(it.avisos || []).length || marcadoAceite(k), sel = document.querySelector('#autoLinhas select.cr-ret[data-i="' + k + '"]');
+        var ret = it.retencaoDoEmail ? it.retencao : (sel ? sel.value : '');
+        if (!okC || !ret) out.falta++;
+        out.contest.push({ operadora: it.operadora, ref: it.ref, planilha: it.planilha, hash: it.hash, valor: it.valor, retencao: ret, aceito: okC }); return;
       }
       var i = Number(c.getAttribute('data-i')), l = autoDados.linhas[i];
       if (l.status === 'SO_COLUNA_I') {
@@ -1603,14 +1616,16 @@
     return out;
   }
   function contarAuto() {
-    var m = marcadasAuto(), n = m.lotes.length + m.colunaI.length + (m.roaming ? 1 : 0);
+    var m = marcadasAuto(), n = m.lotes.length + m.colunaI.length + (m.roaming ? 1 : 0) + m.contest.length;
     $('autoGravar').disabled = !n || m.falta > 0;
     var partes = [];
     if (m.lotes.length) partes.push(m.lotes.length + ' arquivo(s)');
     if (m.colunaI.length) partes.push(m.colunaI.length + ' só coluna I');
     var txtRm = m.roaming ? 'Roaming ' + fmt2(-m.roaming.valor) : '';
+    var somaCr = m.contest.reduce(function (s, x) { return s + Number(x.valor || 0); }, 0);
+    if (m.contest.length) txtRm = (txtRm ? txtRm + ' + ' : '') + m.contest.length + ' contestação(ões) recebida(s) ' + fmt2(-Math.round(somaCr * 100) / 100);
     $('autoGravar').lastChild.textContent = !n ? 'Aprovar' : 'Aprovar ' + (partes.length ? partes.join(' + ') + ' · ' + brl(m.total) + (txtRm ? ' + ' + txtRm : '') : txtRm);
-    $('autoMsg').textContent = m.falta ? 'Falta o "li e aceito" em ' + m.falta + ' item(ns) marcado(s).' : '';
+    $('autoMsg').textContent = m.falta ? 'Falta o "li e aceito" (ou a retenção) em ' + m.falta + ' item(ns) marcado(s).' : '';
   }
   function mostrarFim(periodo, gravadas, puladas, total, bkPendentes) {
     var box = $('autoFim'); box.textContent = '';
@@ -1624,7 +1639,7 @@
     box.className = puladas.length && !gravadas.length ? 'res-ok res-av' : 'res-ok';
     box.hidden = false;
   }
-  function aprovarAuto(lotes, colunaI, antes, roaming) {
+  function aprovarAuto(lotes, colunaI, antes, roaming, contest) {
     $('autoGravar').disabled = true; $('autoMsg').textContent = 'Aprovando… cada arquivo é conferido de novo antes de gravar.';
     google.script.run
       .withSuccessHandler(function (r) {
@@ -1643,14 +1658,14 @@
         mostrarFim(periodo, acc.gravadas, acc.puladas, acc.total, acc.bk);
       })
       .withFailureHandler(function (e) { $('autoMsg').textContent = 'Falha: ' + e.message; contarAuto(); })
-      .api_autoAprovar(autoDados.periodo, lotes, colunaI, roaming || null);
+      .api_autoAprovar(autoDados.periodo, lotes, colunaI, roaming || null, contest || []);
   }
   var autoContinuar = null;
   $('autoGravar').addEventListener('click', function () {
     if (autoContinuar) { aprovarAuto(autoContinuar.lotes, [], autoContinuar); return; }
     var m = marcadasAuto();
-    if ((!m.lotes.length && !m.colunaI.length && !m.roaming) || m.falta) return;
-    aprovarAuto(m.lotes, m.colunaI, null, m.roaming);
+    if ((!m.lotes.length && !m.colunaI.length && !m.roaming && !m.contest.length) || m.falta) return;
+    aprovarAuto(m.lotes, m.colunaI, null, m.roaming, m.contest);
   });
 
   // ======================= Painel (histórico da aba Controle) =======================
@@ -2828,17 +2843,96 @@
     });
     return { abas: abas };
   }
-  function lerExcelRoaming(r) {
+  function lerExcelRoaming(r, fim) {
+    fim = fim || desenharAuto;
     var rm = r.roaming, base = { periodo: rm.periodo, linha: rm.linha, atual: rm.atual, vigente: rm.vigente, email: rm.email, ref: rm.ref }, pl;
-    try { pl = rmLerExcel(rm.lerExcel); } catch (x) { r.roaming = Object.assign(base, { status: 'ERRO', etapa: 'FINAL', erros: ['Não consegui abrir o Excel: ' + x.message], avisos: [] }); desenharAuto(); return; }
+    try { pl = rmLerExcel(rm.lerExcel); } catch (x) { r.roaming = Object.assign(base, { status: 'ERRO', etapa: 'FINAL', erros: ['Não consegui abrir o Excel: ' + x.message], avisos: [] }); fim(); return; }
     $('autoStatus').textContent = 'Conferindo a declaração de Roaming da TIM…';
     google.script.run.withSuccessHandler(function (x) {
       $('autoStatus').textContent = '';
       r.roaming = x.ok ? Object.assign(x.roaming, { planilha: pl }) : Object.assign(base, { status: 'ERRO', etapa: 'FINAL', erros: [x.erro], avisos: [] });
-      desenharAuto();
+      fim();
     }).withFailureHandler(function (e) {
-      $('autoStatus').textContent = ''; r.roaming = Object.assign(base, { status: 'ERRO', etapa: 'FINAL', erros: [e.message], avisos: [] }); desenharAuto();
+      $('autoStatus').textContent = ''; r.roaming = Object.assign(base, { status: 'ERRO', etapa: 'FINAL', erros: [e.message], avisos: [] }); fim();
     }).api_autoRoaming(r.periodo, { ref: rm.ref, planilha: pl, base: base });
+  }
+  // ======================= Contestações recebidas na busca do e-mail (v0.14.0, esboço v24) =======================
+  // Depois da busca: lê o Excel do Roaming (se houver) e os xlsx das contestações (SheetJS), confere no servidor e desenha.
+  function posBusca(r) {
+    var passo2 = function () { lerContestRecebidas(r, desenharAuto); };
+    if (r.roaming && r.roaming.status === 'LER_EXCEL') lerExcelRoaming(r, passo2); else passo2();
+  }
+  var CR_ABAS = { TIM: ['FORMULARIO'], SURF: ['CONTESTACAO', 'EXPECTATIVA'] };
+  function crNorm(t) { return String(t || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
+  function lerContestRecebidas(r, fim) {
+    var c = r.contest;
+    if (!c || !c.itens.length) { fim(); return; }
+    var itens = c.itens.map(function (x) {
+      var pl = null;
+      try { pl = rmLerExcel(x.lerExcel); } catch (e) { return { operadora: x.operadora, ref: x.ref, status: 'ERRO', erros: ['Não consegui abrir o Excel: ' + e.message], avisos: [], email: x.email }; }
+      var so = { abas: {} };   // só as abas que o servidor usa
+      Object.keys(pl.abas).forEach(function (n) { if ((CR_ABAS[x.operadora] || []).some(function (p) { return crNorm(n).indexOf(p) === 0; })) so.abas[n] = pl.abas[n]; });
+      return { operadora: x.operadora, ref: x.ref, planilha: so, email: x.email };
+    });
+    var ler = itens.filter(function (x) { return x.planilha; });
+    if (!ler.length) { c.itens = itens; fim(); return; }
+    $('autoStatus').textContent = 'Conferindo ' + ler.length + ' contestação(ões) recebida(s)…';
+    google.script.run.withSuccessHandler(function (x) {
+      $('autoStatus').textContent = '';
+      if (!x.ok) { c.erro = 'Contestações recebidas: ' + x.erro; c.itens = []; fim(); return; }
+      var k = 0;
+      c.itens = itens.map(function (it) { if (!it.planilha) return it; var t = x.itens[k++]; t.planilha = it.planilha; return t; });
+      fim();
+    }).withFailureHandler(function (e) {
+      $('autoStatus').textContent = ''; c.erro = 'Contestações recebidas: ' + e.message; c.itens = []; fim();
+    }).api_autoContestRecebidas(r.periodo, ler.map(function (x) { return { operadora: x.operadora, ref: x.ref, planilha: x.planilha }; }));
+  }
+  function desenharContestAuto(tb, c) {
+    tb.appendChild(el('tr', {}, [el('td', { colspan: '8', style: 'padding:10px 20px 6px;font-weight:600;color:var(--titulo)', text: 'Contestações recebidas · coluna O (valor) e P (retenção)' })]));
+    if (c.erro) tb.appendChild(el('tr', {}, [el('td', { colspan: '8', class: 'lin-er', style: 'padding:4px 20px', text: '✕ ' + c.erro })]));
+    if (!c.itens.length && !c.erro) tb.appendChild(el('tr', {}, [el('td', { colspan: '8', class: 'muted', style: 'font-size:12px;padding:4px 20px', title: c.consulta || '',
+      text: 'Nenhum e-mail de contestação da TIM ou da SURF para ' + nomeMes(c.periodo) + ' no Gmail de ' + (c.conta || 'quem está usando') + '.' })]));
+    c.itens.forEach(function (it, i) {
+      var k = 'cr' + i, marcavel = it.status === 'APROVAR' || it.status === 'ESCOLHER', av = it.avisos || [], er = it.erros || [];
+      var cb = el('input', { type: 'checkbox', class: 'auto-sel', 'data-i': k, 'aria-label': 'Aprovar contestação ' + (it.protocolo || '') });
+      cb.checked = marcavel; cb.disabled = !marcavel; cb.addEventListener('change', contarAuto);
+      var conf = el('td', { class: 'conf' });
+      if (it.status === 'ERRO') conf.appendChild(el('span', { class: 'lin-er', title: er.join(' | '), text: '✕ ' + (er[0] || 'Erro') }));
+      else if (marcavel && av.length) conf.appendChild(el('span', { class: 'lin-av', title: av.map(function (a) { return a.mensagem; }).join(' | '), text: '! ' + av[0].mensagem }));
+      else if (it.status === 'ESCOLHER') conf.appendChild(el('span', { class: 'lin-av', text: '! o e-mail não diz a retenção: escolha no detalhe' }));
+      else if (marcavel) conf.appendChild(el('span', { class: 'lin-ok', text: '✓ conferido' }));
+      else conf.appendChild(el('span', { class: 'muted', title: it.motivo || '', text: it.motivo || '—' }));
+      if (marcavel && av.length) {
+        var ac = el('input', { type: 'checkbox', class: 'auto-aceite', 'data-i': k });
+        ac.addEventListener('click', function (e) { e.stopPropagation(); }); ac.addEventListener('change', contarAuto);
+        conf.appendChild(el('label', { class: 'aceite-mini', title: 'Li e aceito' }, [ac, 'aceito']));
+      }
+      var st = it.status === 'ESCOLHER' ? 'AVISO' : it.status === 'APROVAR' && av.length ? 'AVISO' : it.status, stv = AUTO_ST[st] || ['b-cinza', st];
+      var tipo = it.tipoBrisa ? tagTipo(it.tipoBrisa + ' → ' + it.tipoParceiro) : document.createTextNode('');
+      var tr = el('tr', { class: 'lin' + (it.status === 'ERRO' ? ' bloq' : '') }, [el('td', { class: 'c' }, [cb]), el('td', { class: 'muted', text: it.linha ? String(it.linha) : '' }),
+        el('td', {}, [el('b', { text: it.operadora }), ' ', tipo, ' ', el('span', { class: 'muted', style: 'font-size:12px', text: (it.tipoServico || '') + (it.protocolo ? ' · ' + it.protocolo : '') })]),
+        el('td', { class: 'num' + (it.atual ? '' : ' muted'), text: it.atual === null || it.atual === undefined ? '—' : fmt2(it.atual) }),
+        it.valor ? el('td', { class: 'num', style: 'font-weight:700', text: fmt2(-it.valor) }) : el('td', { class: 'num muted', text: '—' }), conf,
+        el('td', {}, [badge(stv[0], stv[1])]), setaTd()]);
+      var dl = el('dl', {}), item = function (a, v) { dl.appendChild(el('dt', { text: a })); var dd = el('dd', {}); if (typeof v === 'string') dd.textContent = v; else dd.appendChild(v); dl.appendChild(dd); return dd; };
+      if (it.email) item('E-mail', '"' + it.email.assunto + '" de ' + it.email.data + ' · ' + it.ref.nome + (it.ref.interno ? ' (' + it.ref.interno + ')' : ''));
+      if (it.conferencia) item('Conferência', it.conferencia);
+      if (it.retencaoDoEmail) item('Retenção', it.retencao + ' (corpo do e-mail)');
+      else if (marcavel) {
+        var sel = el('select', { class: 'cr-ret', 'data-i': k }, [el('option', { value: '', text: 'escolha…' }), el('option', { value: 'Não', text: 'Não' }), el('option', { value: 'Sim', text: 'Sim' })]);
+        sel.addEventListener('click', function (e) { e.stopPropagation(); }); sel.addEventListener('change', contarAuto);
+        item('Retenção', el('span', {}, [sel, el('span', { class: 'muted', text: ' o e-mail não diz; a prévia abaixo supõe "Não"' })]));
+      }
+      if (er.length) item('Erro', er.join(' | '));
+      if (av.length) item('Avisos', av.map(function (a) { return a.mensagem; }).join(' | '));
+      if (marcavel) item('Vai gravar', (it.grava || []).join(' · '));
+      if (marcavel && it.encontro && it.encontro.depois && it.encontro.depois.length) item('Encontro de contas', it.encontro.depois.map(function (g, j) {
+        var a = (it.encontro.antes || [])[j]; return g.chave + ': ' + (a ? fmt2(a.r) + ' → ' : '') + fmt2(g.r); }).join(' · ') + (it.retencao === 'Não' ? ' (sem retenção não muda o encontro; fica só o alerta)' : ''));
+      if (!marcavel && it.motivo) item('Situação', it.motivo);
+      var det = el('tr', { class: 'det-l', hidden: 'hidden' }, [el('td', { colspan: '8' }, [dl])]);
+      tr.addEventListener('click', function (e) { if (e.target.tagName === 'INPUT' || e.target.tagName === 'LABEL' || e.target.tagName === 'SELECT') return; det.hidden = !det.hidden; tr.classList.toggle('aberto', !det.hidden); });
+      tb.appendChild(tr); tb.appendChild(det);
+    });
   }
   var ETAPA_RM = { ESTIMADO: ['b-aviso', 'estimativa'], FINAL: ['b-ok', 'final'], MANUAL: ['b-azul', 'manual'] };
   function rmBadge(e) { var x = ETAPA_RM[e]; return x ? badge(x[0], x[1]) : document.createTextNode(''); }

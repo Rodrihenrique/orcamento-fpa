@@ -1,0 +1,140 @@
+// Testes de ContestRecebida.gs (contestações recebidas pela busca no e-mail) sem Apps Script. Uso: node tests/contestRecebida.cjs
+// Planilhas no formato que o SheetJS devolve (header:1, a partir de A1; fórmula sem valor salvo vira ''). Dados sintéticos,
+// no layout real dos arquivos de 11/2026 (formulário da TIM e planilha da SURF). Os valores reais (5.174,30 · 1.037,57 ·
+// 4.363,27 · 3.038,18) foram conferidos fora do repositório com os arquivos que o Rodrigo mandou.
+const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
+const ctx = vm.createContext({ console, PropertiesService: { getScriptProperties: () => ({ getProperty: () => null }) } });
+['Config.gs', 'Modelo.gs', 'Calculo.gs', 'Persistencia.gs', 'Controle.gs', 'Relatorios.gs', 'EncontroContas.gs', 'Contestacao.gs', 'Automacao.gs', 'ContestRecebida.gs'].forEach(f =>
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
+const run = c => vm.runInContext(c, ctx);
+let ok = 0; const t = (n, f) => { f(); ok++; console.log('ok  -', n); };
+
+// ---- planilhas ----
+const formTim = (carta, tipo, grupo, linhas) => {
+  const v = [['', '', 'FORMULÁRIO DE CONTESTAÇÃO DO DETRAF ', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+    ['', '', 'GRUPO CONTESTADO:', '', grupo, '', 'GRUPO CONTESTANTE:', '', 'TIM S.A.', '', 'CICLO:', '', '11/2026', '', '', ''],
+    ['', '', '', '', '', '', '', '', '', '', 'PERÍODO:', '', '11/2026', '', '', ''],
+    ['', '', 'CARTA REFERÊNCIA', '', carta, '', '', '', '', '', 'TIPO DE SERVIÇO', '', tipo, '', '', ''],
+    [' ', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+    ['', '', 'CICLO DE REFERÊNCIA', 'PERÍODO DA CHAMADA', 'EOT TIM', 'EOT CONTESTADA', 'REMUNERAÇÃO', 'CHAMADAS TIM', 'CHAMADAS RELACIONADA', 'DIFERENÇA CHAMADAS', 'MINUTOS TIM', 'MINUTOS RELACIONADA', 'DIFERENÇA MINUTOS', 'VALORES TIM', 'VALORES RELACIONADA', 'DIFERENÇA VALOR']];
+  let s = 0;
+  linhas.forEach(([eot, cont, dif]) => { s += dif; v.push(['', '', '11/2026', '11/2026', eot, cont, 'TU_RL', 1, 2, 1, 1, 2, 1, 1, 1 + dif, dif]); });
+  s = Math.round(s * 100) / 100;
+  v.push(['', '', 'Totais', '', '', '', '', 0, 0, 0, 0, 0, 0, 0, 0, s], [' '], ['', '', '', '', '', '', '', '', '', '', '', '', 'TOTAL CONTESTADO', '', '', s]);
+  return { abas: { 'FORMULÁRIO': v, EXPECTATIVA: [['Holding']] } };
+};
+ctx.TIM_A = formTim('CT-0001-WFMS-UNW-GGFC-2026_TIM_SA_Brisanet_CONTESTACAO_LOCAL_TU_RL_202611', 'LOCAL TU_RL', 'BRISANET', [['072', 'F79', 100.10], ['088', '536', 200.20]]);
+ctx.TIM_B = formTim('CT-0002-WFMS-UNW-GGFC-2026_TIM_SA_Brisanet_CONTESTACAO_LONGA_TU_RL_202611', 'LONGA TU_RL', 'BRISANET', [['401', '500', 50]]);
+ctx.TIM_X = formTim('CT-0003-WFMS-UNW-GGFC-2026_TIM_SA_Brisanet_CONTESTACAO_LOCAL_VU_M_202611', 'LOCAL VU_M', 'BRISANET SMP', [['401', 'J71', 10]]);
+const surf = (totalSalvo) => ({ abas: {
+  'Contestação': [['Contestação de Interconexão — Surf Telecom x Brisanet (SMP)'], ['Referência novembro/2026 — Detraf VU-M Brisanet Móvel'], [],
+    ['Área', '', 'Faturado Brisanet', '', '', 'Apuração Surf', '', '', 'Diferença (Brisanet − Surf)', '', '', 'Contestação', ''],
+    ['Credora', 'Devedora', 'Chamadas', 'Minutos', 'Valor', 'Chamadas', 'Minutos', 'Valor', 'Chamadas', 'Minutos', 'Valor', 'Valor reconhecido', 'Valor contestado'],
+    ['J71', 'A03', 0, 0, 0, '', '', '', '', '', '', '', ''],
+    ['J71', 'A58', 10, 20, 100.00, '', '', '', '', '', '', '', ''],    // expectativa 60,50 → contesta 39,50
+    ['J74', 'A55', 10, 20, 30.00, '', '', '', '', '', '', '', ''],     // expectativa 45,00 → 0
+    ['TOTAL', '', '', '', '', '', '', '', '', '', '', '', totalSalvo]],
+  Expectativa: [['CD_EOT_CREDORA', 'CD_EOT_DEVEDORA', 'DT_REF', 'DT_TRAFEGO', 'POI', 0, 'descritor', 'GRUPO_HORARIO', 'QT_CHAMADAS', 'QT_MINUTOS', 'VL_TARIFA', 'VL_LIQUIDO', 'VL_COFINS_PIS', 'VL_ICMS', 'VL_BRUTO', 'CN'],
+    ['J71', 'A03', '202611', '202611', 'x', 0, 'LSNV', 'N', 1, 1, 0.01499, 0.64, 0.03, 0.29, '', '84'],
+    ['J71', 'A58', '202611', '202610', 'x', 0, 'LSNV', 'N', 1, 1, 0.01499, 50.00, 0.50, 10.00, '', '11'],
+    ['J74', 'A55', '202611', '202611', 'x', 0, 'LSNV', 'N', 1, 1, 0.01499, 40.00, 1.00, 4.00, '', '81']] } });
+ctx.SURF = surf(''); ctx.SURF_SALVO_ERRADO = surf(99);
+
+const corpoTim = v => `<p>... relativo a Contesta&ccedil;&atilde;o Ciclo - Tráfego Inicial LOCAL TU_RL, referente ao ciclo 11/2026, no valor total de <b>R$ ${v} (cem reais), não serão retidos financeiramente no Encontro de Contas</b>.</p>`;
+const corpoSurf = (v, com, sem) => `<div>identificamos divergências que nos levam a apresentar a contestação de R$ ${v} (...) com retenção.</div>` +
+  `<table><tr><td>Valor Contestado</td><td></td><td>Valor com Retenção</td><td></td><td>Valor sem Retenção</td><td></td></tr>` +
+  `<tr><td>R$ ${v}</td><td></td><td>R$ ${com}</td><td></td><td>R$ ${sem}</td><td></td></tr></table>`;
+
+t('assunto: TIM pelo ciclo; SURF pelo mês do envio (período + 1)', () => {
+  assert.strictEqual(run("CR_operadoraDoAssunto('CONTESTAÇÃO - TIM S.A E BRISANET - LOCAL TU_RL - CICLO [112026]', '202611')"), 'TIM');
+  assert.strictEqual(run("CR_operadoraDoAssunto('CONTESTAÇÃO - TIM S.A E BRISANET SMP - LONGA VU_M - CICLO [102026]', '202611')"), '');
+  assert.strictEqual(run("CR_operadoraDoAssunto('Contestação_Surf_DETRAF_SMP_BRISANET_122026', '202611')"), 'SURF');
+  assert.strictEqual(run("CR_operadoraDoAssunto('Contestação_Surf_DETRAF_SMP_BRISANET_122026', '202612')"), 'SURF');   // o arquivo diz o período (aí dá erro)
+  assert.strictEqual(run("CR_operadoraDoAssunto('DETRAF BRISANET - TIM SA_ITX novembro 2026', '202611')"), '');
+});
+t('TIM: protocolo da carta, ciclo, tipo de serviço, soma das EOTs = TOTAL CONTESTADO', () => {
+  const r = run('CR_lerTim(TIM_A.abas)');
+  assert.deepStrictEqual([r.protocolo, r.periodo, r.tipoServico, r.contestado, r.linhas.length, r.somaLinhas, r.total, r.erros.length],
+    ['CT-0001-WFMS-UNW-GGFC-2026', '202611', 'LOCAL TU_RL', 'BRISANET', 2, 300.3, 300.3, 0]);
+  ctx.ERR = JSON.parse(JSON.stringify(ctx.TIM_A)); ctx.ERR.abas['FORMULÁRIO'][6][15] = 100.11;
+  assert.ok(/diferente do TOTAL CONTESTADO/.test(run('CR_lerTim(ERR.abas).erros.join()')));
+  assert.ok(/FORMULÁRIO/.test(run('CR_lerTim({}).erros.join()')));
+});
+t('SURF: recalcula sem valor salvo (MAX(0, brisanet − expectativa) por par) e confere com o salvo quando há', () => {
+  const r = run('CR_lerSurf(SURF.abas)');
+  assert.deepStrictEqual([r.protocolo, r.periodo, r.total, r.faturado, r.expectativa, r.totalArquivo, r.erros.length], ['SURF-202611-SMP', '202611', 39.5, 130, 106.46, null, 0]);
+  assert.ok(/diferente do recálculo/.test(run('CR_lerSurf(SURF_SALVO_ERRADO.abas).erros.join()')));
+});
+t('corpo: tabela com/sem retenção (SURF) e frase "não serão retidos" (TIM)', () => {
+  ctx.H = corpoSurf('3.038,18', '3.038,18', '0'); assert.deepStrictEqual(JSON.parse(run('JSON.stringify(CR_lerCorpo(H))')), { valor: 3038.18, com: 3038.18, sem: 0, retencao: 'Sim', fonte: 'tabela' });
+  ctx.H = corpoSurf('100,00', '0', '100,00'); assert.strictEqual(run('CR_lerCorpo(H).retencao'), 'Não');
+  ctx.H = corpoSurf('100,00', '60,00', '40,00'); assert.strictEqual(run('CR_lerCorpo(H).retencao'), 'MISTA');
+  ctx.H = corpoTim('4.363,27'); assert.deepStrictEqual(JSON.parse(run('JSON.stringify(CR_lerCorpo(H))')), { valor: 4363.27, com: null, sem: null, retencao: 'Não', fonte: 'frase' });
+  ctx.H = '<p>no valor total de R$ 10,00, serão retidos no Encontro de Contas</p>'; assert.strictEqual(run('CR_lerCorpo(H).retencao'), 'Sim');
+  ctx.H = '<p>segue anexo</p>'; assert.deepStrictEqual(JSON.parse(run('JSON.stringify(CR_lerCorpo(H))')), { valor: null, com: null, sem: null, retencao: '', fonte: '' });
+});
+
+// ---- conferência e gravação com Controle e Gmail simulados ----
+const linhaCtrl = (tb, op, tp, o, p) => ['BRISANET', tb, op, tp, '-', '', '202611', 'NOVEMBRO', 0, 0, 0, 0, 0, 'Não', o, p, '', '', '', ''];
+const controle = (o1 = 0) => ({ aba: {}, n: 3, v: [linhaCtrl('STFC', 'TIM', 'SMP/STFC', o1, 'Não'), linhaCtrl('SMP', 'TIM', 'STFC', 0, 'Não'), linhaCtrl('SMP', 'SURF', 'SMP', 0, 'Não')],
+  fMP: [['', '', '', ''], ['', '', '', ''], ['', '', '', '']] });
+const msgs = {
+  mA: { assunto: 'CONTESTAÇÃO - TIM S.A E BRISANET - LOCAL TU_RL - CICLO [112026]', corpo: corpoTim('300,30'), anexo: 'A.zip' },
+  mB: { assunto: 'CONTESTAÇÃO - TIM S.A E BRISANET - LONGA TU_RL - CICLO [112026]', corpo: corpoTim('50,00'), anexo: 'B.zip' },
+  mS: { assunto: 'Contestação_Surf_DETRAF_SMP_BRISANET_122026', corpo: corpoSurf('39,50', '39,50', '0'), anexo: 'S.xlsx' },
+  mX: { assunto: 'CONTESTAÇÃO - TIM S.A E BRISANET - LOCAL VU_M - CICLO [112026]', corpo: corpoTim('10,00'), anexo: 'X.zip' },
+  mD: { assunto: 'CONTESTAÇÃO - TIM S.A E BRISANET - LONGA TU_RL - CICLO [112026]', corpo: corpoTim('51,00'), anexo: 'D.zip' },
+  mN: { assunto: 'Contestação_Surf_DETRAF_SMP_BRISANET_122026', corpo: '<p>segue</p>', anexo: 'N.xlsx' }
+};
+let seq = 0;
+Object.assign(ctx, {
+  Utilities: { formatDate: (d, tz, f) => f === 'dd/MM/yyyy' ? '10/12/2026' : f === 'yyyyMMddHHmmss' ? '20261211' + String(++seq).padStart(6, '0') : '10/12/2026 15:19',
+    base64Encode: () => 'b64' },
+  Entrada_hash: b => 'hash-' + b,
+  GmailApp: { getMessageById: id => ({ getSubject: () => msgs[id].assunto, getBody: () => msgs[id].corpo, getDate: () => new Date(2026, 11, 10),
+    getAttachments: () => [{ getName: () => msgs[id].anexo, copyBlob: () => ({ nome: msgs[id].anexo, getBytes: () => msgs[id].anexo }) }] }) }
+});
+const item = (op, id, planilha, retencao) => ({ operadora: op, ref: { msgId: id, nome: msgs[id].anexo, interno: '' }, planilha, retencao });
+const analisar = (itens, o1, lista) => { ctx.ITENS = itens; ctx.D = controle(o1); ctx.L = { aba: null, dados: [], lista: lista || [] }; return JSON.parse(JSON.stringify(run("CR_analisar('202611', ITENS, D, L, {})").map(CR_x => CR_x))); };
+
+t('prévia: duas CT na mesma linha somam em O; SURF com retenção Sim; nada grava', () => {
+  const r = analisar([item('TIM', 'mA', ctx.TIM_A), item('TIM', 'mB', ctx.TIM_B), item('SURF', 'mS', ctx.SURF)]);
+  assert.deepStrictEqual(r.map(x => [x.status, x.linha, x.atual, x.novo, x.retencao, x.retencaoDoEmail]),
+    [['APROVAR', 3, 0, -300.3, 'Não', true], ['APROVAR', 3, -300.3, -350.3, 'Não', true], ['APROVAR', 5, 0, -39.5, 'Sim', true]]);
+  assert.ok(/O3 = -350,30/.test(r[1].grava.join()), r[1].grava.join());
+  assert.ok(/Originais\/SURF\/Contestação\/202611/.test(r[2].grava.join()));
+  assert.ok(r.every(x => x.avisos.length === 0), JSON.stringify(r.map(x => x.avisos)));
+});
+t('idempotência: protocolo já cadastrado = Já no sistema; a outra CT da linha soma com a que já está', () => {
+  const ja = { id: 'CT-x', versao: 1, status: 'ATIVO', protocolo: 'CT-0001-WFMS-UNW-GGFC-2026', lado: 'RELACIONADA', operadora: 'TIM', tipoBrisa: 'STFC', tipoParceiro: 'SMP/STFC',
+    periodo: '202611', valor: 300.3, retencao: 'Não', situacao: 'EM ESPERA' };
+  const r = analisar([item('TIM', 'mA', ctx.TIM_A), item('TIM', 'mB', ctx.TIM_B)], -300.3, [ja]);
+  assert.deepStrictEqual(r.map(x => [x.status, x.novo === undefined ? null : x.novo]), [['JA_NO_SISTEMA', null], ['APROVAR', -350.3]]);
+});
+t('erros: valor do corpo ≠ arquivo; tipo de serviço sem linha; período errado', () => {
+  const r = analisar([item('TIM', 'mD', ctx.TIM_B), item('TIM', 'mX', ctx.TIM_X)]);
+  assert.strictEqual(r[0].status, 'ERRO'); assert.ok(/Corpo do e-mail diz R\$ 51,00/.test(r[0].erros.join()), r[0].erros.join());
+  assert.strictEqual(r[1].status, 'ERRO'); assert.ok(/LOCAL VU_M.*CR_LINHAS/.test(r[1].erros.join()), r[1].erros.join());
+  ctx.ITENS = [item('TIM', 'mA', ctx.TIM_A)]; ctx.D = controle(); ctx.L = { dados: [], lista: [] };
+  assert.ok(/não de 202612/.test(run("CR_analisar('202612', ITENS, D, L, {})[0].erros.join()")));
+});
+t('retenção fora do e-mail: fica para escolher; escolhida, vira Pronto', () => {
+  assert.deepStrictEqual(analisar([item('SURF', 'mN', ctx.SURF)]).map(x => [x.status, x.retencao]), [['ESCOLHER', '']]);
+  const r = analisar([item('SURF', 'mN', ctx.SURF, 'Sim')]);
+  assert.deepStrictEqual([r[0].status, r[0].retencao, r[0].avisos.length], ['APROVAR', 'Sim', 1]);   // aviso: valor não achado no corpo
+});
+t('aprovação: confere de novo; o que muda desde a prévia é pulado e não entra na soma da linha', () => {
+  const gravou = [];
+  Object.assign(ctx, { Contest_aplicar: (p) => { gravou.push([p.nova.protocolo, p.celulas.map(c => c.col + ':' + c.novo).join(',')]); return ['ok']; },
+    Persist_guardarOriginal: () => 'url', Log_registrar: () => {} });
+  ctx.D0 = controle(); ctx.L0 = { dados: [], lista: [] };
+  ctx.Contest_lerControle = () => ctx.D0; ctx.Contest_ler = () => ctx.L0;
+  ctx.MARC = [Object.assign(item('TIM', 'mA', ctx.TIM_A), { hash: 'outro', valor: 300.3, aceito: true }),
+    Object.assign(item('TIM', 'mB', ctx.TIM_B), { hash: 'hash-B.zip', valor: 50, aceito: true }),
+    Object.assign(item('SURF', 'mS', ctx.SURF), { hash: 'hash-S.xlsx', valor: 39.5, aceito: true })];
+  const r = run("CR_aprovarBusca('202611', MARC, 'rodrigo@x', {})");
+  assert.deepStrictEqual(gravou, [['CT-0002-WFMS-UNW-GGFC-2026', '15:-50,16:Não'], ['SURF-202611-SMP', '15:-39.5,16:Sim']]);
+  assert.strictEqual(r.gravadas.length, 2); assert.ok(/O3 = -50,00 · retenção Não/.test(r.gravadas[0]), r.gravadas[0]);
+  assert.deepStrictEqual(Array.from(r.puladas), ['TIM CT-0001-WFMS-UNW-GGFC-2026: o arquivo mudou desde a prévia. Busque de novo.']);
+});
+console.log('\n' + ok + ' testes ok');

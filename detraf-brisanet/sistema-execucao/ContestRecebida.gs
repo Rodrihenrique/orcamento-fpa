@@ -1,0 +1,417 @@
+// ==============================================================================
+// CONTESTAÇÕES RECEBIDAS pela busca no e-mail (v0.14.0, esboço v24).
+//
+// A operadora contesta o DETRAF da brisanet (lado RELACIONADA, colunas O = valor negativo e P = retenção do Controle).
+// Entram na mesma busca no e-mail da Nova conferência, como o Roaming, e gravam pelo cadastro de contestações
+// que já existe (Contestacao.gs: aba Contestacoes versionada + O/P do Controle). Nada grava sem o Aprovar.
+//
+// E-mails conhecidos (11/12/2026):
+//   TIM : "CONTESTAÇÃO - TIM S.A E BRISANET - LOCAL TU_RL - CICLO [112026]" (ciclo = período), ZIP com o xlsx do formulário
+//         (aba FORMULÁRIO: CARTA REFERÊNCIA, CICLO, TIPO DE SERVIÇO, linhas por EOT, TOTAL CONTESTADO) e a carta PDF.
+//         Corpo: "no valor total de R$ 4.363,27 (...), não serão retidos financeiramente no Encontro de Contas".
+//   SURF: "Contestação_Surf_DETRAF_SMP_BRISANET_122026" (mês do ENVIO = período + 1), xlsx com as abas Contestação,
+//         Expectativa e Detraf Brisanet. As fórmulas vêm SEM valor salvo: o sistema recalcula a conta da Surf
+//         (por par credora × devedora: MAX(0, Faturado Brisanet − soma da Expectativa Surf)).
+//         Corpo: tabela "Valor Contestado | Valor com Retenção | Valor sem Retenção".
+// Regras (Rodrigo, 11/12/2026): retenção vem do corpo do e-mail; valor do corpo tem que bater com o arquivo (senão erro);
+// situação inicial EM ESPERA; linha do Controle pelo tipo de serviço (CR_LINHAS no Config.gs).
+// O Excel é lido no navegador (SheetJS), como no upload e no Roaming: a prévia manda o xlsx para a tela, que devolve as abas.
+// ==============================================================================
+
+var CR_MESES = ['JANEIRO', 'FEVEREIRO', 'MARCO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
+
+// ---- Funções puras ----------------------------------------------------------------
+
+/** "202611" → "112026" (como vem no assunto). */
+function CR_mmaaaa(p) { p = String(p); return p.substring(4, 6) + p.substring(0, 4); }
+
+/** AAAAMM + n meses. */
+function CR_somarMes(p, n) {
+  var a = parseInt(String(p).substring(0, 4), 10), m = parseInt(String(p).substring(4, 6), 10) - 1 + n;
+  a += Math.floor(m / 12); m = ((m % 12) + 12) % 12 + 1;
+  return a + (m < 10 ? '0' : '') + m;
+}
+
+/** Texto sem acento, maiúsculo, sem espaço nem separador (mesma limpeza da busca dos DETRAF). */
+function CR_limpar(t) { return String(t === null || t === undefined ? '' : t).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[\s\-\/\_\.]/g, ''); }
+function CR_norm(t) { return String(t === null || t === undefined ? '' : t).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
+
+/** Operadora do assunto, se for e-mail de contestação recebida do período. 'TIM' | 'SURF' | ''. */
+function CR_operadoraDoAssunto(assunto, periodo) {
+  var a = CR_limpar(assunto);
+  if (a.indexOf('CONTESTACAO') === -1 || a.indexOf('BRISANET') === -1) return '';
+  if (a.indexOf('TIM') !== -1 && a.indexOf('CICLO') !== -1 && a.indexOf(CR_mmaaaa(periodo)) !== -1) return 'TIM';
+  // SURF: o assunto traz o mês do envio (período + 1); aceita também o próprio período. O período real vem do arquivo.
+  if (a.indexOf('SURF') !== -1 && a.indexOf('DETRAF') !== -1 &&
+      (a.indexOf(CR_mmaaaa(CR_somarMes(periodo, 1))) !== -1 || a.indexOf(CR_mmaaaa(periodo)) !== -1)) return 'SURF';
+  return '';
+}
+
+/** Número de célula ou texto ("R$ 3.038,18", "3038.18", 3038.18). NaN se não for número. */
+function CR_num(v) {
+  if (typeof v === 'number') return v;
+  var s = String(v === null || v === undefined ? '' : v).replace(/R\$/i, '').replace(/\s/g, '');
+  if (!s) return NaN;
+  if (s.indexOf(',') !== -1) s = s.replace(/\./g, '').replace(',', '.');
+  return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN;
+}
+function CR_cent(v) { var n = CR_num(v); return isNaN(n) ? NaN : Math.round(n * 100); }
+function CR_r2(c) { return Math.round(c) / 100; }
+/** 1234.5 → "1.234,50" (padrão das mensagens). */
+function CR_fmt(v) { var n = Number(v), p = Math.abs(n).toFixed(2).split('.'); return (n < 0 ? '-' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + p[1]; }
+
+/** Aba pelo início do nome normalizado ("FORMULARIO", "CONTESTACAO", "EXPECTATIVA"). */
+function CR_aba(abas, prefixo) {
+  var nomes = Object.keys(abas || {});
+  for (var i = 0; i < nomes.length; i++) if (CR_norm(nomes[i]).indexOf(prefixo) === 0) return abas[nomes[i]];
+  return null;
+}
+
+/** Primeiro valor não vazio à direita de uma célula com o rótulo (linha inteira). */
+function CR_aDireita(linhas, rotulo) {
+  for (var i = 0; i < linhas.length; i++) {
+    var r = linhas[i] || [];
+    for (var j = 0; j < r.length; j++) {
+      if (CR_norm(r[j]).replace(/:$/, '') !== rotulo) continue;
+      for (var k = j + 1; k < r.length; k++) if (String(r[k] === null || r[k] === undefined ? '' : r[k]).trim() !== '') return { valor: r[k], linha: i, col: k };
+    }
+  }
+  return null;
+}
+
+/** "11/2026" → "202611". */
+function CR_cicloParaPeriodo(c) { var m = String(c || '').match(/(\d{1,2})\s*\/\s*(\d{4})/); return m ? m[2] + ('0' + m[1]).slice(-2) : ''; }
+
+/**
+ * Formulário de contestação da TIM (aba FORMULÁRIO). abas = { nome: [[células]] } (SheetJS, a partir de A1).
+ * Devolve { protocolo, carta, periodo, tipoServico, contestado, linhas:[{eot, eotContestada, valor}], somaLinhas, total, erros }.
+ */
+function CR_lerTim(abas) {
+  var out = { operadora: 'TIM', protocolo: '', carta: '', periodo: '', tipoServico: '', contestado: '', linhas: [], somaLinhas: 0, total: null, erros: [] };
+  var f = CR_aba(abas, 'FORMULARIO');
+  if (!f) { out.erros.push('O xlsx da TIM não tem a aba FORMULÁRIO.'); return out; }
+  var carta = CR_aDireita(f, 'CARTA REFERENCIA'), ciclo = CR_aDireita(f, 'CICLO'), tipo = CR_aDireita(f, 'TIPO DE SERVICO');
+  var grupo = CR_aDireita(f, 'GRUPO CONTESTADO'), total = CR_aDireita(f, 'TOTAL CONTESTADO');
+  out.carta = carta ? String(carta.valor).trim() : '';
+  out.protocolo = out.carta.split('_')[0];
+  out.periodo = ciclo ? CR_cicloParaPeriodo(ciclo.valor) : '';
+  out.tipoServico = tipo ? CR_norm(tipo.valor) : '';
+  out.contestado = grupo ? CR_norm(grupo.valor) : '';
+  if (!out.protocolo) out.erros.push('FORMULÁRIO sem CARTA REFERÊNCIA (número da CT).');
+  if (!/^\d{6}$/.test(out.periodo)) out.erros.push('FORMULÁRIO sem CICLO no formato MM/AAAA.');
+  if (!out.tipoServico) out.erros.push('FORMULÁRIO sem TIPO DE SERVIÇO.');
+  // Linhas por EOT: cabeçalho com "DIFERENÇA VALOR"; dados até a linha "Totais".
+  var hdr = -1, cDif = -1, cEot = -1, cCont = -1;
+  for (var i = 0; i < f.length && hdr === -1; i++) (f[i] || []).forEach(function (x, j) {
+    var n = CR_norm(x);
+    if (n === 'DIFERENCA VALOR') { hdr = i; cDif = j; }
+    if (n.indexOf('EOT ') === 0 && n !== 'EOT CONTESTADA' && cEot === -1) cEot = j;
+    if (n === 'EOT CONTESTADA') cCont = j;
+  });
+  var soma = 0;
+  if (hdr === -1) out.erros.push('FORMULÁRIO sem a coluna DIFERENÇA VALOR.');
+  else for (var k = hdr + 1; k < f.length; k++) {
+    var r = f[k] || [], prim = (r.filter(function (x) { return String(x === null || x === undefined ? '' : x).trim() !== ''; })[0]);
+    if (prim === undefined) continue;
+    if (/^TOTAIS?$/.test(CR_norm(prim)) || /TOTAL CONTESTADO/.test(CR_norm(r.join(' ')))) break;
+    var c = CR_cent(r[cDif]);
+    if (isNaN(c)) { out.erros.push('FORMULÁRIO linha ' + (k + 1) + ': DIFERENÇA VALOR não é número (' + r[cDif] + ').'); continue; }
+    soma += c;
+    out.linhas.push({ eot: cEot === -1 ? '' : String(r[cEot]), eotContestada: cCont === -1 ? '' : String(r[cCont]), valor: CR_r2(c) });
+  }
+  out.somaLinhas = CR_r2(soma);
+  var t = total ? CR_cent(total.valor) : NaN;
+  if (isNaN(t)) out.erros.push('FORMULÁRIO sem TOTAL CONTESTADO.');
+  else {
+    out.total = CR_r2(t);
+    if (hdr !== -1 && Math.abs(t - soma) > 0) out.erros.push('Soma das EOTs (' + CR_fmt(out.somaLinhas) + ') diferente do TOTAL CONTESTADO (' + CR_fmt(out.total) + ').');
+  }
+  return out;
+}
+
+/**
+ * Planilha de contestação da SURF (abas Contestação e Expectativa). Recalcula: por par credora × devedora da aba Contestação,
+ * contestado = MAX(0, Faturado Brisanet (Valor) − Σ Expectativa (VL_LIQUIDO + VL_COFINS_PIS + VL_ICMS) do par).
+ * Devolve { protocolo, periodo, tipoServico, pares:[{credora, devedora, brisanet, surf, contestado}], total, totalArquivo, erros }.
+ */
+function CR_lerSurf(abas) {
+  var out = { operadora: 'SURF', protocolo: '', carta: '', periodo: '', tipoServico: 'SMP', pares: [], total: null, totalArquivo: null, faturado: 0, expectativa: 0, erros: [] };
+  var c = CR_aba(abas, 'CONTESTACAO'), e = CR_aba(abas, 'EXPECTATIVA');
+  if (!c || !e) { out.erros.push('O xlsx da SURF precisa das abas Contestação e Expectativa.'); return out; }
+  // Expectativa: cabeçalho na 1ª linha com nomes de coluna.
+  var he = (e[0] || []).map(CR_norm), ix = function (n) { return he.indexOf(n); };
+  var eC = ix('CD_EOT_CREDORA'), eD = ix('CD_EOT_DEVEDORA'), eRef = ix('DT_REF'), eL = ix('VL_LIQUIDO'), eP = ix('VL_COFINS_PIS'), eI = ix('VL_ICMS');
+  if ([eC, eD, eL, eP, eI].indexOf(-1) !== -1) { out.erros.push('Aba Expectativa sem as colunas CD_EOT_CREDORA, CD_EOT_DEVEDORA, VL_LIQUIDO, VL_COFINS_PIS e VL_ICMS.'); return out; }
+  var exp = {}, refs = {};
+  for (var i = 1; i < e.length; i++) {
+    var r = e[i] || [], k = CR_norm(r[eC]) + '|' + CR_norm(r[eD]);
+    if (!CR_norm(r[eC])) continue;
+    var v = [eL, eP, eI].reduce(function (s, j) { var x = CR_cent(r[j]); return s + (isNaN(x) ? 0 : x); }, 0);
+    exp[k] = (exp[k] || 0) + v;
+    if (eRef !== -1 && String(r[eRef]).trim()) refs[String(r[eRef]).trim().replace(/\.0+$/, '')] = 1;
+  }
+  // Período: DT_REF da Expectativa (único); senão o texto "Referência novembro/2026" da aba Contestação.
+  var rs = Object.keys(refs).filter(function (x) { return /^\d{6}$/.test(x); });
+  if (rs.length === 1) out.periodo = rs[0];
+  else {
+    var txt = CR_norm(c.map(function (l) { return (l || []).join(' '); }).join(' ')), m = txt.match(/REFERENCIA ([A-Z]+)\s*\/\s*(\d{4})/);
+    if (m && CR_MESES.indexOf(m[1]) !== -1) out.periodo = m[2] + ('0' + (CR_MESES.indexOf(m[1]) + 1)).slice(-2);
+  }
+  if (!/^\d{6}$/.test(out.periodo)) out.erros.push('Não achei o período na planilha da SURF (DT_REF da Expectativa ou "Referência mês/ano").');
+  // Contestação: linha de cabeçalho com Credora | Devedora | ... | Valor (1º = Faturado Brisanet) ... | Valor contestado.
+  var h = -1, cVal = -1, cCont = -1;
+  for (var a = 0; a < c.length && h === -1; a++) {
+    var hr = (c[a] || []).map(CR_norm);
+    if (hr[0] === 'CREDORA' && hr[1] === 'DEVEDORA') { h = a; cVal = hr.indexOf('VALOR'); cCont = hr.indexOf('VALOR CONTESTADO'); }
+  }
+  if (h === -1 || cVal === -1) { out.erros.push('Aba Contestação sem o cabeçalho Credora | Devedora | … | Valor.'); return out; }
+  var total = 0, fat = 0, ex = 0;
+  for (var b = h + 1; b < c.length; b++) {
+    var l = c[b] || [], cr = CR_norm(l[0]);
+    if (!cr) continue;
+    if (cr === 'TOTAL') { var ta = CR_cent(l[cCont]); if (cCont !== -1 && !isNaN(ta)) out.totalArquivo = CR_r2(ta); break; }
+    var br = CR_cent(l[cVal]);
+    if (isNaN(br)) { out.erros.push('Aba Contestação linha ' + (b + 1) + ': valor faturado brisanet não é número (' + l[cVal] + ').'); continue; }
+    var su = exp[cr + '|' + CR_norm(l[1])] || 0, ct = Math.max(0, br - su);
+    fat += br; ex += su; total += ct;
+    out.pares.push({ credora: cr, devedora: CR_norm(l[1]), brisanet: CR_r2(br), surf: CR_r2(su), contestado: CR_r2(ct) });
+  }
+  out.total = CR_r2(total); out.faturado = CR_r2(fat); out.expectativa = CR_r2(ex);
+  if (out.totalArquivo !== null && Math.abs(out.totalArquivo - out.total) >= 0.005)
+    out.erros.push('Total contestado salvo no arquivo (' + CR_fmt(out.totalArquivo) + ') diferente do recálculo (' + CR_fmt(out.total) + ').');
+  out.protocolo = 'SURF-' + out.periodo + '-' + out.tipoServico;   // a SURF não manda número: protocolo fixo por mês e tipo (não duplica)
+  return out;
+}
+
+/** HTML do e-mail → texto com quebras de linha e células separadas por TAB. */
+function CR_textoHtml(html) {
+  return String(html || '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<\/(td|th)>/gi, '\t').replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, '\n').replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&#(\d+);/g, function (m, n) { return String.fromCharCode(Number(n)); })
+    .replace(/&ccedil;/gi, 'ç').replace(/&atilde;/gi, 'ã').replace(/&otilde;/gi, 'õ').replace(/&aacute;/gi, 'á').replace(/&eacute;/gi, 'é')
+    .replace(/&iacute;/gi, 'í').replace(/&oacute;/gi, 'ó').replace(/&uacute;/gi, 'ú').replace(/&ecirc;/gi, 'ê').replace(/&ocirc;/gi, 'ô')
+    .replace(/[  ]+/g, ' ');
+}
+
+/**
+ * Valor e retenção do corpo do e-mail. Devolve { valor, com, sem, retencao: 'Sim'|'Não'|'MISTA'|'', fonte }.
+ *  - Tabela "Valor Contestado | Valor com Retenção | Valor sem Retenção" (SURF): valores na linha de baixo, mesma coluna.
+ *  - Frase da TIM: "no valor total de R$ X ..., não serão retidos" / "serão retidos".
+ *  - Frase da SURF: "contestação de R$ X (...) com retenção" / "sem retenção".
+ */
+function CR_lerCorpo(html) {
+  var txt = CR_textoHtml(html), out = { valor: null, com: null, sem: null, retencao: '', fonte: '' };
+  var linhas = txt.split('\n').map(function (l) { return l.split('\t').map(function (x) { return x.trim(); }); });
+  var dinheiro = function (s) { var m = String(s).match(/R\$\s*(-?[\d\.]*\d(,\d{1,2})?)/); return m ? CR_num(m[1]) : NaN; };
+  for (var i = 0; i < linhas.length; i++) {
+    var hdr = linhas[i].map(CR_norm), jV = hdr.indexOf('VALOR CONTESTADO'), jC = hdr.indexOf('VALOR COM RETENCAO'), jS = hdr.indexOf('VALOR SEM RETENCAO');
+    if (jV === -1 || (jC === -1 && jS === -1)) continue;
+    for (var k = i + 1; k < linhas.length; k++) {
+      if (!linhas[k].some(function (x) { return x !== ''; })) continue;
+      var v = dinheiro(linhas[k][jV] || ''), c = jC === -1 ? NaN : dinheiro(linhas[k][jC] || ''), s = jS === -1 ? NaN : dinheiro(linhas[k][jS] || '');
+      if (!isNaN(v)) out.valor = v; if (!isNaN(c)) out.com = c; if (!isNaN(s)) out.sem = s;
+      break;
+    }
+    if (out.valor !== null) { out.fonte = 'tabela'; break; }
+  }
+  var plano = txt.replace(/\s+/g, ' ');
+  if (out.valor === null) {
+    var mT = plano.match(/valor total de R\$\s*([\d\.]*\d,\d{2})/i) || plano.match(/contesta[çc][ãa]o (?:no valor )?de R\$\s*([\d\.]*\d,\d{2})/i);
+    if (mT) { out.valor = CR_num(mT[1]); out.fonte = 'frase'; }
+  }
+  if (out.com !== null || out.sem !== null) {
+    var com = out.com || 0, sem = out.sem || 0;
+    out.retencao = com > 0 && sem > 0 ? 'MISTA' : com > 0 ? 'Sim' : sem > 0 ? 'Não' : '';
+  }
+  if (!out.retencao) {
+    if (/n[ãa]o\s+ser[ãa]o\s+retid/i.test(plano) || /sem\s+reten[çc][ãa]o/i.test(plano)) out.retencao = 'Não';
+    else if (/ser[ãa]o\s+retid/i.test(plano) || /com\s+reten[çc][ãa]o/i.test(plano)) out.retencao = 'Sim';
+  }
+  return out;
+}
+
+/** Linha do Controle pelo tipo de serviço. mapa = JSON de CR_LINHAS. Devolve { tipoBrisa, tipoParceiro } ou null. */
+function CR_linhaControle(mapa, operadora, tipoServico) {
+  var k = CR_norm(operadora) + '|' + CR_norm(tipoServico), achou = null;
+  Object.keys(mapa || {}).forEach(function (x) { if (CR_norm(x) === k) achou = mapa[x]; });
+  return achou ? { tipoBrisa: achou[0], tipoParceiro: achou[1] } : null;
+}
+
+/**
+ * Confere leitura × e-mail × período. Devolve { erros:[texto], avisos:[{id, mensagem}], linha, retencao, valor }.
+ * retencaoEscolhida: a que o usuário marcou na prévia (só vale quando o e-mail não diz).
+ */
+function CR_conferir(leitura, corpo, periodo, mapa, retencaoEscolhida) {
+  var erros = leitura.erros.slice(), avisos = [], valor = leitura.total;
+  if (leitura.periodo && leitura.periodo !== String(periodo)) erros.push('O arquivo é de ' + leitura.periodo + ', não de ' + periodo + '.');
+  var linha = CR_linhaControle(mapa, leitura.operadora, leitura.tipoServico);
+  if (!linha && leitura.tipoServico) erros.push('Tipo de serviço "' + leitura.tipoServico + '" da ' + leitura.operadora + ' sem linha do Controle configurada (CR_LINHAS no Config.gs).');
+  if (valor !== null && !(valor > 0)) erros.push('Valor contestado zerado no arquivo: nada a lançar.');
+  if (corpo.valor === null) avisos.push({ id: 'CR_SEM_VALOR_CORPO:' + leitura.protocolo, mensagem: 'Não achei o valor no corpo do e-mail; vale o do arquivo (' + (valor === null ? '—' : CR_fmt(valor)) + ').' });
+  else if (valor !== null && Math.abs(corpo.valor - valor) >= 0.005) erros.push('Corpo do e-mail diz R$ ' + CR_fmt(corpo.valor) + ' e o arquivo ' + CR_fmt(valor) + '.');
+  if (corpo.com !== null && corpo.sem !== null && valor !== null && Math.abs(corpo.com + corpo.sem - valor) >= 0.005)
+    erros.push('Com retenção (' + CR_fmt(corpo.com) + ') + sem retenção (' + CR_fmt(corpo.sem) + ') não fecha com o valor contestado (' + CR_fmt(valor) + ').');
+  if (corpo.retencao === 'MISTA') erros.push('O e-mail tem parte com retenção (' + CR_fmt(corpo.com) + ') e parte sem (' + CR_fmt(corpo.sem) + '). Cadastre pela tela Contestações.');
+  var ret = corpo.retencao === 'Sim' || corpo.retencao === 'Não' ? corpo.retencao : (retencaoEscolhida === 'Sim' || retencaoEscolhida === 'Não' ? retencaoEscolhida : '');
+  return { erros: erros, avisos: avisos, linha: linha, retencao: ret, valor: valor, retencaoDoEmail: corpo.retencao === 'Sim' || corpo.retencao === 'Não' };
+}
+
+/** Texto da conferência para a tela. */
+function CR_textoConferencia(l, corpo) {
+  var c = corpo.valor === null ? ' · valor não achado no corpo do e-mail' : ' · corpo do e-mail R$ ' + CR_fmt(corpo.valor);
+  if (l.operadora === 'TIM') return 'FORMULÁRIO: ' + l.linhas.length + ' EOT(s), soma da DIFERENÇA VALOR ' + CR_fmt(l.somaLinhas) + ' = TOTAL CONTESTADO ' + (l.total === null ? '—' : CR_fmt(l.total)) + c;
+  var pos = l.pares.filter(function (p) { return p.contestado > 0; });
+  return 'Recalculado (o arquivo veio sem valores salvos): faturado brisanet ' + CR_fmt(l.faturado) + ' × expectativa Surf ' + CR_fmt(l.expectativa) +
+    '; por par, MAX(0, brisanet − Surf) = ' + (l.total === null ? '—' : CR_fmt(l.total)) + ' (' + pos.map(function (p) { return p.credora + '/' + p.devedora + ' ' + CR_fmt(p.contestado); }).join(' · ') + ')' + c;
+}
+
+// ---- Gmail (só lê) ------------------------------------------------------------------
+
+/** Consulta do Gmail: contestações chegam no mês seguinte ao período (até 2 meses depois). */
+function CR_consulta(periodo) {
+  var d = function (p) { return p.substring(0, 4) + '/' + p.substring(4, 6) + '/01'; };
+  return 'subject:(CONTESTACAO OR CONTESTAÇÃO) subject:(BRISANET) subject:(TIM OR SURF) has:attachment after:' + d(CR_somarMes(periodo, 1)) + ' before:' + d(CR_somarMes(periodo, 3));
+}
+
+/** xlsx do anexo: o próprio anexo (SURF) ou o xlsx dentro do ZIP (TIM). { blob, interno } ou null. */
+function CR_xlsxDoAnexo(an) {
+  var nome = an.getName();
+  if (/\.xlsx?$/i.test(nome)) return { blob: an.copyBlob(), interno: '' };
+  if (!/\.zip$/i.test(nome)) return null;
+  var x = Utilities.unzip(an.copyBlob()).filter(function (b) { return /\.xlsx?$/i.test(b.getName()); })[0];
+  return x ? { blob: x, interno: x.getName() } : null;
+}
+
+/** Mensagens de contestação recebida do período: [{ operadora, ref:{msgId, nome, interno}, email, hash, lerExcel }]. */
+function CR_buscarEmails(periodo) {
+  var threads = GmailApp.search(CR_consulta(periodo), 0, 30), out = [], hashes = {};
+  threads.forEach(function (t) {
+    t.getMessages().forEach(function (m) {
+      var op = CR_operadoraDoAssunto(m.getSubject(), periodo);
+      if (!op) return;
+      m.getAttachments().forEach(function (an) {
+        if (/^NF/i.test(an.getName())) return;
+        var x = CR_xlsxDoAnexo(an); if (!x) return;
+        var hash = Entrada_hash(an.copyBlob().getBytes());
+        if (hashes[hash]) return;          // mesmo anexo encaminhado de novo
+        hashes[hash] = 1;
+        out.push({ operadora: op, ref: { msgId: m.getId(), nome: an.getName(), interno: x.interno }, hash: hash,
+          email: { assunto: m.getSubject(), data: Utilities.formatDate(m.getDate(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') },
+          lerExcel: Utilities.base64Encode(x.blob.getBytes()) });
+      });
+    });
+  });
+  return out.sort(function (a, b) { return a.operadora < b.operadora ? -1 : a.operadora > b.operadora ? 1 : a.ref.nome < b.ref.nome ? -1 : 1; });
+}
+
+/** Anexo, corpo e dados da mensagem (pela referência da prévia, sem nova busca). */
+function CR_carregar(ref, cache) {
+  var m = cache[ref.msgId] || (cache[ref.msgId] = GmailApp.getMessageById(ref.msgId));
+  var an = m.getAttachments().filter(function (x) { return x.getName() === ref.nome; })[0];
+  if (!an) throw new Error('O anexo ' + ref.nome + ' não está mais no e-mail. Busque de novo.');
+  var blob = an.copyBlob();
+  return { blob: blob, hash: Entrada_hash(blob.getBytes()), html: m.getBody(), assunto: m.getSubject(),
+    data: Utilities.formatDate(m.getDate(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm'), dataInicio: Utilities.formatDate(m.getDate(), 'America/Sao_Paulo', 'dd/MM/yyyy') };
+}
+
+// ---- Conferência (não grava) --------------------------------------------------------
+
+/** Prévia da busca: lista dos e-mails achados com o xlsx para a tela ler (status LER_EXCEL). */
+function CR_previaBusca(periodo) {
+  return { periodo: String(periodo), consulta: CR_consulta(periodo), conta: Auto_conta(), itens: CR_buscarEmails(periodo).map(function (x) { x.status = 'LER_EXCEL'; return x; }) };
+}
+
+/**
+ * Confere todos os itens na ordem, simulando um depois do outro (duas CT na mesma linha somam).
+ * itens = [{ operadora, ref, planilha:{abas}, retencao? }]. d = Contest_lerControle(); lidos = Contest_ler().
+ * gravar(plano, item, src) opcional: chamado para cada item pronto, na hora (aprovação).
+ * Devolve telas [{ ...status, erros, avisos, plano }].
+ */
+function CR_analisar(periodo, itens, d, lidos, cacheMsg, gravar) {
+  var mapa = JSON.parse(Config_obter('CR_LINHAS')), telas = [];
+  var sim = { aba: lidos.aba, dados: lidos.dados, lista: lidos.lista.slice() };
+  itens.forEach(function (it) {
+    var t = { operadora: it.operadora, ref: it.ref, status: 'ERRO', erros: [], avisos: [] };
+    try {
+      var src = CR_carregar(it.ref, cacheMsg);
+      t.hash = src.hash; t.email = { assunto: src.assunto, data: src.data };
+      var l = it.operadora === 'TIM' ? CR_lerTim((it.planilha || {}).abas) : CR_lerSurf((it.planilha || {}).abas);
+      var corpo = CR_lerCorpo(src.html), cf = CR_conferir(l, corpo, periodo, mapa, it.retencao);
+      t.protocolo = l.protocolo; t.tipoServico = l.tipoServico; t.valor = cf.valor; t.retencao = cf.retencao; t.retencaoDoEmail = cf.retencaoDoEmail;
+      t.conferencia = CR_textoConferencia(l, corpo);
+      if (cf.linha) { t.tipoBrisa = cf.linha.tipoBrisa; t.tipoParceiro = cf.linha.tipoParceiro; }
+      t.avisos = cf.avisos;
+      if (cf.erros.length) { t.erros = cf.erros; telas.push(t); return; }
+      var dados = { lado: 'RELACIONADA', protocolo: l.protocolo, dataInicio: src.dataInicio, operadora: it.operadora, tipoBrisa: cf.linha.tipoBrisa,
+        tipoParceiro: cf.linha.tipoParceiro, periodo: String(periodo), valor: cf.valor, retencao: cf.retencao || 'Não', situacao: 'EM ESPERA',
+        obs: 'E-mail "' + src.assunto + '" de ' + src.data + ' · ' + it.ref.nome + ' · ' + l.tipoServico + ' · sha256:' + src.hash.substring(0, 12) };
+      var p = Contest_planejar('REGISTRAR', dados, d, sim, []);
+      if (p.erros.some(function (e) { return e.codigo === 'CONTEST_DUPLICADA'; })) {
+        t.status = 'JA_NO_SISTEMA'; t.motivo = 'O protocolo ' + l.protocolo + ' já está cadastrado. Para mudar, use a tela Contestações.'; telas.push(t); return;
+      }
+      if (p.erros.length) { t.erros = p.erros.map(function (e) { return e.mensagem; }); telas.push(t); return; }
+      t.avisos = t.avisos.concat(p.avisos.map(function (a) { return { id: a.id, mensagem: a.mensagem }; }));
+      var cel = p.celulas.filter(function (c) { return c.col === CTRL_COL_O; })[0];
+      t.linha = cel ? CTRL_PRIM + cel.idx : null; t.atual = cel ? cel.atual : null; t.novo = cel ? cel.novo : null;
+      t.grava = ['sistema: contestação da relacionada ' + l.protocolo + ', EM ESPERA'].concat(p.celulas.map(function (c) {
+        return 'Controle ' + c.rotulo.split(' ')[0] + ' = ' + (typeof c.novo === 'number' ? CR_fmt(c.novo) : c.novo) + (c.acao === 'IGUAL' ? ' (já está)' : ''); }),
+        ['Drive: Originais/' + it.operadora + '/Contestação/' + periodo + ' · ' + it.ref.nome, 'Log: CONTEST_RECEBIDA']);
+      t.encontro = p.encontro;
+      t.status = cf.retencao ? 'APROVAR' : 'ESCOLHER';
+      if (gravar) {   // aprovação: grava na hora; o que não gravou não entra na simulação dos próximos
+        if (t.status !== 'APROVAR') { telas.push(t); return; }
+        if (!gravar(p, it, src, l)) { t.status = 'PULADA'; telas.push(t); return; }
+      }
+      // Simula para os próximos itens: a contestação passa a existir e a célula fica com o valor novo.
+      sim.lista.push(Object.assign({}, p.nova, { status: 'ATIVO' }));
+      p.celulas.forEach(function (c) { d.v[c.idx][c.col - 1] = c.novo; });
+    } catch (e) { t.status = 'ERRO'; t.erros = [e.message]; }
+    telas.push(t);
+  });
+  return telas;
+}
+
+/** Tela sem o plano interno. */
+function CR_semPlano(t) { var o = {}; Object.keys(t).forEach(function (k) { if (k !== '_plano') o[k] = t[k]; }); return o; }
+
+/** Conferência das contestações recebidas, com as planilhas lidas no navegador. itens = [{operadora, ref, planilha, retencao?}]. Não grava. */
+function api_autoContestRecebidas(periodo, itens) {
+  try {
+    Api_exigirAutorizado();
+    var telas = CR_analisar(String(periodo), itens || [], Contest_lerControle(), Contest_ler(), {});
+    return { ok: true, itens: telas.map(CR_semPlano) };
+  } catch (e) {
+    return { ok: false, erro: e.message };
+  }
+}
+
+// ---- Gravação (dentro do lock do api_autoAprovar) -----------------------------------
+
+/**
+ * Grava as contestações recebidas marcadas na prévia. marcadas = [{operadora, ref, planilha, hash, valor, retencao, aceito}].
+ * Refaz a conferência na ordem; cada item só grava se o arquivo (hash), o valor e a retenção são os da prévia e os avisos foram aceitos.
+ * Devolve { gravadas:[texto], puladas:[texto] }.
+ */
+function CR_aprovarBusca(periodo, marcadas, email, cacheMsg) {
+  var gravadas = [], puladas = [], d = Contest_lerControle(), lidos = Contest_ler();
+  var porRef = {}; marcadas.forEach(function (m) { porRef[m.ref.msgId + '|' + m.ref.nome] = m; });
+  CR_analisar(String(periodo), marcadas, d, lidos, cacheMsg, function (p, it, src, l) {
+    var m = porRef[it.ref.msgId + '|' + it.ref.nome], rot = it.operadora + ' ' + l.protocolo;
+    if (m.hash && src.hash !== m.hash) { puladas.push(rot + ': o arquivo mudou desde a prévia. Busque de novo.'); return false; }
+    if (Math.abs(Number(m.valor) - p.nova.valor) >= 0.005) { puladas.push(rot + ': o valor mudou desde a prévia. Busque de novo.'); return false; }
+    if (p.avisos.length && !m.aceito) { puladas.push(rot + ': ' + p.avisos.length + ' aviso(s) sem "li e aceito".'); return false; }
+    var logs = Contest_aplicar(p, lidos, d, email);
+    var url = Persist_guardarOriginal(String(periodo), { provedor: it.operadora, subpasta: 'Contestação', nome: it.ref.nome, hash: src.hash,
+      base64: Utilities.base64Encode(src.blob.getBytes()) });
+    logs.push('Drive: ' + url);
+    Log_registrar('CONTEST_RECEBIDA', p.nova.id, [it.ref.nome], [src.hash], 'GRAVADO', periodo + ' · ' + src.assunto + ' · ' + logs.join(' | '));
+    var cel = p.celulas.filter(function (c) { return c.col === CTRL_COL_O; })[0];
+    gravadas.push(rot + ' (' + l.tipoServico + ') · ' + (cel ? Controle_a1(CTRL_PRIM + cel.idx, CTRL_COL_O) + ' = ' + Auto_brl(cel.novo).replace('R$ ', '') : '') + ' · retenção ' + p.nova.retencao);
+    return true;
+  }).forEach(function (t) {
+    if (t.status === 'APROVAR' || t.status === 'PULADA') return;   // gravada ou pulada no callback
+    puladas.push(t.operadora + ' ' + (t.protocolo || t.ref.nome) + ': ' + (t.motivo || (t.erros || []).join(' | ') || (t.status === 'ESCOLHER' ? 'escolha a retenção.' : t.status)));
+  });
+  return { gravadas: gravadas, puladas: puladas };
+}

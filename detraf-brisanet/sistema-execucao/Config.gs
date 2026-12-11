@@ -43,8 +43,14 @@ var CONFIG_PADRAO = {
   ABA_ROAMING: 'Roaming',
   ROAMING_DIVISOR_MB: '1024',
   ROAMING_TARIFA_GB: '2.00',
+  // Contestações recebidas pela busca no e-mail (ContestRecebida.gs): "OPERADORA|TIPO DE SERVIÇO" → [tipo brisanet, tipo relacionada]
+  // da linha do Controle. Tipo novo = erro na prévia até entrar aqui (ou nas Propriedades do Script, mesma chave).
+  CR_LINHAS: JSON.stringify({
+    'TIM|LOCAL TU_RL': ['STFC', 'SMP/STFC'], 'TIM|LONGA TU_RL': ['STFC', 'SMP/STFC'], 'TIM|LONGA VU_M': ['SMP', 'STFC'],
+    'SURF|SMP': ['SMP', 'SMP']
+  }),
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.13.5'
+  VERSAO_SISTEMA: '0.14.0'
 };
 
 var CONFIG_OBRIGATORIAS = [

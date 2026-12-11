@@ -418,9 +418,10 @@ function Auto_previa(periodo) {
     else if (t.motivo) l.motivo = t.motivo;
     else if (l.status === 'APROVAR') delete l.motivo;
   });
-  var roaming = null;
+  var roaming = null, contest = null;
   try { roaming = Roam_previaBusca(periodo); } catch (e) { roaming = { periodo: String(periodo), status: 'ERRO', erros: ['Roaming: ' + e.message], avisos: [] }; }
-  return { linhas: linhas, lotes: lotes, roaming: roaming };
+  try { contest = CR_previaBusca(periodo); } catch (e) { contest = { periodo: String(periodo), itens: [], erro: 'Contestações recebidas: falha no Gmail: ' + e.message }; }
+  return { linhas: linhas, lotes: lotes, roaming: roaming, contest: contest };
 }
 
 /**
@@ -450,8 +451,9 @@ function api_autoBuscar(periodo) {
     var pv = Auto_previa(periodo);
     var cont = {}; pv.linhas.forEach(function (l) { cont[l.status] = (cont[l.status] || 0) + 1; });
     Log_registrar('AUTO_BUSCAR', '', pv.lotes.map(function (t) { return t.chave; }), [], 'OK', periodo + ': ' + JSON.stringify(cont) + ' · ' + pv.lotes.length + ' arquivo(s) conferido(s)' +
-      (pv.roaming ? ' · Roaming: ' + pv.roaming.status + (pv.roaming.etapa ? ' ' + pv.roaming.etapa : '') : ''));
-    return { ok: true, periodo: periodo, conta: Auto_conta(), linhas: pv.linhas, lotes: pv.lotes, roaming: pv.roaming };
+      (pv.roaming ? ' · Roaming: ' + pv.roaming.status + (pv.roaming.etapa ? ' ' + pv.roaming.etapa : '') : '') +
+      ' · contestações recebidas: ' + (pv.contest.erro ? 'ERRO' : pv.contest.itens.length + ' e-mail(s)'));
+    return { ok: true, periodo: periodo, conta: Auto_conta(), linhas: pv.linhas, lotes: pv.lotes, roaming: pv.roaming, contest: pv.contest };
   } catch (e) {
     Log_registrar('AUTO_BUSCAR', '', [], [], 'ERRO', e.message);
     return { ok: false, erro: e.message };
@@ -520,13 +522,13 @@ function Auto_blobRef(ref, cacheMsg) {
  * e se os avisos foram aceitos. Grava todos de uma vez (Api_gravarAnalises): um lote por arquivo, Controle e Devedor uma vez só.
  * Se a conferência passar de AUTO_LIMITE_MS, grava o que já conferiu e devolve o resto em `restantes` (a tela oferece "Continuar").
  */
-function api_autoAprovar(periodo, lotes, colunaI, roaming) {
+function api_autoAprovar(periodo, lotes, colunaI, roaming, contest) {
   var lock = LockService.getScriptLock(), temLock = false, inicio = Date.now();
   try {
     var email = Api_exigirAutorizado();
     periodo = String(periodo || '');
-    lotes = lotes || []; colunaI = colunaI || [];
-    if (!lotes.length && !colunaI.length && !roaming) return { ok: false, erro: 'Nada marcado.' };
+    lotes = lotes || []; colunaI = colunaI || []; contest = contest || [];
+    if (!lotes.length && !colunaI.length && !roaming && !contest.length) return { ok: false, erro: 'Nada marcado.' };
     if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' };
     temLock = true;
     var gravadas = [], puladas = [], restantes = [], arquivos = [], bkPendentes = {}, total = 0;
@@ -588,6 +590,14 @@ function api_autoAprovar(periodo, lotes, colunaI, roaming) {
         var rr = Roam_aprovarBusca(periodo, roaming, email, cacheMsg);
         if (rr.gravada) gravadas.push(rr.gravada); else puladas.push(rr.pulada);
       } catch (x) { puladas.push('Roaming TIM: ' + x.message); }
+    }
+    // 4) Contestações recebidas (colunas O/P): conferidas de novo, na ordem, antes de gravar (ContestRecebida.gs).
+    if (contest.length) {
+      try {
+        var cr = CR_aprovarBusca(periodo, contest, email, {});
+        cr.gravadas.forEach(function (g) { gravadas.push('Contestação recebida ' + g); });
+        cr.puladas.forEach(function (p) { puladas.push('Contestação recebida ' + p); });
+      } catch (x) { puladas.push('Contestações recebidas: ' + x.message); }
     }
     Log_registrar('AUTO_PREENCHER', '', arquivos, [], gravadas.length ? 'GRAVADO' : 'NADA_GRAVADO', periodo + ' · ' + gravadas.concat(
       puladas.map(function (p) { return 'pulada ' + p; }), restantes.map(function (r) { return 'falta ' + r.chave; })).join(' | '));

@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.13.3)
+# Sistema de execução DETRAF (v0.14.0)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,15 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.14.0 — Contestações recebidas pela busca no e-mail (esboço v24)
+- A busca no e-mail da Nova conferência ganha o bloco **Contestações recebidas** (lado relacionada: coluna O = valor negativo, P = retenção). Grava no **Aprovar** pelo cadastro de contestações que já existe (`Contestacao.gs`): aba `Contestacoes` (versão, EM ESPERA), O/P do Controle, original no Drive (`Originais/<OP>/Contestação/AAAAMM`) e Log `CONTEST_RECEBIDA`. Código em `ContestRecebida.gs`.
+- E-mails: TIM "CONTESTAÇÃO - TIM S.A E BRISANET … - CICLO [MMAAAA]" (ciclo = período; ZIP com o xlsx do formulário + carta PDF). SURF "Contestação_Surf_DETRAF_SMP_BRISANET_MMAAAA" (mês do envio = período + 1). Busca: recebidos entre o mês seguinte ao período e 2 meses depois; o período é confirmado dentro do arquivo.
+- Valor: TIM = TOTAL CONTESTADO da aba FORMULÁRIO, conferido com a soma da DIFERENÇA VALOR por EOT. SURF = recálculo da planilha (as fórmulas vêm sem valor salvo): por par credora × devedora, MAX(0, faturado brisanet − Σ expectativa Surf (líquido + PIS/COFINS + ICMS)). Nos dois, o valor do corpo do e-mail tem que bater (senão erro).
+- Retenção: do corpo do e-mail (TIM: "não serão retidos" = Não; SURF: tabela com/sem retenção). Se o e-mail não disser, a prévia pede a escolha. Parte com e parte sem retenção = erro (cadastrar na tela Contestações).
+- Linha do Controle pelo tipo de serviço (`CR_LINHAS` no Config): TIM LOCAL/LONGA TU_RL → STFC / TIM / SMP/STFC (as duas somam); TIM LONGA VU_M → SMP / TIM / STFC; SURF → SMP / SURF / SMP. Tipo novo = erro até entrar no mapa.
+- Idempotência: protocolo = número da CT (TIM) ou `SURF-AAAAMM-SMP`; protocolo já cadastrado aparece como Já no sistema. Na aprovação, cada item é conferido de novo (hash do anexo e valor iguais aos da prévia); o que for pulado não entra na soma da linha.
+- 202611 (arquivos reais): CT-8265 5.174,30 + CT-8266 1.037,57 → O = −6.211,87 (Não); CT-8267 4.363,27 → O = −4.363,27 (Não); SURF 3.038,18 → O = −3.038,18 (Sim). Testes: `node tests/contestRecebida.cjs`.
 
 ## v0.13.5 — B&K VIVO exato (linha por par EOT × tarifa)
 - Arquivo da VIVO "DESBALANCEAMENTO_TBRA SMP x BRISANET - 202611" (aba Desbalanceamento): a linha é o par EOT × tarifa, sem abrir por CN; bruto = ARRED(líquido / 0,9635; 2) por linha; soma por par.
