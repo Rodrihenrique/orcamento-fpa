@@ -2718,7 +2718,6 @@
     var ckBanco = el('input', { type: 'checkbox', id: 'pgSalvarBanco' }); ckBanco.checked = true;
     em.appendChild(el('label', { style: 'display:inline-flex;gap:8px;align-items:center;font-family:Figtree,sans-serif;font-size:12.5px' }, [ckBanco, 'Guardar no cadastro da ' + pag.op + ' ao enviar (vale para os próximos meses)']));
     em.appendChild(pagTextarea('fecho', 2));
-    em.appendChild(pagTextarea('assinatura', 3));
     c.appendChild(em);
 
     var file = el('input', { type: 'file', multiple: 'multiple', hidden: 'hidden' });

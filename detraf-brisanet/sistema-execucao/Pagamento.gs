@@ -144,7 +144,7 @@ function Pag_corpoHtml(d) {
     Pag_par(d.textos.abertura) +
     '<ul style="margin:0 0 12px"><li><b>Valor do depósito: ' + Pag_brl(Math.abs(d.valor)) + '</b></li><li><b>Data de vencimento:</b> ' + Pag_esc(d.vencBR) + '</li></ul>' +
     Pag_tabelaHtml(d.linhas, d.valor) + '<div style="height:10px"></div>' +
-    Pag_par(d.textos.aposTabela) + (d.comObs ? Pag_par(d.textos.obs) : '') + banco + Pag_par(d.textos.fecho) + Pag_par(d.textos.assinatura) + '</div>';
+    Pag_par(d.textos.aposTabela) + (d.comObs ? Pag_par(d.textos.obs) : '') + banco + Pag_par(d.textos.fecho) + '</div>';   // assinatura = a do Gmail de quem envia (Rodrigo, 14/12)
 }
 
 /** Versão em texto simples (clientes de e-mail sem HTML). */
@@ -153,7 +153,7 @@ function Pag_corpoTexto(d) {
   return [d.textos.abertura, 'Valor do depósito: ' + Pag_brl(Math.abs(d.valor)) + '\nData de vencimento: ' + d.vencBR,
     d.linhas.map(function (l) { return l.tipoBrisa + ' x ' + l.operadora + ' ' + l.tipoParceiro + ': ' + Pag_brl(l.q); }).join('\n') + '\nEncontro de Contas: ' + Pag_brl(d.valor),
     d.textos.aposTabela, d.comObs ? d.textos.obs : '', 'Dado Bancário:\nBanco: ' + (b.banco || '') + '\nAg.: ' + (b.agencia || '') + '\nConta corrente: ' + (b.conta || '') + '\nCNPJ: ' + (b.cnpj || ''),
-    d.textos.fecho, d.textos.assinatura].filter(Boolean).join('\n\n');
+    d.textos.fecho].filter(Boolean).join('\n\n');
 }
 
 /** "2026-12-07" → "07/12/2026" (data digitada na tela, sem fuso). */
@@ -220,8 +220,7 @@ function api_pagamentoDados(periodo) {
   try {
     var email = Api_exigirAutorizado();
     var sol = Pag_lerSolicitacoes().filter(function (s) { return s.periodo === String(periodo || ''); });
-    var assin = PropertiesService.getUserProperties().getProperty('PAG_ASSINATURA') || 'Atenciosamente,\n' + email;
-    var t = {}; Object.keys(PAG_TEXTOS_PADRAO).forEach(function (k) { t[k] = PAG_TEXTOS_PADRAO[k]; }); t.assinatura = assin;
+    var t = {}; Object.keys(PAG_TEXTOS_PADRAO).forEach(function (k) { t[k] = PAG_TEXTOS_PADRAO[k]; });
     return { ok: true, destinatarios: Pag_lerDestinatariosPadrao(), bancos: Pag_lerBancos(), solicitacoes: sol, textos: t,
              limiteMb: Number(Config_obter('PAG_LIMITE_ANEXOS_MB')) || 20 };
   } catch (e) {
@@ -255,7 +254,7 @@ function api_pagamentoSalvarDestinatarios(para, cc) {
 /**
  * Envia o e-mail de solicitação de pagamento.
  * p = { periodo, operadora, chaves:[] (vazio = tudo a pagar), vencimento:'aaaa-mm-dd', para:[{nome,email}], cc:[...], assunto,
- *       textos:{abertura, aposTabela, obs, fecho, assinatura}, comObs, banco:{banco, agencia, conta, cnpj}, salvarBanco,
+ *       textos:{abertura, aposTabela, obs, fecho}, comObs, banco:{banco, agencia, conta, cnpj}, salvarBanco,
  *       anexos:[{nome, tipo, base64}], confirmarDuplicado }
  * Duplicidade sem confirmação devolve { ok:false, duplicado:[...] } sem enviar.
  */
@@ -293,7 +292,7 @@ function api_pagamentoEnviar(p) {
 
     var linhas = Pag_linhasEmail(enc.linhasMes, enc.ec, esc.grupos, periodo);
     var t = p.textos || {}, textos = {};
-    Object.keys(PAG_TEXTOS_PADRAO).concat(['assinatura']).forEach(function (k) { textos[k] = String(t[k] !== undefined ? t[k] : (PAG_TEXTOS_PADRAO[k] || '')).replace(/\{OPERADORA\}/g, op); });
+    Object.keys(PAG_TEXTOS_PADRAO).forEach(function (k) { textos[k] = String(t[k] !== undefined ? t[k] : (PAG_TEXTOS_PADRAO[k] || '')).replace(/\{OPERADORA\}/g, op); });
     var banco = { banco: String(b.banco).trim(), agencia: String(b.agencia || '').trim(), conta: String(b.conta).trim(), cnpj: String(b.cnpj).trim() };
     var d = { textos: textos, comObs: !!p.comObs, valor: esc.valor, vencBR: vencBR, linhas: linhas, banco: banco };
     var assunto = String(p.assunto || '').trim() || Pag_assunto(op, linhas, vencBR, periodo);
@@ -306,7 +305,7 @@ function api_pagamentoEnviar(p) {
 
     GmailApp.sendEmail(fmt(para), assunto, Pag_corpoTexto(d), opcoes);
 
-    // Depois do envio: registro, cadastro bancário (só se mudou) e assinatura do usuário. Falha aqui não desfaz o envio, só avisa.
+    // Depois do envio: registro e cadastro bancário (só se mudou). Falha aqui não desfaz o envio, só avisa.
     var avisos = [];
     try {
       var aba = Persist_aba(Config_obter('ABA_PAG_SOLICITACOES'), PAG_CAB);
@@ -320,7 +319,6 @@ function api_pagamentoEnviar(p) {
           Persist_aba(Config_obter('ABA_PAG_BANCOS'), PAG_BANCO_CAB).appendRow([op, banco.banco, "'" + banco.agencia, "'" + banco.conta, banco.cnpj, email, new Date()]);
       } catch (e2) { avisos.push('E-mail enviado, mas o cadastro bancário não foi salvo: ' + e2.message); }
     }
-    try { PropertiesService.getUserProperties().setProperty('PAG_ASSINATURA', textos.assinatura); } catch (e3) { /* opcional */ }
     Log_registrar('PAGAMENTO_SOLICITADO', id, blobs.map(function (x) { return x.getName(); }), [], 'ENVIADO',
       periodo + ' ' + op + ' (' + tipos + ') ' + Pag_brl(esc.valor) + ' · venc. ' + vencBR + ' · para ' + para.length + ', cc ' + cc.length + (dup.length ? ' · REENVIO confirmado' : ''));
     return { ok: true, id: id, valor: esc.valor, assunto: assunto, avisos: avisos };

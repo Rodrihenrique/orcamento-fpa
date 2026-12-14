@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.19.1)
+# Sistema de execução DETRAF (v0.19.2)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -57,6 +57,9 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
 
+## v0.19.2 — e-mail de pagamento sem assinatura no corpo
+- 1º envio real OK (Rodrigo, 14/12). O campo de assinatura saiu do modal e do corpo: cada usuário envia do próprio Gmail.
+
 ## v0.19.1 — "Solicitar pagamento do líquido"
 - Decisão do Rodrigo (14/12): o botão do cabeçalho da operadora pede o **líquido** (soma de todos os grupos, inclusive os a favor da brisanet) num e-mail só. É exceção; o normal é pedir cada grupo pelo botão do "Encontro do grupo". Desativado se o líquido for ≥ 0. Duplicidade: conflita com qualquer grupo já pedido no mês.
 
@@ -65,7 +68,7 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - O modal monta o e-mail no padrão usado hoje: assunto `[PAGAMENTO] <vencimento> - DETRAF: BRISANET <tipos> X <OPERADORA> <tipos> - MM/AAAA`, textos editáveis, valor do depósito, tabela com as colunas do Controle (Owner até Encontro de Contas, cores da planilha), observação opcional (sem NF), dados bancários, anexos escolhidos no computador (até `PAG_LIMITE_ANEXOS_MB`, padrão 20 MB).
 - **Envia direto** pelo Gmail de quem usa o sistema (`GmailApp.sendEmail`, escopo `mail.google.com` que já existia). O servidor refaz o encontro a partir do Controle e recusa se o valor mudou desde que a página abriu.
 - Planilha do sistema: `Pagamentos` (um registro por envio; duplicidade = mesmo mês + operadora + grupo já ENVIADO → pede confirmação, e a tela mostra o selo "solicitado dd/mm"), `PagBancos` (cadastro bancário por operadora; nova linha só quando muda, a última vale), `PagDestinatarios` (lista padrão versionada; "Salvar estes como padrão" no modal; o campo aceita colar "Nome <email>, …"). E-mails e dados bancários não ficam no código. Log: `PAGAMENTO_SOLICITADO`, `PAGAMENTO_DESTINATARIOS`.
-- Assinatura do e-mail guardada por usuário (Propriedades do usuário). Testes: `node tests/pagamento.cjs` (OI 10/2026 = R$ 1.904,87 do e-mail real; CLARO −10.429,30 / 1.529,46 / 1.966,62).
+- Testes: `node tests/pagamento.cjs` (OI 10/2026 = R$ 1.904,87 do e-mail real; CLARO −10.429,30 / 1.529,46 / 1.966,62).
 
 ## v0.18.1 — CLARO: carta de SMS com assunto só "SMP"
 - A carta CT-GNI-7490/2026 (SMS, 11/2026) traz no "Assunto:" só "Claro SMP X BRISANET SMP"; o serviço está no texto ("... para o serviço SMS"). Agora: assunto da carta só "SMP" → tipo pelo texto ("para o serviço SMS/B&K"); sem isso, pelo assunto do e-mail (CLARO_SMS → SMP/SMS, senão SMP/B&K, com aviso). A palavra "SMS" solta no corpo não é usada (a carta do B&K também tem "BRISANET SMP/SMS").

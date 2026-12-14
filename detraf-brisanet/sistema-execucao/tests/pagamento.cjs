@@ -85,7 +85,7 @@ t('lista colada no formato do Gmail (numerada, nome entre aspas) vira 15 destina
 });
 
 t('corpo HTML: valor positivo no depósito, tabela com o encontro mesclado e texto escapado', () => {
-  ctx.D = { textos: { abertura: 'Prezados, <b>oi</b>', aposTabela: 'Anexos', obs: 'Obs', fecho: 'Ticket', assinatura: 'Atenciosamente,\nRodrigo' },
+  ctx.D = { textos: { abertura: 'Prezados, <b>oi</b>', aposTabela: 'Anexos', obs: 'Obs', fecho: 'Ticket' },
     comObs: false, valor: -1904.87, vencBR: '07/12/2026', banco: { banco: 'BANCO X', agencia: '0000', conta: '00000-0', cnpj: '00.000.000/0000-00' } };
   run(`D.linhas = Pag_linhasEmail(MES, EC, Pag_escolher(Pag_gruposOperadora(EC, 'OI'), []).grupos, '202610')`);
   const h = run('Pag_corpoHtml(D)');
@@ -93,7 +93,7 @@ t('corpo HTML: valor positivo no depósito, tabela com o encontro mesclado e tex
   assert.ok(h.includes('rowspan="2"') && h.includes('-R$ 1.904,87'));
   assert.ok(h.includes('-R$ 322,98') && h.includes('-R$ 1.581,89'));
   assert.ok(h.includes('&lt;b&gt;oi&lt;/b&gt;') && !h.includes('Obs'));
-  assert.ok(h.includes('Atenciosamente,<br>Rodrigo'));
+  assert.ok(!h.includes('Atenciosamente'));   // assinatura vem do Gmail de quem envia
 });
 
 console.log(`\n${ok} testes ok`);
