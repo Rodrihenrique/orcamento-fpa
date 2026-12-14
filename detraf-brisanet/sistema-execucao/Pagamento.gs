@@ -165,9 +165,13 @@ function Pag_lerSolicitacoes() {
   var aba = Persist_sistema().getSheetByName(Config_obter('ABA_PAG_SOLICITACOES'));
   if (!aba || aba.getLastRow() < 2) return [];
   return aba.getRange(2, 1, aba.getLastRow() - 1, PAG_CAB.length).getValues().map(function (r) {
-    var o = {}; PAG_CAB.forEach(function (c, i) { o[c] = r[i]; });
-    o.data = o.data instanceof Date ? Utilities.formatDate(o.data, 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') : String(o.data || '');
-    o.periodo = String(o.periodo); return o;
+    // Nenhuma data pode voltar como Date: o google.script.run entrega null para a tela inteira se a resposta tiver um Date
+    // (bug v0.19.3: o Sheets converteu o vencimento "07/12/2026" em data e os botões pararam de abrir).
+    var o = {}; PAG_CAB.forEach(function (c, i) {
+      var v = r[i];
+      o[c] = v instanceof Date ? Utilities.formatDate(v, 'America/Sao_Paulo', c === 'data' ? 'dd/MM/yyyy HH:mm' : 'dd/MM/yyyy') : (typeof v === 'number' ? v : String(v === null || v === undefined ? '' : v));
+    });
+    return o;
   });
 }
 
@@ -309,7 +313,7 @@ function api_pagamentoEnviar(p) {
     var avisos = [];
     try {
       var aba = Persist_aba(Config_obter('ABA_PAG_SOLICITACOES'), PAG_CAB);
-      aba.appendRow([id, new Date(), email, "'" + periodo, op, chaves.join('|'), tipos, esc.valor, vencBR, para.map(function (x) { return x.email; }).join(', '),
+      aba.appendRow([id, new Date(), email, "'" + periodo, op, chaves.join('|'), tipos, esc.valor, "'" + vencBR, para.map(function (x) { return x.email; }).join(', '),
         cc.map(function (x) { return x.email; }).join(', '), assunto, blobs.map(function (x) { return x.getName(); }).join(' | '), 'ENVIADO', dup.length ? 'reenvio confirmado' : '']);
     } catch (e1) { avisos.push('E-mail enviado, mas não consegui registrar na aba de solicitações: ' + e1.message); }
     if (p.salvarBanco) {

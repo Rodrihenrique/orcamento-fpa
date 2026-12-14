@@ -2566,10 +2566,16 @@
   // Botão no cabeçalho da operadora = todos os grupos a pagar dela num e-mail; botão no "Encontro do grupo" = só aquele grupo.
   // O servidor (Pagamento.gs) refaz o valor a partir do Controle antes de enviar e recusa se mudou. Envio direto pelo Gmail de quem usa.
   var pagDados = null, pag = null;
-  function carregarPagDados(periodo) {
+  var pagErro = '';
+  function carregarPagDados(periodo, depois) {
     google.script.run
-      .withSuccessHandler(function (r) { if (!r.ok) { pagDados = null; return; } pagDados = r; if (ctDados && ctDados.periodo === periodo) desenharEncontro(ctDados.encontro); })
-      .withFailureHandler(function () { pagDados = null; })
+      .withSuccessHandler(function (r) {
+        if (!r || !r.ok) { pagDados = null; pagErro = r ? r.erro : 'resposta vazia do servidor'; if (depois) depois(false); return; }
+        pagDados = r; pagErro = '';
+        if (ctDados && ctDados.periodo === periodo) desenharEncontro(ctDados.encontro);
+        if (depois) depois(true);
+      })
+      .withFailureHandler(function (e) { pagDados = null; pagErro = e.message; if (depois) depois(false); })
       .api_pagamentoDados(periodo);
   }
   function pagPedidos(op, chave) {
@@ -2604,7 +2610,14 @@
 
   function abrirPagamento(op, chave) {
     if (!ctDados) return;
-    if (!pagDados) { carregarPagDados(ctDados.periodo); $('ctMsg').textContent = 'Carregando cadastro de pagamento… tente de novo em instantes.'; return; }
+    if (!pagDados) {   // cadastro ainda não veio (ou falhou): busca de novo e abre; erro aparece no topo, nunca em silêncio
+      $('ctMsg').textContent = 'Carregando o cadastro de pagamento…';
+      carregarPagDados(ctDados.periodo, function (ok) {
+        if (ok) { $('ctMsg').textContent = ''; abrirPagamento(op, chave); }
+        else $('ctMsg').textContent = 'Não consegui abrir a solicitação de pagamento: ' + pagErro;
+      });
+      return;
+    }
     var ec = ctDados.encontro, gruposOp = ec.grupos.filter(function (g) { return g.operadora === op; });
     var escolhidos = chave ? gruposOp.filter(function (g) { return g.chave === chave; }) : gruposOp.slice();   // sem chave = líquido
     var fora = [];
