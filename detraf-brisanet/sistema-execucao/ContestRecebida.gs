@@ -13,6 +13,10 @@
 //         Expectativa e Detraf Brisanet. As fórmulas vêm SEM valor salvo: o sistema recalcula a conta da Surf
 //         (por par credora × devedora: MAX(0, Faturado Brisanet − soma da Expectativa Surf)).
 //         Corpo: tabela "Valor Contestado | Valor com Retenção | Valor sem Retenção".
+//   VIVO: "CONTESTAÇÃO TBRA X BRISANET - 10.2026" (MM.AAAA = período). Corpo sem valor nem retenção. Anexos: carta CT em .docx
+//         (número da CT e "contestamos SEM RETENÇÃO"; o quadro de valores é IMAGEM, não dá para ler) e a base .xlsx
+//         (aba Contest: A2 = período; bloco "VU-M" por EOT: TBRA Minutos/VB × BRISANET Minutos/VB × Diferença; linha TOTAL).
+//         Valor = soma da Diferença VB de todas as EOTs (negativa desconta) — Rodrigo, 14/12/2026.
 // Regras (Rodrigo, 11/12/2026): retenção vem do corpo do e-mail; valor do corpo tem que bater com o arquivo (senão erro);
 // situação inicial EM ESPERA; linha do Controle pelo tipo de serviço (CR_LINHAS no Config.gs).
 // O Excel é lido no navegador (SheetJS), como no upload e no Roaming: a prévia manda o xlsx para a tela, que devolve as abas.
@@ -41,6 +45,8 @@ function CR_operadoraDoAssunto(assunto, periodo) {
   var a = CR_limpar(assunto);
   if (a.indexOf('CONTESTACAO') === -1 || a.indexOf('BRISANET') === -1) return '';
   if (a.indexOf('TIM') !== -1 && a.indexOf('CICLO') !== -1 && a.indexOf(CR_mmaaaa(periodo)) !== -1) return 'TIM';
+  // VIVO: "CONTESTAÇÃO TBRA X BRISANET - 10.2026" (o ponto some na limpeza: 102026).
+  if ((a.indexOf('TBRA') !== -1 || a.indexOf('VIVO') !== -1 || a.indexOf('TELEFONICA') !== -1) && a.indexOf(CR_mmaaaa(periodo)) !== -1) return 'VIVO';
   // SURF: o assunto traz o mês do envio (período + 1); aceita também o próprio período. O período real vem do arquivo.
   if (a.indexOf('SURF') !== -1 && a.indexOf('DETRAF') !== -1 &&
       (a.indexOf(CR_mmaaaa(CR_somarMes(periodo, 1))) !== -1 || a.indexOf(CR_mmaaaa(periodo)) !== -1)) return 'SURF';
@@ -183,6 +189,76 @@ function CR_lerSurf(abas) {
   return out;
 }
 
+/**
+ * Base de contestação da VIVO (aba Contest). abas = { nome: [[células]] } (SheetJS, a partir de A1).
+ * Bloco "VU-M": linha de grupos (TBRA | BRISANET | Diferença), linha EOT | Minutos | VB | …, dados por EOT até TOTAL.
+ * Diferença VB por EOT = coluna Diferença VB (conferida com BRISANET VB − TBRA VB; recalculada se vier sem valor salvo).
+ * Valor contestado = soma das diferenças (negativa desconta). Confere com TOTAL BRISANET VB − TOTAL TBRA VB.
+ * Outro bloco além de VU-M = erro (layout novo, não previsto).
+ */
+function CR_lerVivo(abas) {
+  var out = { operadora: 'VIVO', protocolo: '', carta: '', periodo: '', tipoServico: '', linhas: [], somaLinhas: 0, total: null, totalBrisanet: null, totalTbra: null,
+    valorSoNoArquivo: true, erros: [] };
+  var c = CR_aba(abas, 'CONTEST');
+  if (!c) { out.erros.push('A base da VIVO não tem a aba Contest.'); return out; }
+  var mes = CR_aDireita(c, 'MES TRAFEGO');
+  for (var a = 0; a < c.length && !out.periodo; a++) if (CR_norm((c[a] || [])[0]) === 'MES TRAFEGO') {
+    for (var b = a + 1; b < c.length; b++) { var v = String((c[b] || [])[0] === undefined ? '' : c[b][0]).trim().replace(/\.0+$/, ''); if (v) { out.periodo = v; break; } }
+  }
+  if (!out.periodo && mes) out.periodo = String(mes.valor).trim().replace(/\.0+$/, '');
+  if (!/^\d{6}$/.test(out.periodo)) out.erros.push('Aba Contest sem o período (célula abaixo de "Mês Tráfego").');
+  // Cabeçalhos "EOT": cada um é um bloco; o título do bloco é o texto da coluna A logo acima (ex.: VU-M).
+  var blocos = [];
+  for (var i = 0; i < c.length; i++) if (CR_norm((c[i] || [])[0]) === 'EOT') {
+    var titulo = '';
+    for (var k = i - 1; k >= 0 && k >= i - 4; k--) { var t = CR_norm((c[k] || [])[0]); if (t && t !== 'MES TRAFEGO' && !/^\d+$/.test(t)) { titulo = t; break; } }
+    blocos.push({ hdr: i, grupos: i - 1, titulo: titulo });
+  }
+  if (!blocos.length) { out.erros.push('Aba Contest sem o cabeçalho EOT | Minutos | VB.'); return out; }
+  var outros = blocos.filter(function (x) { return x.titulo !== 'VU-M'; });
+  if (outros.length) out.erros.push('Bloco não previsto na base da VIVO: ' + outros.map(function (x) { return x.titulo || '(sem título)'; }).join(', ') + '. Só o VU-M está configurado.');
+  var bl = blocos.filter(function (x) { return x.titulo === 'VU-M'; })[0];
+  if (!bl) return out;
+  out.tipoServico = 'VU-M';
+  var g = (c[bl.grupos] || []).map(CR_norm), h = (c[bl.hdr] || []).map(CR_norm);
+  var col = function (grupo) { var j = g.indexOf(grupo); if (j === -1) return -1; for (var x = j; x < h.length; x++) if (h[x] === 'VB') return x; return -1; };
+  var cT = col('TBRA'), cB = col('BRISANET'), cD = col('DIFERENCA');
+  if (cT === -1 || cB === -1) { out.erros.push('Bloco VU-M sem as colunas VB de TBRA e BRISANET.'); return out; }
+  var soma = 0;
+  for (var r = bl.hdr + 1; r < c.length; r++) {
+    var l = c[r] || [], eot = String(l[0] === undefined ? '' : l[0]).trim();
+    if (!eot) continue;
+    if (CR_norm(eot) === 'TOTAL') { var tb = CR_cent(l[cB]), tt = CR_cent(l[cT]); out.totalBrisanet = isNaN(tb) ? null : CR_r2(tb); out.totalTbra = isNaN(tt) ? null : CR_r2(tt); break; }
+    var vB = CR_cent(l[cB]), vT = CR_cent(l[cT]);
+    if (isNaN(vB) || isNaN(vT)) { out.erros.push('Base VIVO linha ' + (r + 1) + ' (EOT ' + eot + '): VB não é número.'); continue; }
+    var calc = vB - vT, dif = cD === -1 ? NaN : CR_cent(l[cD]);
+    if (isNaN(dif)) dif = calc;
+    else if (dif !== calc) out.erros.push('EOT ' + eot + ': Diferença VB ' + CR_fmt(CR_r2(dif)) + ' ≠ BRISANET ' + CR_fmt(CR_r2(vB)) + ' − TBRA ' + CR_fmt(CR_r2(vT)) + '.');
+    soma += dif;
+    out.linhas.push({ eot: eot, tbra: CR_r2(vT), brisanet: CR_r2(vB), valor: CR_r2(dif) });
+  }
+  out.somaLinhas = CR_r2(soma); out.total = out.somaLinhas;
+  if (out.totalBrisanet === null) out.erros.push('Bloco VU-M sem a linha TOTAL com o VB da BRISANET.');
+  else if (Math.round(out.totalBrisanet * 100) - Math.round((out.totalTbra || 0) * 100) !== soma)
+    out.erros.push('Soma das diferenças (' + CR_fmt(out.somaLinhas) + ') ≠ TOTAL BRISANET VB (' + CR_fmt(out.totalBrisanet) + ') − TOTAL TBRA VB (' + CR_fmt(out.totalTbra || 0) + ').');
+  return out;
+}
+
+/**
+ * Carta CT da VIVO (.docx, texto do word/document.xml). Devolve { protocolo, retencao: 'Sim'|'Não'|'CONFLITO'|'', periodos:[AAAAMM] }.
+ * "contestamos SEM RETENÇÃO" = Não; "COM RETENÇÃO" = Sim; as duas = CONFLITO. O valor da carta é imagem: não é lido.
+ */
+function CR_lerCartaDocx(xml) {
+  var txt = String(xml || '').replace(/<\/w:p>/g, '\n').replace(/<w:tab\/>/g, ' ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/[ \u00a0]+/g, ' ');
+  var out = { protocolo: '', retencao: '', periodos: [], texto: txt };
+  var m = txt.match(/CT\s*-?\s*(\d+)\s*-\s*(\d{4})/i);
+  if (m) out.protocolo = 'CT-' + m[1] + '-' + m[2];
+  var sem = /sem\s+reten[çc][ãa]o/i.test(txt), com = /com\s+reten[çc][ãa]o/i.test(txt);
+  out.retencao = sem && com ? 'CONFLITO' : sem ? 'Não' : com ? 'Sim' : '';
+  (txt.match(/\b20\d{2}(0[1-9]|1[0-2])\b/g) || []).forEach(function (p) { if (out.periodos.indexOf(p) === -1) out.periodos.push(p); });
+  return out;
+}
+
 /** HTML do e-mail → texto com quebras de linha e células separadas por TAB. */
 function CR_textoHtml(html) {
   return String(html || '')
@@ -263,11 +339,13 @@ function CR_conferir(leitura, corpo, periodo, mapa, retencaoEscolhida) {
   var linha = CR_linhaControle(mapa, leitura.operadora, leitura.tipoServico);
   if (!linha && leitura.tipoServico) erros.push('Tipo de serviço "' + leitura.tipoServico + '" da ' + leitura.operadora + ' sem linha do Controle configurada (CR_LINHAS no Config.gs).');
   if (valor !== null && !(valor > 0)) erros.push('Valor contestado zerado no arquivo: nada a lançar.');
-  if (corpo.valor === null) avisos.push({ id: 'CR_SEM_VALOR_CORPO:' + leitura.protocolo, mensagem: 'Não achei o valor no corpo do e-mail; vale o do arquivo (' + (valor === null ? '—' : CR_fmt(valor)) + ').' });
+  if (corpo.valor === null && leitura.valorSoNoArquivo) { /* VIVO: valor só na base (na carta é imagem) */ }
+  else if (corpo.valor === null) avisos.push({ id: 'CR_SEM_VALOR_CORPO:' + leitura.protocolo, mensagem: 'Não achei o valor no corpo do e-mail; vale o do arquivo (' + (valor === null ? '—' : CR_fmt(valor)) + ').' });
   else if (valor !== null && Math.abs(corpo.valor - valor) >= 0.005) erros.push('Corpo do e-mail diz R$ ' + CR_fmt(corpo.valor) + ' e o arquivo ' + CR_fmt(valor) + '.');
   if (corpo.com !== null && corpo.sem !== null && valor !== null && Math.abs(corpo.com + corpo.sem - valor) >= 0.005)
     erros.push('Com retenção (' + CR_fmt(corpo.com) + ') + sem retenção (' + CR_fmt(corpo.sem) + ') não fecha com o valor contestado (' + CR_fmt(valor) + ').');
-  if (corpo.retencao === 'CONFLITO') erros.push('O corpo do e-mail se contradiz sobre a retenção (tabela × frase). Confira o e-mail e cadastre pela tela Contestações.');
+  if (corpo.retencao === 'CONFLITO') erros.push(leitura.operadora === 'VIVO' ? 'A carta CT fala em "sem retenção" e "com retenção". Confira a carta e cadastre pela tela Contestações.'
+    : 'O corpo do e-mail se contradiz sobre a retenção (tabela × frase). Confira o e-mail e cadastre pela tela Contestações.');
   if (corpo.retencao === 'MISTA') erros.push('O e-mail tem parte com retenção (' + CR_fmt(corpo.com) + ') e parte sem (' + CR_fmt(corpo.sem) + '). Cadastre pela tela Contestações.');
   var ret = corpo.retencao === 'Sim' || corpo.retencao === 'Não' ? corpo.retencao : (retencaoEscolhida === 'Sim' || retencaoEscolhida === 'Não' ? retencaoEscolhida : '');
   return { erros: erros, avisos: avisos, linha: linha, retencao: ret, valor: valor, retencaoDoEmail: corpo.retencao === 'Sim' || corpo.retencao === 'Não' };
@@ -276,6 +354,9 @@ function CR_conferir(leitura, corpo, periodo, mapa, retencaoEscolhida) {
 /** Texto da conferência para a tela. */
 function CR_textoConferencia(l, corpo) {
   var c = corpo.valor === null ? ' · valor não achado no corpo do e-mail' : ' · corpo do e-mail R$ ' + CR_fmt(corpo.valor);
+  if (l.operadora === 'VIVO') return 'Base VU-M: ' + l.linhas.length + ' EOT(s), soma da Diferença VB ' + CR_fmt(l.somaLinhas) + ' = TOTAL BRISANET ' +
+    (l.totalBrisanet === null ? '—' : CR_fmt(l.totalBrisanet)) + ' − TOTAL TBRA ' + CR_fmt(l.totalTbra || 0) + ' (' + l.linhas.map(function (x) { return 'EOT ' + x.eot + ' ' + CR_fmt(x.valor); }).join(' · ') +
+    ') · retenção pela carta CT (o valor da carta é imagem)';
   if (l.operadora === 'TIM') return 'FORMULÁRIO: ' + l.linhas.length + ' EOT(s), soma da DIFERENÇA VALOR ' + CR_fmt(l.somaLinhas) + ' = TOTAL CONTESTADO ' + (l.total === null ? '—' : CR_fmt(l.total)) + c;
   var pos = l.pares.filter(function (p) { return p.contestado > 0; });
   return 'Recalculado (o arquivo veio sem valores salvos): faturado brisanet ' + CR_fmt(l.faturado) + ' × expectativa Surf ' + CR_fmt(l.expectativa) +
@@ -294,7 +375,10 @@ function CR_textoConferencia(l, corpo) {
 function CR_consultas(periodo) {
   var d = function (p) { return p.substring(0, 4) + '/' + p.substring(4, 6) + '/01'; };
   var datas = ' has:attachment after:' + d(CR_somarMes(periodo, 1)) + ' before:' + d(CR_somarMes(periodo, 3));
-  return ['subject:(CONTESTACAO OR CONTESTAÇÃO) subject:(BRISANET) subject:(TIM)' + datas, 'Surf filename:(xlsx OR xls)' + datas];
+  // VIVO: o assunto já traz o período (MM.AAAA), então a janela de datas pode ser maior (até 3 meses depois).
+  var datasVivo = ' has:attachment after:' + d(CR_somarMes(periodo, 1)) + ' before:' + d(CR_somarMes(periodo, 4));
+  return ['subject:(CONTESTACAO OR CONTESTAÇÃO) subject:(BRISANET) subject:(TIM)' + datas, 'Surf filename:(xlsx OR xls)' + datas,
+          'subject:(CONTESTACAO OR CONTESTAÇÃO) subject:(BRISANET) subject:(TBRA OR VIVO OR TELEFONICA)' + datasVivo];
 }
 function CR_consulta(periodo) { return CR_consultas(periodo).join(' | '); }
 
@@ -337,8 +421,14 @@ function CR_carregar(ref, cache) {
   var m = cache[ref.msgId] || (cache[ref.msgId] = GmailApp.getMessageById(ref.msgId));
   var an = m.getAttachments().filter(function (x) { return x.getName() === ref.nome; })[0];
   if (!an) throw new Error('O anexo ' + ref.nome + ' não está mais no e-mail. Busque de novo.');
-  var blob = an.copyBlob();
-  return { blob: blob, hash: Entrada_hash(blob.getBytes()), html: m.getBody(), assunto: m.getSubject(),
+  var blob = an.copyBlob(), docx = null;
+  // Carta CT em .docx (VIVO): texto do word/document.xml, lido no servidor.
+  var dx = m.getAttachments().filter(function (x) { return /\.docx$/i.test(x.getName()); })[0];
+  if (dx) {
+    var xml = Utilities.unzip(dx.copyBlob()).filter(function (b) { return b.getName() === 'word/document.xml'; })[0];
+    docx = { nome: dx.getName(), blob: dx.copyBlob(), hash: Entrada_hash(dx.copyBlob().getBytes()), xml: xml ? xml.getDataAsString('UTF-8') : '' };
+  }
+  return { blob: blob, docx: docx, hash: Entrada_hash(blob.getBytes()), html: m.getBody(), assunto: m.getSubject(),
     data: Utilities.formatDate(m.getDate(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm'), dataInicio: Utilities.formatDate(m.getDate(), 'America/Sao_Paulo', 'dd/MM/yyyy') };
 }
 
@@ -363,16 +453,28 @@ function CR_analisar(periodo, itens, d, lidos, cacheMsg, gravar) {
     try {
       var src = CR_carregar(it.ref, cacheMsg);
       t.hash = src.hash; t.email = { assunto: src.assunto, data: src.data };
-      var l = it.operadora === 'TIM' ? CR_lerTim((it.planilha || {}).abas) : CR_lerSurf((it.planilha || {}).abas);
-      var corpo = CR_lerCorpo(src.html), cf = CR_conferir(l, corpo, periodo, mapa, it.retencao);
-      t.protocolo = l.protocolo; t.tipoServico = l.tipoServico; t.valor = cf.valor; t.retencao = cf.retencao; t.retencaoDoEmail = cf.retencaoDoEmail;
+      var abas = (it.planilha || {}).abas, l = it.operadora === 'TIM' ? CR_lerTim(abas) : it.operadora === 'VIVO' ? CR_lerVivo(abas) : CR_lerSurf(abas);
+      var corpo = CR_lerCorpo(src.html);
+      if (it.operadora === 'VIVO') {   // retenção e nº da CT vêm da carta .docx; o corpo do e-mail não traz nada
+        if (!src.docx) l.erros.push('E-mail da VIVO sem a carta CT (.docx): é dela que vem a retenção.');
+        else {
+          var ct = CR_lerCartaDocx(src.docx.xml);
+          if (!ct.protocolo) l.erros.push('Não achei o número da CT na carta ' + src.docx.nome + '.');
+          if (ct.periodos.length && ct.periodos.indexOf(String(periodo)) === -1) l.erros.push('A carta CT fala de ' + ct.periodos.join(', ') + ', não de ' + periodo + '.');
+          l.protocolo = ct.protocolo; l.carta = src.docx.nome;
+          corpo = { valor: null, com: null, sem: null, retencao: ct.retencao, fonte: 'carta' };
+          if (!ct.retencao) l.erros.push('A carta CT não diz "com retenção" nem "sem retenção".');
+        }
+      }
+      var cf = CR_conferir(l, corpo, periodo, mapa, it.retencao);
+      t.protocolo = l.protocolo; t.tipoServico = l.tipoServico; t.valor = cf.valor; t.retencao = cf.retencao; t.retencaoDoEmail = cf.retencaoDoEmail; t.retencaoFonte = corpo.fonte === 'carta' ? 'carta CT' : 'corpo do e-mail';
       t.conferencia = CR_textoConferencia(l, corpo);
       if (cf.linha) { t.tipoBrisa = cf.linha.tipoBrisa; t.tipoParceiro = cf.linha.tipoParceiro; }
       t.avisos = cf.avisos;
       if (cf.erros.length) { t.erros = cf.erros; telas.push(t); return; }
       var dados = { lado: 'RELACIONADA', protocolo: l.protocolo, dataInicio: src.dataInicio, operadora: it.operadora, tipoBrisa: cf.linha.tipoBrisa,
         tipoParceiro: cf.linha.tipoParceiro, periodo: String(periodo), valor: cf.valor, retencao: cf.retencao || 'Não', situacao: 'EM ESPERA',
-        obs: 'E-mail "' + src.assunto + '" de ' + src.data + ' · ' + it.ref.nome + ' · ' + l.tipoServico + ' · sha256:' + src.hash.substring(0, 12) };
+        obs: 'E-mail "' + src.assunto + '" de ' + src.data + ' · ' + it.ref.nome + (l.carta ? ' + ' + l.carta : '') + ' · ' + l.tipoServico + ' · sha256:' + src.hash.substring(0, 12) };
       var p = Contest_planejar('REGISTRAR', dados, d, sim, []);
       if (p.erros.some(function (e) { return e.codigo === 'CONTEST_DUPLICADA'; })) {
         t.status = 'JA_NO_SISTEMA'; t.motivo = 'O protocolo ' + l.protocolo + ' já está cadastrado. Para mudar, use a tela Contestações.'; telas.push(t); return;
@@ -432,6 +534,8 @@ function CR_aprovarBusca(periodo, marcadas, email, cacheMsg) {
     var url = Persist_guardarOriginal(String(periodo), { provedor: it.operadora, subpasta: 'Contestação', nome: it.ref.nome, hash: src.hash,
       base64: Utilities.base64Encode(src.blob.getBytes()) });
     logs.push('Drive: ' + url);
+    if (src.docx) logs.push('Drive (carta): ' + Persist_guardarOriginal(String(periodo), { provedor: it.operadora, subpasta: 'Contestação', nome: src.docx.nome, hash: src.docx.hash,
+      base64: Utilities.base64Encode(src.docx.blob.getBytes()) }));
     Log_registrar('CONTEST_RECEBIDA', p.nova.id, [it.ref.nome], [src.hash], 'GRAVADO', periodo + ' · ' + src.assunto + ' · ' + logs.join(' | '));
     var cel = p.celulas.filter(function (c) { return c.col === CTRL_COL_O; })[0];
     soma += p.nova.valor;

@@ -40,6 +40,18 @@ const surf = (totalSalvo) => ({ abas: {
     ['J74', 'A55', '202611', '202611', 'x', 0, 'LSNV', 'N', 1, 1, 0.01499, 40.00, 1.00, 4.00, '', '81']] } });
 ctx.SURF = surf(''); ctx.SURF_SALVO_ERRADO = surf(99);
 
+// VIVO: aba Contest no layout real de 10/2026 (A2 período, bloco VU-M, VB por EOT; Diferença = E − C).
+const vivo = (per, eots, extra) => { const c = [['Mês Tráfego'], [Number(per)], [], [], ['VU-M'], [], ['', 'TBRA', '', 'BRISANET', '', 'Diferença', '', 'Variação Perc.', ''],
+  ['EOT', 'Minutos', 'VB', 'Minutos', 'VB', 'Minutos', 'VB', 'Minutos', 'VB']]; let tb = 0, tt = 0;
+  eots.forEach(([eot, t, b, g]) => { tb += b; tt += t; c.push([eot, 0, t, 100, b, 100, g === undefined ? Math.round((b - t) * 100) / 100 : g, 1, 1]); });
+  c.push(['TOTAL', 0, Math.round(tt * 100) / 100, 100, Math.round(tb * 100) / 100, '', '', '', '']);
+  if (extra) c.push([], [extra], [], ['', 'TBRA', '', 'BRISANET', '', 'Diferença', '', '', ''], ['EOT', 'Minutos', 'VB', 'Minutos', 'VB', 'Minutos', 'VB'], [1, 0, 0, 1, 1, 1, 1], ['TOTAL', 0, 0, 1, 1]);
+  return { abas: { Contest: c } }; };
+ctx.VIVO_REAL = vivo('202610', [[39, 0, 2.93], [70, 0, 22.55], [78, 0, 4.82], [452, 0, 554.92]]);
+ctx.VIVO_11 = vivo('202611', [[39, 0, 2.93], [70, 0, 22.55], [78, 0, 4.82], [452, 0, 554.92]]);
+const cartaVivo = (ret, per) => '<w:document><w:body><w:p><w:r><w:t>CT- 374-2026</w:t></w:r></w:p><w:p><w:r><w:t>ASSUNTO: CONTESTAÇÃO DETRAF TBRA X BRISANET – ' + per +
+  '</w:t></w:r></w:p><w:p><w:r><w:t>Em função de divergências ... no mês de ' + per + ', contestamos </w:t></w:r><w:r><w:t>' + ret + ' RETENÇÃO</w:t></w:r><w:r><w:t> os valores conforme abaixo.</w:t></w:r></w:p></w:body></w:document>';
+
 const corpoTim = v => `<p>... relativo a Contesta&ccedil;&atilde;o Ciclo - Tráfego Inicial LOCAL TU_RL, referente ao ciclo 11/2026, no valor total de <b>R$ ${v} (cem reais), não serão retidos financeiramente no Encontro de Contas</b>.</p>`;
 const corpoSurf = (v, com, sem) => `<div>identificamos divergências que nos levam a apresentar a contestação de R$ ${v} (...) ${com === '0' ? 'sem' : 'com'} retenção.</div>` +
   `<table><tr><td>Valor Contestado</td><td></td><td>Valor com Retenção</td><td></td><td>Valor sem Retenção</td><td></td></tr>` +
@@ -89,23 +101,28 @@ t('corpo: tabela com/sem retenção (SURF) e frase "não serão retidos" (TIM)',
 
 // ---- conferência e gravação com Controle e Gmail simulados ----
 const linhaCtrl = (tb, op, tp, o, p) => ['BRISANET', tb, op, tp, '-', '', '202611', 'NOVEMBRO', 0, 0, 0, 0, 0, 'Não', o, p, '', '', '', ''];
-const controle = (o1 = 0) => ({ aba: {}, n: 3, v: [linhaCtrl('STFC', 'TIM', 'SMP/STFC', o1, 'Não'), linhaCtrl('SMP', 'TIM', 'STFC', 0, 'Não'), linhaCtrl('SMP', 'SURF', 'SMP', 0, 'Não')],
-  fMP: [['', '', '', ''], ['', '', '', ''], ['', '', '', '']] });
+const controle = (o1 = 0) => ({ aba: {}, n: 4, v: [linhaCtrl('STFC', 'TIM', 'SMP/STFC', o1, 'Não'), linhaCtrl('SMP', 'TIM', 'STFC', 0, 'Não'), linhaCtrl('SMP', 'SURF', 'SMP', 0, 'Não'),
+  linhaCtrl('SMP', 'VIVO', 'STFC', 0, 'Não')],
+  fMP: [['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', '']] });
 const msgs = {
   mA: { assunto: 'CONTESTAÇÃO - TIM S.A E BRISANET - LOCAL TU_RL - CICLO [112026]', corpo: corpoTim('300,30'), anexo: 'A.zip' },
   mB: { assunto: 'CONTESTAÇÃO - TIM S.A E BRISANET - LONGA TU_RL - CICLO [112026]', corpo: corpoTim('50,00'), anexo: 'B.zip' },
   mS: { assunto: 'Contestação_Surf_DETRAF_SMP_BRISANET_122026', corpo: corpoSurf('39,50', '39,50', '0'), anexo: 'S.xlsx' },
   mX: { assunto: 'CONTESTAÇÃO - TIM S.A E BRISANET - LOCAL VU_M - CICLO [112026]', corpo: corpoTim('10,00'), anexo: 'X.zip' },
   mD: { assunto: 'CONTESTAÇÃO - TIM S.A E BRISANET - LONGA TU_RL - CICLO [112026]', corpo: corpoTim('51,00'), anexo: 'D.zip' },
-  mN: { assunto: 'Contestação_Surf_DETRAF_SMP_BRISANET_122026', corpo: '<p>segue</p>', anexo: 'N.xlsx' }
+  mN: { assunto: 'Contestação_Surf_DETRAF_SMP_BRISANET_122026', corpo: '<p>segue</p>', anexo: 'N.xlsx' },
+  mV: { assunto: 'CONTESTAÇÃO TBRA X BRISANET - 11.2026', corpo: '<p>Prezados, segue contestação.</p>', anexo: 'V.xlsx', docx: 'CT-0374-2026.docx', xml: cartaVivo('SEM', '202611') },
+  mW: { assunto: 'CONTESTAÇÃO TBRA X BRISANET - 11.2026', corpo: '<p>segue</p>', anexo: 'W.xlsx' }
 };
 let seq = 0;
+const unzipMock = b => [{ getName: () => 'word/document.xml', getDataAsString: () => b.xml }];
 Object.assign(ctx, {
   Utilities: { formatDate: (d, tz, f) => f === 'dd/MM/yyyy' ? '10/12/2026' : f === 'yyyyMMddHHmmss' ? '20261211' + String(++seq).padStart(6, '0') : '10/12/2026 15:19',
-    base64Encode: () => 'b64' },
+    base64Encode: () => 'b64', unzip: unzipMock },
   Entrada_hash: b => 'hash-' + b,
   GmailApp: { getMessageById: id => ({ getSubject: () => msgs[id].assunto, getBody: () => msgs[id].corpo, getDate: () => new Date(2026, 11, 10),
-    getAttachments: () => [{ getName: () => msgs[id].anexo, copyBlob: () => ({ nome: msgs[id].anexo, getBytes: () => msgs[id].anexo }) }] }) }
+    getAttachments: () => [{ getName: () => msgs[id].anexo, copyBlob: () => ({ nome: msgs[id].anexo, getBytes: () => msgs[id].anexo }) }].concat(msgs[id].docx ?
+      [{ getName: () => msgs[id].docx, copyBlob: () => ({ nome: msgs[id].docx, xml: msgs[id].xml, getBytes: () => msgs[id].docx }) }] : []) }) }
 });
 const item = (op, id, planilha, retencao) => ({ operadora: op, ref: { msgId: id, nome: msgs[id].anexo, interno: '' }, planilha, retencao });
 const analisar = (itens, o1, lista) => { ctx.ITENS = itens; ctx.D = controle(o1); ctx.L = { aba: null, dados: [], lista: lista || [] }; return JSON.parse(JSON.stringify(run("CR_analisar('202611', ITENS, D, L, {})").map(CR_x => CR_x))); };
@@ -149,5 +166,44 @@ t('aprovação: confere de novo; o que muda desde a prévia é pulado e não ent
   assert.deepStrictEqual(gravou, [['CT-0002-WFMS-UNW-GGFC-2026', '15:-50,16:Não'], ['SURF-202611-SMP', '15:-39.5,16:Sim']]);
   assert.strictEqual(r.gravadas.length, 2); assert.ok(/O3 = -50,00 · retenção Não/.test(r.gravadas[0]), r.gravadas[0]);
   assert.deepStrictEqual(Array.from(r.puladas), ['TIM CT-0001-WFMS-UNW-GGFC-2026: o arquivo mudou desde a prévia. Busque de novo.']);
+});
+t('VIVO: assunto "CONTESTAÇÃO TBRA X BRISANET - MM.AAAA" = período; consulta própria', () => {
+  assert.strictEqual(run("CR_operadoraDoAssunto('CONTESTAÇÃO TBRA X BRISANET - 10.2026', '202610')"), 'VIVO');
+  assert.strictEqual(run("CR_operadoraDoAssunto('CONTESTAÇÃO TBRA X BRISANET - 10.2026', '202611')"), '');
+  assert.strictEqual(run("CR_operadoraDoAssunto('RES: CONTESTAÇÃO TBRA X BRISANET - 10.2026', '202610')"), 'VIVO');
+  const q = run("CR_consultas('202610')");
+  assert.ok(/subject:\(TBRA OR VIVO OR TELEFONICA\)/.test(q[2]) && /after:2026\/11\/01 before:2027\/02\/01/.test(q[2]), q[2]);
+});
+t('VIVO: base 10/2026 real = 585,22 (Σ Diferença VB, confere com TOTAL BRISANET − TBRA)', () => {
+  const r = run('CR_lerVivo(VIVO_REAL.abas)');
+  assert.deepStrictEqual([r.periodo, r.tipoServico, r.linhas.length, r.total, r.totalBrisanet, r.totalTbra, r.erros.length], ['202610', 'VU-M', 4, 585.22, 585.22, 0, 0]);
+});
+t('VIVO: diferença negativa desconta; G ≠ E − C é erro; bloco além do VU-M é erro; sem período é erro', () => {
+  ctx.V = vivo('202611', [[39, 10, 25.5], [70, 30, 20]]);   // +15,50 e −10,00 = 5,50
+  assert.deepStrictEqual([run('CR_lerVivo(V.abas).total'), run('CR_lerVivo(V.abas).erros.length')], [5.5, 0]);
+  ctx.V = vivo('202611', [[39, 0, 10, 9.99]]);
+  assert.ok(/Diferença VB 9,99 ≠ BRISANET 10,00 − TBRA 0,00/.test(run('CR_lerVivo(V.abas).erros.join()')));
+  ctx.V = vivo('202611', [[39, 0, 10]], 'TU-RL');
+  assert.ok(/Bloco não previsto.*TU-RL/.test(run('CR_lerVivo(V.abas).erros.join()')), run('CR_lerVivo(V.abas).erros.join()'));
+  ctx.V = vivo('202611', [[39, 0, 10]]); ctx.V.abas.Contest[1] = [''];
+  assert.ok(/sem o período/.test(run('CR_lerVivo(V.abas).erros.join()')));
+  assert.ok(/aba Contest/.test(run('CR_lerVivo({}).erros.join()')));
+});
+t('VIVO: carta CT .docx dá protocolo e retenção (SEM → Não, COM → Sim, as duas → CONFLITO)', () => {
+  ctx.X = cartaVivo('SEM', '202610'); assert.deepStrictEqual(JSON.parse(run('JSON.stringify((function(r){return [r.protocolo,r.retencao,r.periodos]})(CR_lerCartaDocx(X)))')), ['CT-374-2026', 'Não', ['202610']]);
+  ctx.X = cartaVivo('COM', '202610'); assert.strictEqual(run('CR_lerCartaDocx(X).retencao'), 'Sim');
+  ctx.X = cartaVivo('SEM', '202610') + 'com retenção'; assert.strictEqual(run('CR_lerCartaDocx(X).retencao'), 'CONFLITO');
+  ctx.X = '<w:p><w:t>segue</w:t></w:p>'; assert.deepStrictEqual([run('CR_lerCartaDocx(X).protocolo'), run('CR_lerCartaDocx(X).retencao')], ['', '']);
+});
+t('VIVO: prévia grava O (−585,22) e P = Não na linha SMP/VIVO/STFC; sem docx é erro; carta de outro mês é erro', () => {
+  const r = analisar([item('VIVO', 'mV', ctx.VIVO_11)]);
+  assert.deepStrictEqual([r[0].status, r[0].protocolo, r[0].linha, r[0].novo, r[0].retencao, r[0].retencaoDoEmail, r[0].retencaoFonte, r[0].tipoParceiro],
+    ['APROVAR', 'CT-374-2026', 6, -585.22, 'Não', true, 'carta CT', 'STFC'], JSON.stringify(r[0]));
+  assert.deepStrictEqual(r[0].avisos, []);   // corpo sem valor não gera aviso para a VIVO
+  const w = analisar([item('VIVO', 'mW', ctx.VIVO_11)]);
+  assert.strictEqual(w[0].status, 'ERRO'); assert.ok(/sem a carta CT/.test(w[0].erros.join()), w[0].erros.join());
+  msgs.mV.xml = cartaVivo('SEM', '202610');
+  const o = analisar([item('VIVO', 'mV', ctx.VIVO_11)]); msgs.mV.xml = cartaVivo('SEM', '202611');
+  assert.strictEqual(o[0].status, 'ERRO'); assert.ok(/carta CT fala de 202610/.test(o[0].erros.join()), o[0].erros.join());
 });
 console.log('\n' + ok + ' testes ok');

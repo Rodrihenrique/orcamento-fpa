@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.14.4)
+# Sistema de execução DETRAF (v0.15.0)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,12 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.15.0 — Contestação recebida da VIVO pela busca no e-mail
+- E-mail "CONTESTAÇÃO TBRA X BRISANET - MM.AAAA" (MM.AAAA = período). Consulta própria no Gmail (assunto com TBRA/VIVO/TELEFONICA), recebidos do mês seguinte ao período até 3 meses depois; o período é conferido no assunto, na base e na carta.
+- Valor: aba **Contest** da base xlsx, bloco **VU-M**: soma da coluna **Diferença VB** por EOT (negativa desconta), conferida linha a linha com BRISANET VB − TBRA VB e no total com TOTAL BRISANET VB − TOTAL TBRA VB. Bloco além do VU-M = erro (ainda não configurado). 10/2026 (referência): 585,22 = EOT 39 2,93 + 70 22,55 + 78 4,82 + 452 554,92.
+- Retenção e protocolo: da **carta CT (.docx)** — "SEM RETENÇÃO" = Não, "COM RETENÇÃO" = Sim, as duas = erro; protocolo = nº da CT (ex.: CT-374-2026). O valor da carta é imagem e não é lido. E-mail sem .docx = erro. O corpo do e-mail não traz valor nem retenção (sem aviso por isso).
+- Linha do Controle: SMP / VIVO / STFC (`CR_LINHAS` 'VIVO|VU-M'). A carta também vai para o Drive (`Originais/VIVO/Contestação/AAAAMM`).
 
 ## v0.14.4 — operadoras com cor, subtítulos e botão de informação (esboços v26–v28)
 - Operadora com ponto na cor (e faixa colorida em Pendências, Contestações e cartões do B&K), como em "Valores por operadora".
