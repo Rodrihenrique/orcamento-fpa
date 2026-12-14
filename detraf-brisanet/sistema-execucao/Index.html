@@ -429,7 +429,11 @@
   .btn-pag[disabled] { color: #B5B5B5; border-color: var(--borda); background: #fff; cursor: not-allowed; }
   .pg-modal { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 41; background: #fff; border-radius: 14px; width: min(1240px, 96vw); max-height: 94vh;
     display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.25); border-top: 4px solid var(--laranja); }
-  .pg-modal .cab { padding: 16px 22px 10px; display: flex; gap: 12px; align-items: flex-start; }
+  .pg-modal .cab { padding: 16px 22px 10px; display: flex; gap: 6px; align-items: flex-start; }
+  .pg-modal.cheia { left: 12px; top: 12px; right: 12px; bottom: 12px; transform: none; width: auto; max-height: none; }
+  .pg-exp { width: 34px; height: 34px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--texto); cursor: pointer; display: grid; place-items: center; }
+  .pg-exp:hover { background: var(--fundo); border-color: var(--borda); }
+  .pg-exp svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .pg-modal .cab h2 { margin: 0; font-size: 18px; color: var(--titulo); } .pg-modal .cab p { margin: 3px 0 0; color: var(--suave); font-size: 13px; }
   .pg-modal .corpo { padding: 6px 22px 14px; overflow: auto; display: grid; gap: 12px; }
   .pg-modal .pe { padding: 12px 22px 16px; display: flex; gap: 10px; align-items: center; border-top: 1px solid var(--borda); }
@@ -1041,7 +1045,7 @@
 </div>
 <div class="veu" id="pgVeu" hidden></div>
 <div class="pg-modal" id="pgModal" role="dialog" aria-modal="true" aria-labelledby="pgTit" hidden>
-  <div class="cab"><div style="flex:1"><h2 id="pgTit">Solicitar pagamento</h2><p id="pgSub">Revise e envie. O e-mail sai da sua conta e fica registrado no log.</p></div><button type="button" class="btn btn-fant btn-sm" id="pgFechar">Fechar</button></div>
+  <div class="cab"><div style="flex:1"><h2 id="pgTit">Solicitar pagamento</h2><p id="pgSub">Revise e envie. O e-mail sai da sua conta e fica registrado no log.</p></div><button type="button" class="pg-exp" id="pgExpandir" title="Expandir" aria-label="Expandir" aria-pressed="false"><svg viewBox="0 0 24 24"><path id="pgExpIco" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><button type="button" class="btn btn-fant btn-sm" id="pgFechar">Fechar</button></div>
   <div class="corpo" id="pgCorpo"></div>
   <div class="pe"><span class="msg" id="pgMsg" role="status"></span><button type="button" class="btn btn-sec" id="pgCancelar">Cancelar</button><button type="button" class="btn btn-pri" id="pgEnviar">Enviar e-mail</button></div>
 </div>
@@ -2515,7 +2519,7 @@
     if (dif) selos.push(badge('b-erro', dif + ' diferente' + (dif > 1 ? 's' : '') + ' da planilha'));
     if (!pend && !dif) selos.push(badge('b-ok', 'sem pendência'));
     var pedidos = pagPedidos(op, null);
-    if (pedidos.length) { var bs = badge('b-azul', 'pagamento solicitado ' + pedidos[pedidos.length - 1].data.substring(0, 5)); bs.title = pedidos.map(function (x) { return x.data + ' · ' + x.usuario + ' · ' + brl(x.valor) + ' · ' + x.tipos; }).join('\n'); selos.unshift(bs); }
+    if (pedidos.length) { var bs = badge('b-azul', 'pagamento solicitado ' + pedidos[pedidos.length - 1].data.substring(0, 5)); bs.title = pedidos.map(function (x) { return x.data + ' · ' + x.usuario + ' · ' + brl(Math.abs(x.valor)) + ' · ' + x.tipos; }).join('\n'); selos.unshift(bs); }
     // "tudo" = líquido da operadora (todos os grupos); com mais de um grupo o uso normal é o botão de cada grupo
     var btTudo = botaoPag(d.grupos.length > 1 ? 'Solicitar pagamento do líquido' : 'Solicitar pagamento', !(totalOp < -0.004), function () { abrirPagamento(op, null); });
     if (d.grupos.length > 1) btTudo.title = btTudo.disabled ? 'Líquido da operadora a favor da brisanet: não há o que pagar' : 'Exceção: um e-mail com o líquido de todos os grupos (' + brl(Math.abs(totalOp)) + ')';
@@ -2619,6 +2623,12 @@
   }
   function fecharPagamento() { $('pgVeu').hidden = true; $('pgModal').hidden = true; pag = null; }
   $('pgFechar').addEventListener('click', fecharPagamento);
+  // Expandir / restaurar o modal (fica como o usuário deixou até recarregar a página)
+  $('pgExpandir').addEventListener('click', function () {
+    var cheia = $('pgModal').classList.toggle('cheia'), b = $('pgExpandir');
+    b.title = cheia ? 'Restaurar tamanho' : 'Expandir'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', cheia ? 'true' : 'false');
+    $('pgExpIco').setAttribute('d', cheia ? 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7' : 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7');
+  });
   $('pgCancelar').addEventListener('click', fecharPagamento);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('pgModal').hidden) fecharPagamento(); });
 
@@ -2673,7 +2683,7 @@
       c.appendChild(el('div', { class: 'pg-alerta', text: 'Exceção: este e-mail pede o líquido de todos os grupos da ' + pag.op + ', inclusive os a favor da brisanet. O normal é pedir cada grupo pelo botão da linha "Encontro do grupo".' }));
     if (pag.fora.length) c.appendChild(el('div', { class: 'pg-alerta', text: 'Fora deste e-mail (saldo a favor da brisanet): ' + pag.fora.map(function (g) { return g.linhas.map(function (i) { var l = ctDados.encontro.linhas.filter(function (x) { return x.idx === i; })[0]; return l ? tipoTxt(l) : ''; }).join(' + ') + ' ' + brlS(g.r); }).join('; ') + '.' }));
     var ped = pag.chaves.reduce(function (a, k) { return a.concat(pagPedidos(pag.op, k)); }, []);
-    if (ped.length) c.appendChild(el('div', { class: 'pg-alerta azul', text: 'Pagamento já solicitado para este grupo em ' + ped.map(function (x) { return x.data + ' por ' + x.usuario + ' (' + brl(x.valor) + ')'; }).join('; ') + '. Ao enviar, o sistema pede confirmação.' }));
+    if (ped.length) c.appendChild(el('div', { class: 'pg-alerta azul', text: 'Pagamento já solicitado para este grupo em ' + ped.map(function (x) { return x.data + ' por ' + x.usuario + ' (' + brl(Math.abs(x.valor)) + ')'; }).join('; ') + '. Ao enviar, o sistema pede confirmação.' }));
 
     var cab = el('div', { class: 'pg-cab' });
     var acPara = el('div', { class: 'pg-ac' });
@@ -2770,7 +2780,7 @@
         if (pag !== p) return;
         if (!r.ok && r.duplicado) {
           p.confirmarDup = true; pagValidar();
-          pagMsg('Já foi pedido: ' + r.duplicado.map(function (x) { return x.data + ' por ' + x.usuario + ' (' + brl(x.valor) + ')'; }).join('; ') + '. Clique de novo para enviar mesmo assim.', true);
+          pagMsg('Já foi pedido: ' + r.duplicado.map(function (x) { return x.data + ' por ' + x.usuario + ' (' + brl(Math.abs(x.valor)) + ')'; }).join('; ') + '. Clique de novo para enviar mesmo assim.', true);
           return;
         }
         if (!r.ok) { pagValidar(); pagMsg(r.erro, true); return; }

@@ -58,7 +58,7 @@ var CONFIG_PADRAO = {
   ABA_PAG_DESTINATARIOS: 'PagDestinatarios',   // destinatários padrão, versionados (a última versão vale)
   PAG_LIMITE_ANEXOS_MB: '20',
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.19.2'
+  VERSAO_SISTEMA: '0.19.3'
 };
 
 var CONFIG_OBRIGATORIAS = [

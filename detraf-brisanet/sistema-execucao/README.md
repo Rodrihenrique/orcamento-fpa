@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.19.2)
+# Sistema de execução DETRAF (v0.19.3)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,9 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.19.3 — modal de pagamento com botão de expandir
+- Ícone ao lado de "Fechar" amplia o modal para quase a tela toda; clicar de novo volta ao tamanho normal.
 
 ## v0.19.2 — e-mail de pagamento sem assinatura no corpo
 - 1º envio real OK (Rodrigo, 14/12). O campo de assinatura saiu do modal e do corpo: cada usuário envia do próprio Gmail.
