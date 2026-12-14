@@ -61,6 +61,22 @@ const cartaClaro = (n, tipo, mes, ret, valor, ext) => 'CT - GNI - ' + n.split(''
 ctx.CLARO_BK = { texto: cartaClaro('7460', 'SMP / B&K', 'novembro', 'Com', '9 . 292 ,00', 'Nove mil e duzentos e noventa e dois   r eais') };
 ctx.CLARO_SMS = { texto: cartaClaro('7459', 'SMP / SMS', 'novembro', 'Sem', '706 ,38', 'Setecentos e seis reais e trinta e oito centavos') };
 
+// OI: aba CONTESTACAO no layout real de 10/2026 (cabeçalho na linha 7, "Total Geral" no fim).
+const oi = (doc, cat, rem, ufs, tot) => { const c = [['Relatório Contestação'], ['Empresa(s) Contestada(s): BRISANET'], ['Empresa Contestadora: OI S.A.'],
+  ['M\ufffds de Tráfego: 202611', '', '', '', '', '', '', '', '', '', 'Data Contestação: 13/12/2026'], ['Documento NO.: ' + doc], [],
+  ['Uf Externa / Interna', 'Filial', 'Filial Contestada', 'Categoria', 'Remuneração', 'M\ufffds/Ano de Referência', 'Chamadas', 'Minutos', 'Valor', 'Chamadas Operadora', 'Minutos Operadora',
+   'Valor Operadora', 'Diferença de Chamadas', 'Diferença de Minutos', 'Diferença de Valores', '% da Diferença de Chamadas', '% da Diferença de Minutos', '% da Diferença de Valores',
+   'Valor Contestado', 'Valor Contestado Com Retenção', 'Valor Contestado Sem Retenção']]; let sv = 0, sc = 0, ss = 0;
+  ufs.forEach(([uf, v, com, sem, cat2]) => { sv += v; sc += com; ss += sem; c.push([uf, '-', '-', cat2 || cat, rem, '202611', 1, 1, 0, 2, 2, v, 1, 1, v, 100, 100, 100, v, com, sem]); });
+  const r = x => Math.round(x * 100) / 100; c.push([]);
+  c.push(['Total Geral', '', '', '', '', '', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0].concat(tot || [r(sv), r(sc), r(ss)]));
+  return { abas: { CONTESTACAO: c } }; };
+ctx.OI_STFC = oi('CO-BRISANET-2026-03766', 'STFC', 'TU-RL', [['AL - AL', 8.95, 8.95, 0], ['CE - CE', 45.18, 45.18, 0]]);   // 54,13
+ctx.OI_SMP = oi('CO-BRISANET_MOVEL-2026-03768', 'SMP LD', 'VUM', [['CE - RJ', 896.44, 896.44, 0], ['SE - RJ', 0.49, 0.49, 0]]);   // 896,93
+const corpoOi = (v, com, sem) => `<p>apresentar a contestação de R$ ${v} (...).</p><table><tr><td>Valor Contestado</td><td>Valor Com Retenção</td><td>Valor Sem Retenção</td></tr>` +
+  `<tr><td>R$ ${v}</td><td>R$ ${com}</td><td>R$ ${sem}</td></tr></table>`;
+const rtfOi = n => '{\\rtf1\\ansi {\\b CT/OI/GRFO/' + n + '/2026}\\par Rio de Janeiro}';
+
 const corpoTim = v => `<p>... relativo a Contesta&ccedil;&atilde;o Ciclo - Tráfego Inicial LOCAL TU_RL, referente ao ciclo 11/2026, no valor total de <b>R$ ${v} (cem reais), não serão retidos financeiramente no Encontro de Contas</b>.</p>`;
 const corpoSurf = (v, com, sem) => `<div>identificamos divergências que nos levam a apresentar a contestação de R$ ${v} (...) ${com === '0' ? 'sem' : 'com'} retenção.</div>` +
   `<table><tr><td>Valor Contestado</td><td></td><td>Valor com Retenção</td><td></td><td>Valor sem Retenção</td><td></td></tr>` +
@@ -110,9 +126,10 @@ t('corpo: tabela com/sem retenção (SURF) e frase "não serão retidos" (TIM)',
 
 // ---- conferência e gravação com Controle e Gmail simulados ----
 const linhaCtrl = (tb, op, tp, o, p) => ['BRISANET', tb, op, tp, '-', '', '202611', 'NOVEMBRO', 0, 0, 0, 0, 0, 'Não', o, p, '', '', '', ''];
-const controle = (o1 = 0) => ({ aba: {}, n: 6, v: [linhaCtrl('STFC', 'TIM', 'SMP/STFC', o1, 'Não'), linhaCtrl('SMP', 'TIM', 'STFC', 0, 'Não'), linhaCtrl('SMP', 'SURF', 'SMP', 0, 'Não'),
-  linhaCtrl('SMP', 'VIVO', 'STFC', 0, 'Não'), linhaCtrl('SMP', 'CLARO', 'SMP', 0, 'Não'), linhaCtrl('SMP', 'CLARO', 'SMS', 0, 'Não')],
-  fMP: [['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', '']] });
+const controle = (o1 = 0) => ({ aba: {}, n: 8, v: [linhaCtrl('STFC', 'TIM', 'SMP/STFC', o1, 'Não'), linhaCtrl('SMP', 'TIM', 'STFC', 0, 'Não'), linhaCtrl('SMP', 'SURF', 'SMP', 0, 'Não'),
+  linhaCtrl('SMP', 'VIVO', 'STFC', 0, 'Não'), linhaCtrl('SMP', 'CLARO', 'SMP', 0, 'Não'), linhaCtrl('SMP', 'CLARO', 'SMS', 0, 'Não'),
+  linhaCtrl('STFC', 'OI', 'STFC', 0, 'Não'), linhaCtrl('SMP', 'OI', 'STFC', 0, 'Não')],
+  fMP: [['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', '']] });
 const msgs = {
   mA: { assunto: 'CONTESTAÇÃO - TIM S.A E BRISANET - LOCAL TU_RL - CICLO [112026]', corpo: corpoTim('300,30'), anexo: 'A.zip' },
   mB: { assunto: 'CONTESTAÇÃO - TIM S.A E BRISANET - LONGA TU_RL - CICLO [112026]', corpo: corpoTim('50,00'), anexo: 'B.zip' },
@@ -124,16 +141,23 @@ const msgs = {
   mW: { assunto: 'CONTESTAÇÃO TBRA X BRISANET - 11.2026', corpo: '<p>segue</p>', anexo: 'W.xlsx' },
   mC: { assunto: 'RES: DETRAF BRISANET MOVEL - CLARO LOCAL - NOVEMBRO/ 2026 - CARTA CONTESTAÇÃO COM RETENÇÃO', corpo: '<p>Segue em anexo, carta contestação</p>', anexo: 'CT-GRO-7460-202611-GFX.doc.pdf' },
   mM: { assunto: 'DETRAF BRISANET_MOVEL - CLARO_SMS - novembro / 2026 - CARTA CONTESTAÇÃO SEM RETENÇÃO', corpo: '<p>no valor de R$ 706,38 (...)</p>', anexo: 'CT-GRO-7459-202611-GFX.doc.pdf' },
+  mO: { assunto: 'Contestação OI_SA x BRISANET - STFC/TU-RL - Novembro/2026', corpo: corpoOi('54,13', '54,13', '0,00'), anexo: '612_BRISANET_1.zip', rtf: rtfOi('03766') },
+  mP: { assunto: 'Contestação OI_SA x BRISANET_MOVEL - SMP LD/VUM - Novembro/2026', corpo: corpoOi('896,93', '896,93', '0,00'), anexo: '641_BRISANET_MOVEL_1.zip', rtf: rtfOi('03768') },
+  mQ: { assunto: 'Contestação OI_SA x BRISANET - STFC/TU-RL - Novembro/2026', corpo: corpoOi('54,13', '0,00', '54,13'), anexo: '612_BRISANET_2.zip', rtf: rtfOi('03769') },
+  mR: { assunto: 'Contestação OI_SA x BRISANET - STFC/TU-RL - Novembro/2026', corpo: corpoOi('54,13', '54,13', '0,00'), anexo: '612_BRISANET_3.zip' },
   mZ: { assunto: 'DETRAF BRISANET_MOVEL - CLARO_SMS - novembro / 2026 - CARTA CONTESTAÇÃO COM RETENÇÃO', corpo: '<p>segue</p>', anexo: 'Z.pdf' }
 };
 let seq = 0;
-const unzipMock = b => { if (b.tipo && b.tipo !== 'application/zip') throw new Error('Argumento inválido: ContentType. Este argumento deveria ser do tipo: application/zip'); return [{ getName: () => 'word/document.xml', getDataAsString: () => b.xml }]; };
+const unzipMock = b => { if (b.tipo && b.tipo !== 'application/zip') throw new Error('Argumento inválido: ContentType. Este argumento deveria ser do tipo: application/zip');
+  if (b.zipOi) return b.rtf ? [{ getName: () => 'CT_1.rtf', getDataAsString: () => b.rtf }, { getName: () => 'CO.xls', getDataAsString: () => '' }] : [{ getName: () => 'CO.xls', getDataAsString: () => '' }];
+  return [{ getName: () => 'word/document.xml', getDataAsString: () => b.xml }]; };
 Object.assign(ctx, {
   Utilities: { formatDate: (d, tz, f) => f === 'dd/MM/yyyy' ? '10/12/2026' : f === 'yyyyMMddHHmmss' ? '20261211' + String(++seq).padStart(6, '0') : '10/12/2026 15:19',
     base64Encode: () => 'b64', unzip: unzipMock },
   Entrada_hash: b => 'hash-' + b,
   GmailApp: { getMessageById: id => ({ getSubject: () => msgs[id].assunto, getBody: () => msgs[id].corpo, getDate: () => new Date(2026, 11, 10),
-    getAttachments: () => [{ getName: () => msgs[id].anexo, copyBlob: () => ({ nome: msgs[id].anexo, getBytes: () => msgs[id].anexo }) }].concat(msgs[id].docx ?
+    getAttachments: () => [{ getName: () => msgs[id].anexo, copyBlob: () => { const b = { nome: msgs[id].anexo, getBytes: () => msgs[id].anexo, zipOi: true, rtf: msgs[id].rtf };
+      b.copyBlob = () => Object.assign({}, b, { setContentType: function () { return this; } }); return b; } }].concat(msgs[id].docx ?
       [{ getName: () => msgs[id].docx, copyBlob: () => { const b = { nome: msgs[id].docx, xml: msgs[id].xml, getBytes: () => msgs[id].docx, tipo: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }; b.setContentType = t => { b.tipo = t; return b; }; return b; } }] : []) }) }
 });
 const item = (op, id, planilha, retencao) => ({ operadora: op, ref: { msgId: id, nome: msgs[id].anexo, interno: '' }, planilha, retencao });
@@ -255,5 +279,32 @@ t('CLARO: prévia (B&K → linha SMP/CLARO/SMP, SMS → SMP/CLARO/SMS); assunto 
   assert.ok(/não é de SMS/.test(w[0].erros.join()) && /diz COM retenção e a carta diz Sem/.test(w[0].erros.join()), w[0].erros.join());
   ctx.ITENS = [item('CLARO', 'mC', ctx.CLARO_BK)]; ctx.D = controle(); ctx.L = { dados: [], lista: [] };
   assert.ok(/não de 202610/.test(run("CR_analisar('202610', ITENS, D, L, {})[0].erros.join()")));
+});
+t('OI: assunto (OI_SA, mês por extenso = período) e consulta por zip', () => {
+  assert.strictEqual(run("CR_operadoraDoAssunto('Contestação OI_SA x BRISANET - STFC/TU-RL - Outubro/2026', '202610')"), 'OI');
+  assert.strictEqual(run("CR_operadoraDoAssunto('Contestação OI_SA x BRISANET_MOVEL - SMP LD/VUM - Outubro/2026', '202610')"), 'OI');
+  assert.strictEqual(run("CR_operadoraDoAssunto('Contestação OI_SA x BRISANET - STFC/TU-RL - Outubro/2026', '202611')"), '');
+  assert.strictEqual(run("CR_operadoraDoAssunto('DETRAF ITX - Brisanet x OI_SA - outubro / 2026', '202610')"), '');   // nosso DETRAF
+  assert.ok(/^subject:\(CONTESTACAO OR CONTESTAÇÃO\) filename:zip has:attachment/.test(run("CR_consultas('202610')")[4]));
+});
+t('OI: planilha → Total Geral = soma das UFs, tipo Categoria/Remuneração, com/sem retenção', () => {
+  const r = JSON.parse(run('JSON.stringify(CR_lerOi(OI_STFC.abas))'));
+  assert.deepStrictEqual([r.documento, r.periodo, r.tipoServico, r.linhas.length, r.total, r.com, r.sem, r.retencao, r.erros], ['CO-BRISANET-2026-03766', '202611', 'STFC/TU-RL', 2, 54.13, 54.13, 0, 'Sim', []]);
+  ctx.X = oi('d', 'STFC', 'TU-RL', [['AL', 10, 10, 0]], [10.01, 10, 0]); assert.ok(/Soma das UFs \(10,00\) ≠ Total Geral \(10,01\)/.test(run('CR_lerOi(X.abas).erros.join()')));
+  ctx.X = oi('d', 'STFC', 'TU-RL', [['AL', 10, 6, 3]]); assert.ok(/com retenção 6,00 \+ sem 3,00 ≠ contestado 10,00/.test(run('CR_lerOi(X.abas).erros.join()')));
+  ctx.X = oi('d', 'STFC', 'TU-RL', [['AL', 10, 10, 0], ['CE', 5, 5, 0, 'SMP LD']]); assert.ok(/mistura tipos/.test(run('CR_lerOi(X.abas).erros.join()')));
+  ctx.X = oi('d', 'STFC', 'TU-RL', [['AL', 10, 10, 0], ['CE', 5, 0, 5]]); assert.strictEqual(run('CR_lerOi(X.abas).retencao'), 'MISTA');
+  assert.strictEqual(run("CR_protocoloRtf('{\\\\b CT/OI/GRFO/03766/2026}')"), 'CT/OI/GRFO/03766/2026');
+});
+t('OI: prévia (TU-RL → STFC/OI/STFC, VUM → SMP/OI/STFC); corpo × planilha; sem carta = erro', () => {
+  const r = analisar([item('OI', 'mO', ctx.OI_STFC), item('OI', 'mP', ctx.OI_SMP)]);
+  assert.deepStrictEqual(r.map(x => [x.status, x.protocolo, x.linha, x.novo, x.retencao, x.retencaoFonte, x.tipoBrisa, x.avisos.length]),
+    [['APROVAR', 'CT/OI/GRFO/03766/2026', 9, -54.13, 'Sim', 'corpo do e-mail', 'STFC', 0], ['APROVAR', 'CT/OI/GRFO/03768/2026', 10, -896.93, 'Sim', 'corpo do e-mail', 'SMP', 0]], JSON.stringify(r));
+  const q = analisar([item('OI', 'mQ', ctx.OI_STFC)]);   // corpo diz sem retenção, planilha com
+  assert.strictEqual(q[0].status, 'ERRO'); assert.ok(/corpo do e-mail diz retenção Não e a planilha Sim/.test(q[0].erros.join()), q[0].erros.join());
+  const s = analisar([item('OI', 'mR', ctx.OI_STFC)]);
+  assert.ok(/Não achei o número da carta/.test(s[0].erros.join()), s[0].erros.join());
+  const t2 = analisar([item('OI', 'mP', ctx.OI_STFC)]);   // assunto SMP LD/VUM, planilha STFC/TU-RL
+  assert.ok(/não cita o tipo da planilha \(STFC\/TU-RL\)/.test(t2[0].erros.join()), t2[0].erros.join());
 });
 console.log('\n' + ok + ' testes ok');

@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.16.0)
+# Sistema de execução DETRAF (v0.17.0)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,12 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.17.0 — Contestação recebida da OI pela busca no e-mail
+- E-mails "Contestação OI_SA x BRISANET - STFC/TU-RL - Outubro/2026" e "Contestação OI_SA x BRISANET_MOVEL - SMP LD/VUM - Outubro/2026" (mês = período). Consulta: CONTESTAÇÃO no assunto + anexo zip ("OI_SA" e "BRISANET_MOVEL" vêm emendados por "_" e o Gmail não separa).
+- ZIP: xls "CO-BRISANET…" (aba CONTESTACAO) + carta CT .rtf (+ CSV da expectativa, não usado). Valor = linha "Total Geral" da coluna Valor Contestado, conferida com a soma das UFs; cada UF tem que fechar com + sem retenção = contestado. Tipo = Categoria/Remuneração (um só por planilha) e tem que aparecer no assunto. Protocolo = nº da carta no .rtf (ex.: CT/OI/GRFO/03766/2026).
+- Retenção: tabela do corpo do e-mail, conferida com as colunas Com/Sem Retenção da planilha (diferença = erro). Parte com e parte sem = erro (cadastrar pela tela Contestações).
+- Linhas: STFC/TU-RL → STFC / OI / STFC; SMP LD/VUM → SMP / OI / STFC. 10/2026 (referência): 130,89 Sim (O115) e 931,33 Sim (O116).
 
 ## v0.16.0 — Contestação recebida da CLARO pela busca no e-mail
 - E-mails "DETRAF BRISANET MOVEL - CLARO LOCAL - SETEMBRO/ 2026 - CARTA CONTESTAÇÃO COM RETENÇÃO" (B&K) e "DETRAF BRISANET_MOVEL - CLARO_SMS - setembro / 2026 - CARTA CONTESTAÇÃO …" (SMS). O mês do assunto é o período (o corpo da carta cita o mês do tráfego, um antes, e é ignorado). Consulta própria: assunto com CARTA + CONTESTAÇÃO e anexo PDF (sem a palavra CLARO, porque "CLARO_SMS" vem emendado por "_").

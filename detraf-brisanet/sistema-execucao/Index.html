@@ -2942,7 +2942,7 @@
     var passo2 = function () { lerContestRecebidas(r, desenharAuto); };
     if (r.roaming && r.roaming.status === 'LER_EXCEL') lerExcelRoaming(r, passo2); else passo2();
   }
-  var CR_ABAS = { TIM: ['FORMULARIO'], SURF: ['CONTESTACAO', 'EXPECTATIVA'], VIVO: ['CONTEST'] };
+  var CR_ABAS = { TIM: ['FORMULARIO'], SURF: ['CONTESTACAO', 'EXPECTATIVA'], VIVO: ['CONTEST'], OI: ['CONTESTACAO'] };
   function crNorm(t) { return String(t || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
   function lerContestRecebidas(r, fim) {
     var c = r.contest;
@@ -2987,7 +2987,7 @@
     tb.appendChild(el('tr', {}, [el('td', { colspan: '8', style: 'padding:10px 20px 6px;font-weight:600;color:var(--titulo)', text: 'Contestações recebidas · coluna O (valor) e P (retenção)' })]));
     if (c.erro) tb.appendChild(el('tr', {}, [el('td', { colspan: '8', class: 'lin-er', style: 'padding:4px 20px', text: '✕ ' + c.erro })]));
     if (!c.itens.length && !c.erro) tb.appendChild(el('tr', {}, [el('td', { colspan: '8', class: 'muted', style: 'font-size:12px;padding:4px 20px', title: c.consulta || '',
-      text: 'Nenhum e-mail de contestação da TIM, SURF, VIVO ou CLARO para ' + nomeMes(c.periodo) + ' no Gmail de ' + (c.conta || 'quem está usando') + '.' })]));
+      text: 'Nenhum e-mail de contestação da TIM, SURF, VIVO, CLARO ou OI para ' + nomeMes(c.periodo) + ' no Gmail de ' + (c.conta || 'quem está usando') + '.' })]));
     c.itens.forEach(function (it, i) {
       var k = 'cr' + i, marcavel = it.status === 'APROVAR' || it.status === 'ESCOLHER', av = it.avisos || [], er = it.erros || [];
       var cb = el('input', { type: 'checkbox', class: 'auto-sel', 'data-i': k, 'aria-label': 'Aprovar contestação ' + (it.protocolo || '') });

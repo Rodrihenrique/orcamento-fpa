@@ -48,10 +48,11 @@ var CONFIG_PADRAO = {
   CR_LINHAS: JSON.stringify({
     'TIM|LOCAL TU_RL': ['STFC', 'SMP/STFC'], 'TIM|LONGA TU_RL': ['STFC', 'SMP/STFC'], 'TIM|LONGA VU_M': ['SMP', 'STFC'],
     'SURF|SMP': ['SMP', 'SMP'], 'VIVO|VU-M': ['SMP', 'STFC'],
-    'CLARO|SMP/B&K': ['SMP', 'SMP'], 'CLARO|SMP/SMS': ['SMP', 'SMS']
+    'CLARO|SMP/B&K': ['SMP', 'SMP'], 'CLARO|SMP/SMS': ['SMP', 'SMS'],
+    'OI|STFC/TU-RL': ['STFC', 'STFC'], 'OI|SMP LD/VUM': ['SMP', 'STFC']
   }),
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.16.0'
+  VERSAO_SISTEMA: '0.17.0'
 };
 
 var CONFIG_OBRIGATORIAS = [
