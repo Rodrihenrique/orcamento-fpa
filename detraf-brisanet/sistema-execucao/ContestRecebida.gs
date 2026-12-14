@@ -17,6 +17,11 @@
 //         (número da CT e "contestamos SEM RETENÇÃO"; o quadro de valores é IMAGEM, não dá para ler) e a base .xlsx
 //         (aba Contest: A2 = período; bloco "VU-M" por EOT: TBRA Minutos/VB × BRISANET Minutos/VB × Diferença; linha TOTAL).
 //         Valor = soma da Diferença VB de todas as EOTs (negativa desconta) — Rodrigo, 14/12/2026.
+//   CLARO: "DETRAF BRISANET MOVEL - CLARO LOCAL - SETEMBRO/ 2026 - CARTA CONTESTAÇÃO COM RETENÇÃO" (B&K) e
+//         "DETRAF BRISANET_MOVEL - CLARO_SMS - setembro / 2026 - CARTA CONTESTAÇÃO COM RETENÇÃO" (SMS). Mês do assunto = período
+//         (o corpo da carta cita o mês do tráfego, um antes: ignorado — Rodrigo, 14/12/2026). Só a carta CT em PDF (texto, sem OCR),
+//         lida no navegador com pdf.js: nº "CT-GNI-7460/ 2026", "Assunto: Contestação DETRAF Claro X BRISANET SMP/B&K - setembro/ 2026",
+//         "Valor para Contestação Com|Sem Retenção: R$ 9.292,00 (extenso)". Uma carta por tipo, nunca com e sem retenção juntos.
 // Regras (Rodrigo, 11/12/2026): retenção vem do corpo do e-mail; valor do corpo tem que bater com o arquivo (senão erro);
 // situação inicial EM ESPERA; linha do Controle pelo tipo de serviço (CR_LINHAS no Config.gs).
 // O Excel é lido no navegador (SheetJS), como no upload e no Roaming: a prévia manda o xlsx para a tela, que devolve as abas.
@@ -40,13 +45,15 @@ function CR_somarMes(p, n) {
 function CR_limpar(t) { return String(t === null || t === undefined ? '' : t).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[\s\-\/\_\.]/g, ''); }
 function CR_norm(t) { return String(t === null || t === undefined ? '' : t).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
 
-/** Operadora do assunto, se for e-mail de contestação recebida do período. 'TIM' | 'SURF' | ''. */
+/** Operadora do assunto, se for e-mail de contestação recebida do período. 'TIM' | 'VIVO' | 'CLARO' | 'SURF' | ''. */
 function CR_operadoraDoAssunto(assunto, periodo) {
   var a = CR_limpar(assunto);
   if (a.indexOf('CONTESTACAO') === -1 || a.indexOf('BRISANET') === -1) return '';
   if (a.indexOf('TIM') !== -1 && a.indexOf('CICLO') !== -1 && a.indexOf(CR_mmaaaa(periodo)) !== -1) return 'TIM';
   // VIVO: "CONTESTAÇÃO TBRA X BRISANET - 10.2026" (o ponto some na limpeza: 102026).
   if ((a.indexOf('TBRA') !== -1 || a.indexOf('VIVO') !== -1 || a.indexOf('TELEFONICA') !== -1) && a.indexOf(CR_mmaaaa(periodo)) !== -1) return 'VIVO';
+  // CLARO: "... CLARO LOCAL|CLARO_SMS - SETEMBRO/ 2026 - CARTA CONTESTAÇÃO ..." (mês por extenso = período).
+  if (a.indexOf('CLARO') !== -1 && a.indexOf('CARTA') !== -1 && a.indexOf(CR_MESES[Number(String(periodo).substring(4, 6)) - 1] + String(periodo).substring(0, 4)) !== -1) return 'CLARO';
   // SURF: o assunto traz o mês do envio (período + 1); aceita também o próprio período. O período real vem do arquivo.
   if (a.indexOf('SURF') !== -1 && a.indexOf('DETRAF') !== -1 &&
       (a.indexOf(CR_mmaaaa(CR_somarMes(periodo, 1))) !== -1 || a.indexOf(CR_mmaaaa(periodo)) !== -1)) return 'SURF';
@@ -259,6 +266,74 @@ function CR_lerCartaDocx(xml) {
   return out;
 }
 
+/**
+ * Valor por extenso → centavos ("NOVEMILEDUZENTOSENOVENTAEDOISREAIS" → 929200). Aceita o texto com ou sem espaços
+ * (o pdf.js quebra palavras: "r eais"). null se não reconhecer.
+ */
+function CR_extenso(t) {
+  var s = CR_norm(t).replace(/[^A-Z]/g, '');
+  var V = { UM: 1, UMA: 1, DOIS: 2, DUAS: 2, TRES: 3, QUATRO: 4, CINCO: 5, SEIS: 6, SETE: 7, OITO: 8, NOVE: 9, DEZ: 10, ONZE: 11, DOZE: 12, TREZE: 13,
+    QUATORZE: 14, CATORZE: 14, QUINZE: 15, DEZESSEIS: 16, DEZESSETE: 17, DEZOITO: 18, DEZENOVE: 19, VINTE: 20, TRINTA: 30, QUARENTA: 40, CINQUENTA: 50,
+    SESSENTA: 60, SETENTA: 70, OITENTA: 80, NOVENTA: 90, CEM: 100, CENTO: 100, DUZENTOS: 200, DUZENTAS: 200, TREZENTOS: 300, QUATROCENTOS: 400,
+    QUINHENTOS: 500, SEISCENTOS: 600, SETECENTOS: 700, OITOCENTOS: 800, NOVECENTOS: 900 };
+  var palavras = Object.keys(V).concat(['E', 'DE', 'MIL', 'MILHAO', 'MILHOES', 'REAL', 'REAIS', 'CENTAVO', 'CENTAVOS']);
+  var quebrar = function (i) {   // separa em palavras conhecidas (com volta atrás)
+    if (i === s.length) return [];
+    var cands = palavras.filter(function (w) { return s.substr(i, w.length) === w; }).sort(function (a, b) { return b.length - a.length; });
+    for (var k = 0; k < cands.length; k++) { var r = quebrar(i + cands[k].length); if (r) return [cands[k]].concat(r); }
+    return null;
+  };
+  var ws = quebrar(0);
+  if (!ws || !ws.length) return null;
+  var reais = 0, total = 0, grupo = 0, temReais = false, temCent = false, n = 0;
+  for (var j = 0; j < ws.length; j++) {
+    var w = ws[j];
+    if (V[w] !== undefined) { grupo += V[w]; n++; }
+    else if (w === 'MIL') { n++; total += (grupo || 1) * 1000; grupo = 0; }
+    else if (w === 'MILHAO' || w === 'MILHOES') { n++; total += (grupo || 1) * 1000000; grupo = 0; }
+    else if (w === 'REAL' || w === 'REAIS') { reais = total + grupo; total = 0; grupo = 0; temReais = true; }
+    else if (w === 'CENTAVO' || w === 'CENTAVOS') { if (temCent) return null; temCent = true; var cent = total + grupo; total = 0; grupo = 0; if (cent > 99) return null; reais = reais * 100 + cent; }
+  }
+  if (!n || (total + grupo) !== 0) return null;   // sobrou número sem "reais"/"centavos"
+  if (!temReais && !temCent) return null;
+  return temCent ? reais : reais * 100;
+}
+
+/**
+ * Carta CT da CLARO (texto do PDF, extraído no navegador). Devolve o mesmo modelo dos outros leitores:
+ * { operadora, protocolo, periodo, tipoServico ('SMP/B&K' | 'SMP/SMS'), total, retencao ('Sim'|'Não'), extenso (centavos|null), erros }.
+ */
+function CR_lerClaro(texto) {
+  var out = { operadora: 'CLARO', protocolo: '', periodo: '', tipoServico: '', linhas: [], somaLinhas: 0, total: null, retencao: '', extenso: null,
+    valorSoNoArquivo: true, erros: [], avisosLeitura: [] };
+  var c = CR_norm(texto).replace(/\s+/g, '');   // o pdf.js separa letras e dígitos com espaços: compara sem nenhum
+  if (!c) { out.erros.push('Não consegui ler o texto da carta (PDF sem texto: precisaria de OCR).'); return out; }
+  var m = c.match(/CT-([A-Z]+)-(\d+)\/(\d{4})/);
+  if (m) out.protocolo = 'CT-' + m[1] + '-' + m[2] + '/' + m[3]; else out.erros.push('Não achei o número da carta (CT-XXX-NNNN/AAAA).');
+  var a = c.match(/ASSUNTO:(.*?)-?(JANEIRO|FEVEREIRO|MARCO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO)\/(\d{4})/);
+  if (!a) out.erros.push('Não achei o "Assunto: Contestação DETRAF Claro X BRISANET ... - mês/ano" na carta.');
+  else {
+    var mes = CR_MESES.indexOf(a[2]) + 1;
+    out.periodo = a[3] + (mes < 10 ? '0' : '') + mes;
+    var i = a[1].lastIndexOf('BRISANET');
+    out.tipoServico = i === -1 ? '' : a[1].substring(i + 8).replace(/-+$/, '');
+    if (!out.tipoServico) out.erros.push('Não achei o tipo (SMP/B&K, SMP/SMS) no assunto da carta.');
+  }
+  var re = /VALORPARACONTESTACAO(COM|SEM)RETENCAO:?R\$([\d.]+,\d{2})(\(([^)]*)\))?/g, x, achados = [];
+  while ((x = re.exec(c))) achados.push(x);
+  if (!achados.length) out.erros.push('Não achei "Valor para Contestação Com/Sem Retenção: R$ ..." na carta.');
+  else if (achados.length > 1) out.erros.push('A carta tem ' + achados.length + ' valores (' + achados.map(function (y) { return y[1] + ' ' + y[2]; }).join(' · ') +
+    '). Até hoje a CLARO manda um valor por carta: cadastre pela tela Contestações.');
+  else {
+    var v = CR_cent(achados[0][2]);
+    out.total = CR_r2(v); out.somaLinhas = out.total; out.retencao = achados[0][1] === 'COM' ? 'Sim' : 'Não';
+    out.extenso = achados[0][4] ? CR_extenso(achados[0][4]) : null;
+    if (out.extenso === null) out.avisosLeitura.push('Não consegui conferir o valor por extenso da carta; vale o número (' + CR_fmt(out.total) + ').');
+    else if (out.extenso !== v) out.erros.push('Valor da carta R$ ' + CR_fmt(out.total) + ' ≠ valor por extenso (' + CR_fmt(CR_r2(out.extenso)) + ').');
+  }
+  return out;
+}
+
 /** HTML do e-mail → texto com quebras de linha e células separadas por TAB. */
 function CR_textoHtml(html) {
   return String(html || '')
@@ -344,7 +419,7 @@ function CR_conferir(leitura, corpo, periodo, mapa, retencaoEscolhida) {
   else if (valor !== null && Math.abs(corpo.valor - valor) >= 0.005) erros.push('Corpo do e-mail diz R$ ' + CR_fmt(corpo.valor) + ' e o arquivo ' + CR_fmt(valor) + '.');
   if (corpo.com !== null && corpo.sem !== null && valor !== null && Math.abs(corpo.com + corpo.sem - valor) >= 0.005)
     erros.push('Com retenção (' + CR_fmt(corpo.com) + ') + sem retenção (' + CR_fmt(corpo.sem) + ') não fecha com o valor contestado (' + CR_fmt(valor) + ').');
-  if (corpo.retencao === 'CONFLITO') erros.push(leitura.operadora === 'VIVO' ? 'A carta CT fala em "sem retenção" e "com retenção". Confira a carta e cadastre pela tela Contestações.'
+  if (corpo.retencao === 'CONFLITO') erros.push(corpo.fonte === 'carta' ? 'A carta CT fala em "sem retenção" e "com retenção". Confira a carta e cadastre pela tela Contestações.'
     : 'O corpo do e-mail se contradiz sobre a retenção (tabela × frase). Confira o e-mail e cadastre pela tela Contestações.');
   if (corpo.retencao === 'MISTA') erros.push('O e-mail tem parte com retenção (' + CR_fmt(corpo.com) + ') e parte sem (' + CR_fmt(corpo.sem) + '). Cadastre pela tela Contestações.');
   var ret = corpo.retencao === 'Sim' || corpo.retencao === 'Não' ? corpo.retencao : (retencaoEscolhida === 'Sim' || retencaoEscolhida === 'Não' ? retencaoEscolhida : '');
@@ -357,6 +432,8 @@ function CR_textoConferencia(l, corpo) {
   if (l.operadora === 'VIVO') return 'Base VU-M: ' + l.linhas.length + ' EOT(s), soma da Diferença VB ' + CR_fmt(l.somaLinhas) + ' = TOTAL BRISANET ' +
     (l.totalBrisanet === null ? '—' : CR_fmt(l.totalBrisanet)) + ' − TOTAL TBRA ' + CR_fmt(l.totalTbra || 0) + ' (' + l.linhas.map(function (x) { return 'EOT ' + x.eot + ' ' + CR_fmt(x.valor); }).join(' · ') +
     ') · retenção pela carta CT (o valor da carta é imagem)';
+  if (l.operadora === 'CLARO') return 'Carta ' + (l.protocolo || '—') + ' · ' + (l.tipoServico || '—') + ' · R$ ' + (l.total === null ? '—' : CR_fmt(l.total)) +
+    (l.extenso === null ? ' (extenso não conferido)' : ' = extenso ' + CR_fmt(CR_r2(l.extenso))) + ' · retenção pela carta (' + (l.retencao || '—') + ')';
   if (l.operadora === 'TIM') return 'FORMULÁRIO: ' + l.linhas.length + ' EOT(s), soma da DIFERENÇA VALOR ' + CR_fmt(l.somaLinhas) + ' = TOTAL CONTESTADO ' + (l.total === null ? '—' : CR_fmt(l.total)) + c;
   var pos = l.pares.filter(function (p) { return p.contestado > 0; });
   return 'Recalculado (o arquivo veio sem valores salvos): faturado brisanet ' + CR_fmt(l.faturado) + ' × expectativa Surf ' + CR_fmt(l.expectativa) +
@@ -376,9 +453,11 @@ function CR_consultas(periodo) {
   var d = function (p) { return p.substring(0, 4) + '/' + p.substring(4, 6) + '/01'; };
   var datas = ' has:attachment after:' + d(CR_somarMes(periodo, 1)) + ' before:' + d(CR_somarMes(periodo, 3));
   // VIVO: o assunto já traz o período (MM.AAAA), então a janela de datas pode ser maior (até 3 meses depois).
+  // CLARO idem (mês por extenso no assunto); sem palavra "CLARO" na consulta porque o assunto do SMS vem emendado por "_" ("CLARO_SMS").
   var datasVivo = ' has:attachment after:' + d(CR_somarMes(periodo, 1)) + ' before:' + d(CR_somarMes(periodo, 4));
   return ['subject:(CONTESTACAO OR CONTESTAÇÃO) subject:(BRISANET) subject:(TIM)' + datas, 'Surf filename:(xlsx OR xls)' + datas,
-          'subject:(CONTESTACAO OR CONTESTAÇÃO) subject:(BRISANET) subject:(TBRA OR VIVO OR TELEFONICA)' + datasVivo];
+          'subject:(CONTESTACAO OR CONTESTAÇÃO) subject:(BRISANET) subject:(TBRA OR VIVO OR TELEFONICA)' + datasVivo,
+          'subject:(CARTA) subject:(CONTESTACAO OR CONTESTAÇÃO) filename:pdf' + datasVivo];
 }
 function CR_consulta(periodo) { return CR_consultas(periodo).join(' | '); }
 
@@ -403,13 +482,14 @@ function CR_buscarEmails(periodo) {
       if (!op) return;
       m.getAttachments().forEach(function (an) {
         if (/^NF/i.test(an.getName())) return;
-        var x = CR_xlsxDoAnexo(an); if (!x) return;
+        var x = op === 'CLARO' ? (/\.pdf$/i.test(an.getName()) ? { blob: an.copyBlob(), interno: '', pdf: true } : null) : CR_xlsxDoAnexo(an);
+        if (!x) return;
         var hash = Entrada_hash(an.copyBlob().getBytes());
         if (hashes[hash]) return;          // mesmo anexo encaminhado de novo
         hashes[hash] = 1;
         out.push({ operadora: op, ref: { msgId: m.getId(), nome: an.getName(), interno: x.interno }, hash: hash,
           email: { assunto: m.getSubject(), data: Utilities.formatDate(m.getDate(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') },
-          lerExcel: Utilities.base64Encode(x.blob.getBytes()) });
+          lerExcel: x.pdf ? '' : Utilities.base64Encode(x.blob.getBytes()), lerPdf: x.pdf ? Utilities.base64Encode(x.blob.getBytes()) : '' });
       });
     });
   });
@@ -454,7 +534,8 @@ function CR_analisar(periodo, itens, d, lidos, cacheMsg, gravar) {
     try {
       var src = CR_carregar(it.ref, cacheMsg);
       t.hash = src.hash; t.email = { assunto: src.assunto, data: src.data };
-      var abas = (it.planilha || {}).abas, l = it.operadora === 'TIM' ? CR_lerTim(abas) : it.operadora === 'VIVO' ? CR_lerVivo(abas) : CR_lerSurf(abas);
+      var abas = (it.planilha || {}).abas, l = it.operadora === 'TIM' ? CR_lerTim(abas) : it.operadora === 'VIVO' ? CR_lerVivo(abas) :
+        it.operadora === 'CLARO' ? CR_lerClaro((it.planilha || {}).texto) : CR_lerSurf(abas);
       var corpo = CR_lerCorpo(src.html);
       if (it.operadora === 'VIVO') {   // retenção e nº da CT vêm da carta .docx; o corpo do e-mail não traz nada
         if (!src.docx) l.erros.push('E-mail da VIVO sem a carta CT (.docx): é dela que vem a retenção.');
@@ -467,7 +548,15 @@ function CR_analisar(periodo, itens, d, lidos, cacheMsg, gravar) {
           if (!ct.retencao) l.erros.push('A carta CT não diz "com retenção" nem "sem retenção".');
         }
       }
+      if (it.operadora === 'CLARO') {   // valor e retenção vêm da carta; o assunto tem que concordar com ela
+        corpo = { valor: null, com: null, sem: null, retencao: l.retencao, fonte: 'carta' };
+        var as = CR_limpar(src.assunto), sms = as.indexOf('CLAROSMS') !== -1 || /\bSMS\b/.test(CR_norm(src.assunto));
+        if (l.tipoServico && sms !== /SMS$/.test(l.tipoServico)) l.erros.push('O assunto do e-mail ' + (sms ? 'é de SMS' : 'não é de SMS') + ', mas a carta é ' + l.tipoServico + '.');
+        var aRet = as.indexOf('SEMRETENCAO') !== -1 ? 'Não' : as.indexOf('COMRETENCAO') !== -1 ? 'Sim' : '';
+        if (aRet && l.retencao && aRet !== l.retencao) l.erros.push('O assunto do e-mail diz ' + (aRet === 'Sim' ? 'COM' : 'SEM') + ' retenção e a carta diz ' + (l.retencao === 'Sim' ? 'Com' : 'Sem') + '.');
+      }
       var cf = CR_conferir(l, corpo, periodo, mapa, it.retencao);
+      if (l.avisosLeitura) l.avisosLeitura.forEach(function (msg, n) { cf.avisos.push({ id: 'CR_LEITURA:' + l.protocolo + ':' + n, mensagem: msg }); });
       t.protocolo = l.protocolo; t.tipoServico = l.tipoServico; t.valor = cf.valor; t.retencao = cf.retencao; t.retencaoDoEmail = cf.retencaoDoEmail; t.retencaoFonte = corpo.fonte === 'carta' ? 'carta CT' : 'corpo do e-mail';
       t.conferencia = CR_textoConferencia(l, corpo);
       if (cf.linha) { t.tipoBrisa = cf.linha.tipoBrisa; t.tipoParceiro = cf.linha.tipoParceiro; }

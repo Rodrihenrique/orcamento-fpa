@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.15.1)
+# Sistema de execução DETRAF (v0.16.0)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,12 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.16.0 — Contestação recebida da CLARO pela busca no e-mail
+- E-mails "DETRAF BRISANET MOVEL - CLARO LOCAL - SETEMBRO/ 2026 - CARTA CONTESTAÇÃO COM RETENÇÃO" (B&K) e "DETRAF BRISANET_MOVEL - CLARO_SMS - setembro / 2026 - CARTA CONTESTAÇÃO …" (SMS). O mês do assunto é o período (o corpo da carta cita o mês do tráfego, um antes, e é ignorado). Consulta própria: assunto com CARTA + CONTESTAÇÃO e anexo PDF (sem a palavra CLARO, porque "CLARO_SMS" vem emendado por "_").
+- Só vem a carta CT em PDF, com texto (sem OCR). O texto sai no navegador (pdf.js, que quebra letras e dígitos com espaços) e é lido no servidor sem espaços: protocolo "CT-GNI-7460/2026", tipo e mês pelo "Assunto:" da carta, "Valor para Contestação Com|Sem Retenção: R$ X (extenso)". O valor tem que bater com o extenso (extenso ilegível = aviso). Mais de um valor na carta = erro.
+- O assunto do e-mail tem que concordar com a carta (SMS × B&K; COM × SEM retenção).
+- Linhas: SMP/B&K → SMP / CLARO / SMP; SMP/SMS → SMP / CLARO / SMS (`CR_LINHAS`). 09/2026 (referência): CT-GNI-7460/2026 9.292,00 Sim (O93) e CT-GNI-7459/2026 706,38 Sim (O92).
 
 ## v0.15.1 — carta da VIVO: "Argumento inválido: ContentType"
 - O Gmail entrega o .docx com o tipo do Word e o `Utilities.unzip` só aceita `application/zip`. A cópia do anexo agora é marcada como zip antes de abrir (o original salvo no Drive não muda). O teste simula essa recusa.

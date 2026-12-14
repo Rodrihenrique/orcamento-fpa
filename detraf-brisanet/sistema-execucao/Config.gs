@@ -47,10 +47,11 @@ var CONFIG_PADRAO = {
   // da linha do Controle. Tipo novo = erro na prévia até entrar aqui (ou nas Propriedades do Script, mesma chave).
   CR_LINHAS: JSON.stringify({
     'TIM|LOCAL TU_RL': ['STFC', 'SMP/STFC'], 'TIM|LONGA TU_RL': ['STFC', 'SMP/STFC'], 'TIM|LONGA VU_M': ['SMP', 'STFC'],
-    'SURF|SMP': ['SMP', 'SMP'], 'VIVO|VU-M': ['SMP', 'STFC']
+    'SURF|SMP': ['SMP', 'SMP'], 'VIVO|VU-M': ['SMP', 'STFC'],
+    'CLARO|SMP/B&K': ['SMP', 'SMP'], 'CLARO|SMP/SMS': ['SMP', 'SMS']
   }),
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.15.1'
+  VERSAO_SISTEMA: '0.16.0'
 };
 
 var CONFIG_OBRIGATORIAS = [

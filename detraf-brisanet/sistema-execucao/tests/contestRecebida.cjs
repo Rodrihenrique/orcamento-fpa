@@ -52,6 +52,15 @@ ctx.VIVO_11 = vivo('202611', [[39, 0, 2.93], [70, 0, 22.55], [78, 0, 4.82], [452
 const cartaVivo = (ret, per) => '<w:document><w:body><w:p><w:r><w:t>CT- 374-2026</w:t></w:r></w:p><w:p><w:r><w:t>ASSUNTO: CONTESTAÇÃO DETRAF TBRA X BRISANET – ' + per +
   '</w:t></w:r></w:p><w:p><w:r><w:t>Em função de divergências ... no mês de ' + per + ', contestamos </w:t></w:r><w:r><w:t>' + ret + ' RETENÇÃO</w:t></w:r><w:r><w:t> os valores conforme abaixo.</w:t></w:r></w:p></w:body></w:document>';
 
+// CLARO: texto como o pdf.js devolve a carta real (letras e dígitos quebrados por espaços).
+const cartaClaro = (n, tipo, mes, ret, valor, ext) => 'CT - GNI - ' + n.split('').join(' ') + ' /   2026   -   GFX \n São Paulo, 1 5   de   dezembro   de 2026 . \n BRISANET SMP \n' +
+  ' Assunto: Contestação DETRAF Claro X BRISANET ' + tipo + '   - \n ' + mes + ' /   2026 . \n Analisando   o   demonstrativo   enviado   pela   BRISANET   SMP /SMS   referente   ao \n' +
+  ' tráfego do mês de   outubro /   2026   foram identificadas divergências superiores a \n 1,00 %   cujo   montante ... \n' +
+  (Array.isArray(ret) ? ret : [[ret, valor, ext]]).map(([r, v, e]) => ' Valor para Contestação   ' + r + '   Retenção : \n R$   ' + v + '   ( ' + e + ' ). \n').join('') +
+  ' Favor providenciar a substituição das Notas Fiscais, caso tenha sido realizada com retenção de valores. \n';
+ctx.CLARO_BK = { texto: cartaClaro('7460', 'SMP / B&K', 'novembro', 'Com', '9 . 292 ,00', 'Nove mil e duzentos e noventa e dois   r eais') };
+ctx.CLARO_SMS = { texto: cartaClaro('7459', 'SMP / SMS', 'novembro', 'Sem', '706 ,38', 'Setecentos e seis reais e trinta e oito centavos') };
+
 const corpoTim = v => `<p>... relativo a Contesta&ccedil;&atilde;o Ciclo - Tráfego Inicial LOCAL TU_RL, referente ao ciclo 11/2026, no valor total de <b>R$ ${v} (cem reais), não serão retidos financeiramente no Encontro de Contas</b>.</p>`;
 const corpoSurf = (v, com, sem) => `<div>identificamos divergências que nos levam a apresentar a contestação de R$ ${v} (...) ${com === '0' ? 'sem' : 'com'} retenção.</div>` +
   `<table><tr><td>Valor Contestado</td><td></td><td>Valor com Retenção</td><td></td><td>Valor sem Retenção</td><td></td></tr>` +
@@ -101,9 +110,9 @@ t('corpo: tabela com/sem retenção (SURF) e frase "não serão retidos" (TIM)',
 
 // ---- conferência e gravação com Controle e Gmail simulados ----
 const linhaCtrl = (tb, op, tp, o, p) => ['BRISANET', tb, op, tp, '-', '', '202611', 'NOVEMBRO', 0, 0, 0, 0, 0, 'Não', o, p, '', '', '', ''];
-const controle = (o1 = 0) => ({ aba: {}, n: 4, v: [linhaCtrl('STFC', 'TIM', 'SMP/STFC', o1, 'Não'), linhaCtrl('SMP', 'TIM', 'STFC', 0, 'Não'), linhaCtrl('SMP', 'SURF', 'SMP', 0, 'Não'),
-  linhaCtrl('SMP', 'VIVO', 'STFC', 0, 'Não')],
-  fMP: [['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', '']] });
+const controle = (o1 = 0) => ({ aba: {}, n: 6, v: [linhaCtrl('STFC', 'TIM', 'SMP/STFC', o1, 'Não'), linhaCtrl('SMP', 'TIM', 'STFC', 0, 'Não'), linhaCtrl('SMP', 'SURF', 'SMP', 0, 'Não'),
+  linhaCtrl('SMP', 'VIVO', 'STFC', 0, 'Não'), linhaCtrl('SMP', 'CLARO', 'SMP', 0, 'Não'), linhaCtrl('SMP', 'CLARO', 'SMS', 0, 'Não')],
+  fMP: [['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', '']] });
 const msgs = {
   mA: { assunto: 'CONTESTAÇÃO - TIM S.A E BRISANET - LOCAL TU_RL - CICLO [112026]', corpo: corpoTim('300,30'), anexo: 'A.zip' },
   mB: { assunto: 'CONTESTAÇÃO - TIM S.A E BRISANET - LONGA TU_RL - CICLO [112026]', corpo: corpoTim('50,00'), anexo: 'B.zip' },
@@ -112,7 +121,10 @@ const msgs = {
   mD: { assunto: 'CONTESTAÇÃO - TIM S.A E BRISANET - LONGA TU_RL - CICLO [112026]', corpo: corpoTim('51,00'), anexo: 'D.zip' },
   mN: { assunto: 'Contestação_Surf_DETRAF_SMP_BRISANET_122026', corpo: '<p>segue</p>', anexo: 'N.xlsx' },
   mV: { assunto: 'CONTESTAÇÃO TBRA X BRISANET - 11.2026', corpo: '<p>Prezados, segue contestação.</p>', anexo: 'V.xlsx', docx: 'CT-0374-2026.docx', xml: cartaVivo('SEM', '202611') },
-  mW: { assunto: 'CONTESTAÇÃO TBRA X BRISANET - 11.2026', corpo: '<p>segue</p>', anexo: 'W.xlsx' }
+  mW: { assunto: 'CONTESTAÇÃO TBRA X BRISANET - 11.2026', corpo: '<p>segue</p>', anexo: 'W.xlsx' },
+  mC: { assunto: 'RES: DETRAF BRISANET MOVEL - CLARO LOCAL - NOVEMBRO/ 2026 - CARTA CONTESTAÇÃO COM RETENÇÃO', corpo: '<p>Segue em anexo, carta contestação</p>', anexo: 'CT-GRO-7460-202611-GFX.doc.pdf' },
+  mM: { assunto: 'DETRAF BRISANET_MOVEL - CLARO_SMS - novembro / 2026 - CARTA CONTESTAÇÃO SEM RETENÇÃO', corpo: '<p>no valor de R$ 706,38 (...)</p>', anexo: 'CT-GRO-7459-202611-GFX.doc.pdf' },
+  mZ: { assunto: 'DETRAF BRISANET_MOVEL - CLARO_SMS - novembro / 2026 - CARTA CONTESTAÇÃO COM RETENÇÃO', corpo: '<p>segue</p>', anexo: 'Z.pdf' }
 };
 let seq = 0;
 const unzipMock = b => { if (b.tipo && b.tipo !== 'application/zip') throw new Error('Argumento inválido: ContentType. Este argumento deveria ser do tipo: application/zip'); return [{ getName: () => 'word/document.xml', getDataAsString: () => b.xml }]; };
@@ -205,5 +217,43 @@ t('VIVO: prévia grava O (−585,22) e P = Não na linha SMP/VIVO/STFC; sem docx
   msgs.mV.xml = cartaVivo('SEM', '202610');
   const o = analisar([item('VIVO', 'mV', ctx.VIVO_11)]); msgs.mV.xml = cartaVivo('SEM', '202611');
   assert.strictEqual(o[0].status, 'ERRO'); assert.ok(/carta CT fala de 202610/.test(o[0].erros.join()), o[0].erros.join());
+});
+t('CLARO: valor por extenso (com palavras quebradas pelo pdf.js)', () => {
+  const e = x => run('CR_extenso(' + JSON.stringify(x) + ')');
+  assert.deepStrictEqual([e('Nove mil e duzentos e noventa e dois   r eais'), e('Setecentos e seis reais e trinta e oito centavos'), e('um milhão e duzentos mil reais'),
+    e('cento e um reais e um centavo'), e('Dezesseis mil, quatrocentos e treze reais e noventa centavos'), e('trinta e oito centavos'), e('mil reais'), e('segue anexo'), e('nove mil')],
+    [929200, 70638, 120000000, 10101, 1641390, 38, 100000, null, null]);
+});
+t('CLARO: assunto com mês por extenso = período; "CARTA" obrigatório; consulta própria sem a palavra CLARO', () => {
+  assert.strictEqual(run("CR_operadoraDoAssunto('DETRAF BRISANET MOVEL - CLARO LOCAL - SETEMBRO/ 2026 - CARTA CONTESTAÇÃO COM RETENÇÃO', '202609')"), 'CLARO');
+  assert.strictEqual(run("CR_operadoraDoAssunto('DETRAF BRISANET_MOVEL - CLARO_SMS - setembro / 2026 - CARTA CONTESTAÇÃO COM RETENÇÃO', '202609')"), 'CLARO');
+  assert.strictEqual(run("CR_operadoraDoAssunto('DETRAF BRISANET_MOVEL - CLARO_SMS - setembro / 2026 - CARTA CONTESTAÇÃO COM RETENÇÃO', '202610')"), '');
+  assert.strictEqual(run("CR_operadoraDoAssunto('DETRAF BRISANET MOVEL - CLARO LOCAL - SETEMBRO/ 2026', '202609')"), '');   // nosso DETRAF, não é contestação
+  const q = run("CR_consultas('202609')");
+  assert.ok(/^subject:\(CARTA\) subject:\(CONTESTACAO OR CONTESTAÇÃO\) filename:pdf has:attachment after:2026\/10\/01 before:2027\/01\/01$/.test(q[3]), q[3]);
+});
+t('CLARO: carta (texto do pdf.js) → protocolo, período do assunto da carta, tipo, valor = extenso, retenção', () => {
+  const r = JSON.parse(run('JSON.stringify(CR_lerClaro(CLARO_BK.texto))'));
+  assert.deepStrictEqual([r.protocolo, r.periodo, r.tipoServico, r.total, r.extenso, r.retencao, r.erros], ['CT-GNI-7460/2026', '202611', 'SMP/B&K', 9292, 929200, 'Sim', []]);
+  const m = JSON.parse(run('JSON.stringify(CR_lerClaro(CLARO_SMS.texto))'));
+  assert.deepStrictEqual([m.protocolo, m.tipoServico, m.total, m.retencao, m.erros], ['CT-GNI-7459/2026', 'SMP/SMS', 706.38, 'Não', []]);
+  ctx.X = cartaClaro('1', 'SMP / B&K', 'novembro', 'Com', '9 . 292 ,00', 'Nove mil e duzentos e noventa e três reais');
+  assert.ok(/≠ valor por extenso \(9\.293,00\)/.test(run('CR_lerClaro(X).erros.join()')), run('CR_lerClaro(X).erros.join()'));
+  ctx.X = cartaClaro('1', 'SMP / B&K', 'novembro', [['Com', '10,00', 'dez reais'], ['Sem', '5,00', 'cinco reais']]);
+  assert.ok(/tem 2 valores/.test(run('CR_lerClaro(X).erros.join()')));
+  ctx.X = cartaClaro('1', 'SMP / B&K', 'novembro', 'Com', '10,00', 'xpto');
+  assert.deepStrictEqual([run('CR_lerClaro(X).erros.length'), run('CR_lerClaro(X).avisosLeitura.length')], [0, 1]);   // extenso ilegível = aviso
+  assert.ok(/OCR/.test(run("CR_lerClaro('   ').erros.join()")));
+});
+t('CLARO: prévia (B&K → linha SMP/CLARO/SMP, SMS → SMP/CLARO/SMS); assunto contra a carta', () => {
+  const r = analisar([item('CLARO', 'mC', ctx.CLARO_BK), item('CLARO', 'mM', ctx.CLARO_SMS)]);
+  assert.deepStrictEqual(r.map(x => [x.status, x.protocolo, x.linha, x.novo, x.retencao, x.retencaoFonte, x.tipoParceiro, x.avisos.length]),
+    [['APROVAR', 'CT-GNI-7460/2026', 7, -9292, 'Sim', 'carta CT', 'SMP', 0], ['APROVAR', 'CT-GNI-7459/2026', 8, -706.38, 'Não', 'carta CT', 'SMS', 0]], JSON.stringify(r));
+  const z = analisar([item('CLARO', 'mZ', ctx.CLARO_BK)]);   // assunto SMS + COM, carta B&K + Com
+  assert.strictEqual(z[0].status, 'ERRO'); assert.ok(/assunto do e-mail é de SMS, mas a carta é SMP\/B&K/.test(z[0].erros.join()), z[0].erros.join());
+  const w = analisar([item('CLARO', 'mC', ctx.CLARO_SMS)]);  // assunto LOCAL + COM, carta SMS + Sem
+  assert.ok(/não é de SMS/.test(w[0].erros.join()) && /diz COM retenção e a carta diz Sem/.test(w[0].erros.join()), w[0].erros.join());
+  ctx.ITENS = [item('CLARO', 'mC', ctx.CLARO_BK)]; ctx.D = controle(); ctx.L = { dados: [], lista: [] };
+  assert.ok(/não de 202610/.test(run("CR_analisar('202610', ITENS, D, L, {})[0].erros.join()")));
 });
 console.log('\n' + ok + ' testes ok');

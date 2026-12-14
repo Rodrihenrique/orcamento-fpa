@@ -2947,13 +2947,29 @@
   function lerContestRecebidas(r, fim) {
     var c = r.contest;
     if (!c || !c.itens.length) { fim(); return; }
-    var itens = c.itens.map(function (x) {
+    // CLARO manda só a carta em PDF: o texto sai aqui (pdf.js) e a leitura dos valores é no servidor.
+    Promise.all(c.itens.map(function (x) {
+      if (x.lerPdf) return crTextoPdf(x.lerPdf).then(function (t) { return { operadora: x.operadora, ref: x.ref, planilha: { texto: t }, email: x.email }; },
+        function (e) { return { operadora: x.operadora, ref: x.ref, status: 'ERRO', erros: ['Não consegui abrir o PDF da carta: ' + e.message], avisos: [], email: x.email }; });
       var pl = null;
       try { pl = rmLerExcel(x.lerExcel); } catch (e) { return { operadora: x.operadora, ref: x.ref, status: 'ERRO', erros: ['Não consegui abrir o Excel: ' + e.message], avisos: [], email: x.email }; }
       var so = { abas: {} };   // só as abas que o servidor usa
       Object.keys(pl.abas).forEach(function (n) { if ((CR_ABAS[x.operadora] || []).some(function (p) { return crNorm(n).indexOf(p) === 0; })) so.abas[n] = pl.abas[n]; });
       return { operadora: x.operadora, ref: x.ref, planilha: so, email: x.email };
-    });
+    })).then(function (itens) { conferirContestRecebidas(r, c, itens, fim); });
+  }
+  async function crTextoPdf(base64) {
+    var bin = atob(base64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    var pdf = await pdfjsLib.getDocument({ data: bytes }).promise, texto = '';
+    for (var p = 1; p <= Math.min(pdf.numPages, 3); p++) {
+      var tc = await (await pdf.getPage(p)).getTextContent();
+      texto += tc.items.map(function (it) { return it.str + (it.hasEOL ? '\n' : ''); }).join(' ') + '\n';
+    }
+    return texto;
+  }
+  function conferirContestRecebidas(r, c, itens, fim) {
     var ler = itens.filter(function (x) { return x.planilha; });
     if (!ler.length) { c.itens = itens; fim(); return; }
     $('autoStatus').textContent = 'Conferindo ' + ler.length + ' contestação(ões) recebida(s)…';
@@ -2971,7 +2987,7 @@
     tb.appendChild(el('tr', {}, [el('td', { colspan: '8', style: 'padding:10px 20px 6px;font-weight:600;color:var(--titulo)', text: 'Contestações recebidas · coluna O (valor) e P (retenção)' })]));
     if (c.erro) tb.appendChild(el('tr', {}, [el('td', { colspan: '8', class: 'lin-er', style: 'padding:4px 20px', text: '✕ ' + c.erro })]));
     if (!c.itens.length && !c.erro) tb.appendChild(el('tr', {}, [el('td', { colspan: '8', class: 'muted', style: 'font-size:12px;padding:4px 20px', title: c.consulta || '',
-      text: 'Nenhum e-mail de contestação da TIM, SURF ou VIVO para ' + nomeMes(c.periodo) + ' no Gmail de ' + (c.conta || 'quem está usando') + '.' })]));
+      text: 'Nenhum e-mail de contestação da TIM, SURF, VIVO ou CLARO para ' + nomeMes(c.periodo) + ' no Gmail de ' + (c.conta || 'quem está usando') + '.' })]));
     c.itens.forEach(function (it, i) {
       var k = 'cr' + i, marcavel = it.status === 'APROVAR' || it.status === 'ESCOLHER', av = it.avisos || [], er = it.erros || [];
       var cb = el('input', { type: 'checkbox', class: 'auto-sel', 'data-i': k, 'aria-label': 'Aprovar contestação ' + (it.protocolo || '') });
