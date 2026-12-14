@@ -8,6 +8,8 @@ const ctx = vm.createContext({ console, PropertiesService: { getScriptProperties
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
 const run = c => vm.runInContext(c, ctx);
 let ok = 0; const t = (n, f) => { f(); ok++; console.log('ok  -', n); };
+const divs = expr => run('JSON.stringify(' + expr + '.divs || [])');            // divergências de um leitor (texto JSON)
+const msgsDiv = x => (x.decisoes || []).map(d => d.mensagens.join(' ')).join(' | ');   // mensagens das decisões de uma tela
 
 // ---- planilhas ----
 const formTim = (carta, tipo, grupo, linhas) => {
@@ -107,13 +109,13 @@ t('TIM: protocolo da carta, ciclo, tipo de serviço, soma das EOTs = TOTAL CONTE
   assert.deepStrictEqual([r.protocolo, r.periodo, r.tipoServico, r.contestado, r.linhas.length, r.somaLinhas, r.total, r.erros.length],
     ['CT-0001-WFMS-UNW-GGFC-2026', '202611', 'LOCAL TU_RL', 'BRISANET', 2, 300.3, 300.3, 0]);
   ctx.ERR = JSON.parse(JSON.stringify(ctx.TIM_A)); ctx.ERR.abas['FORMULÁRIO'][6][15] = 100.11;
-  assert.ok(/diferente do TOTAL CONTESTADO/.test(run('CR_lerTim(ERR.abas).erros.join()')));
+  assert.ok(/diferente do TOTAL CONTESTADO/.test(divs('CR_lerTim(ERR.abas)')) && run('CR_lerTim(ERR.abas).erros.length') === 0);
   assert.ok(/FORMULÁRIO/.test(run('CR_lerTim({}).erros.join()')));
 });
 t('SURF: recalcula sem valor salvo (MAX(0, brisanet − expectativa) por par) e confere com o salvo quando há', () => {
   const r = run('CR_lerSurf(SURF.abas)');
   assert.deepStrictEqual([r.protocolo, r.periodo, r.total, r.faturado, r.expectativa, r.totalArquivo, r.erros.length], ['SURF-202611-SMP', '202611', 39.5, 130, 106.46, null, 0]);
-  assert.ok(/diferente do recálculo/.test(run('CR_lerSurf(SURF_SALVO_ERRADO.abas).erros.join()')));
+  assert.ok(/diferente do recálculo/.test(divs('CR_lerSurf(SURF_SALVO_ERRADO.abas)')));
 });
 t('corpo: tabela com/sem retenção (SURF) e frase "não serão retidos" (TIM)', () => {
   ctx.H = corpoSurf('3.038,18', '3.038,18', '0'); assert.deepStrictEqual(JSON.parse(run('JSON.stringify(CR_lerCorpo(H))')), { valor: 3038.18, com: 3038.18, sem: 0, retencao: 'Sim', fonte: 'tabela' });
@@ -155,7 +157,7 @@ Object.assign(ctx, {
   Utilities: { formatDate: (d, tz, f) => f === 'dd/MM/yyyy' ? '10/12/2026' : f === 'yyyyMMddHHmmss' ? '20261211' + String(++seq).padStart(6, '0') : '10/12/2026 15:19',
     base64Encode: () => 'b64', unzip: unzipMock },
   Entrada_hash: b => 'hash-' + b,
-  GmailApp: { getMessageById: id => ({ getSubject: () => msgs[id].assunto, getBody: () => msgs[id].corpo, getDate: () => new Date(2026, 11, 10),
+  GmailApp: { getMessageById: id => ({ createDraftReplyAll: txt => { ctx.RASC = txt; return { getMessage: () => ({ getId: () => 'r-' + id }) }; }, getSubject: () => msgs[id].assunto, getBody: () => msgs[id].corpo, getDate: () => new Date(2026, 11, 10),
     getAttachments: () => [{ getName: () => msgs[id].anexo, copyBlob: () => { const b = { nome: msgs[id].anexo, getBytes: () => msgs[id].anexo, zipOi: true, rtf: msgs[id].rtf };
       b.copyBlob = () => Object.assign({}, b, { setContentType: function () { return this; } }); return b; } }].concat(msgs[id].docx ?
       [{ getName: () => msgs[id].docx, copyBlob: () => { const b = { nome: msgs[id].docx, xml: msgs[id].xml, getBytes: () => msgs[id].docx, tipo: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }; b.setContentType = t => { b.tipo = t; return b; }; return b; } }] : []) }) }
@@ -179,7 +181,7 @@ t('idempotência: protocolo já cadastrado = Já no sistema; a outra CT da linha
 });
 t('erros: valor do corpo ≠ arquivo; tipo de serviço sem linha; período errado', () => {
   const r = analisar([item('TIM', 'mD', ctx.TIM_B), item('TIM', 'mX', ctx.TIM_X)]);
-  assert.strictEqual(r[0].status, 'ERRO'); assert.ok(/Corpo do e-mail diz R\$ 51,00/.test(r[0].erros.join()), r[0].erros.join());
+  assert.strictEqual(r[0].status, 'DIVERGENCIA'); assert.ok(/Corpo do e-mail diz R\$ 51,00/.test(msgsDiv(r[0])), msgsDiv(r[0]));
   assert.strictEqual(r[1].status, 'ERRO'); assert.ok(/LOCAL VU_M.*CR_LINHAS/.test(r[1].erros.join()), r[1].erros.join());
   ctx.ITENS = [item('TIM', 'mA', ctx.TIM_A)]; ctx.D = controle(); ctx.L = { dados: [], lista: [] };
   assert.ok(/não de 202612/.test(run("CR_analisar('202612', ITENS, D, L, {})[0].erros.join()")));
@@ -194,7 +196,7 @@ t('aprovação: confere de novo; o que muda desde a prévia é pulado e não ent
   Object.assign(ctx, { Contest_aplicar: (p) => { gravou.push([p.nova.protocolo, p.celulas.map(c => c.col + ':' + c.novo).join(',')]); return ['ok']; },
     Persist_guardarOriginal: () => 'url', Log_registrar: () => {} });
   ctx.D0 = controle(); ctx.L0 = { dados: [], lista: [] };
-  ctx.Contest_lerControle = () => ctx.D0; ctx.Contest_ler = () => ctx.L0;
+  ctx.Contest_lerControle = () => ctx.D0; ctx.Contest_ler = () => ctx.L0; ctx.CR_lerReprovadas = () => ({});
   ctx.MARC = [Object.assign(item('TIM', 'mA', ctx.TIM_A), { hash: 'outro', valor: 300.3, aceito: true }),
     Object.assign(item('TIM', 'mB', ctx.TIM_B), { hash: 'hash-B.zip', valor: 50, aceito: true }),
     Object.assign(item('SURF', 'mS', ctx.SURF), { hash: 'hash-S.xlsx', valor: 39.5, aceito: true })];
@@ -218,7 +220,7 @@ t('VIVO: diferença negativa desconta; G ≠ E − C é erro; bloco além do VU-
   ctx.V = vivo('202611', [[39, 10, 25.5], [70, 30, 20]]);   // +15,50 e −10,00 = 5,50
   assert.deepStrictEqual([run('CR_lerVivo(V.abas).total'), run('CR_lerVivo(V.abas).erros.length')], [5.5, 0]);
   ctx.V = vivo('202611', [[39, 0, 10, 9.99]]);
-  assert.ok(/Diferença VB 9,99 ≠ BRISANET 10,00 − TBRA 0,00/.test(run('CR_lerVivo(V.abas).erros.join()')));
+  assert.ok(/Diferença VB 9,99 ≠ BRISANET 10,00 − TBRA 0,00/.test(divs('CR_lerVivo(V.abas)')));
   ctx.V = vivo('202611', [[39, 0, 10]], 'TU-RL');
   assert.ok(/Bloco não previsto.*TU-RL/.test(run('CR_lerVivo(V.abas).erros.join()')), run('CR_lerVivo(V.abas).erros.join()'));
   ctx.V = vivo('202611', [[39, 0, 10]]); ctx.V.abas.Contest[1] = [''];
@@ -262,7 +264,7 @@ t('CLARO: carta (texto do pdf.js) → protocolo, período do assunto da carta, t
   const m = JSON.parse(run('JSON.stringify(CR_lerClaro(CLARO_SMS.texto))'));
   assert.deepStrictEqual([m.protocolo, m.tipoServico, m.total, m.retencao, m.erros], ['CT-GNI-7459/2026', 'SMP/SMS', 706.38, 'Não', []]);
   ctx.X = cartaClaro('1', 'SMP / B&K', 'novembro', 'Com', '9 . 292 ,00', 'Nove mil e duzentos e noventa e três reais');
-  assert.ok(/≠ valor por extenso \(9\.293,00\)/.test(run('CR_lerClaro(X).erros.join()')), run('CR_lerClaro(X).erros.join()'));
+  assert.ok(/≠ valor por extenso \(9\.293,00\)/.test(divs('CR_lerClaro(X)')), divs('CR_lerClaro(X)'));
   ctx.X = cartaClaro('1', 'SMP / B&K', 'novembro', [['Com', '10,00', 'dez reais'], ['Sem', '5,00', 'cinco reais']]);
   assert.ok(/tem 2 valores/.test(run('CR_lerClaro(X).erros.join()')));
   ctx.X = cartaClaro('1', 'SMP / B&K', 'novembro', 'Com', '10,00', 'xpto');
@@ -274,9 +276,9 @@ t('CLARO: prévia (B&K → linha SMP/CLARO/SMP, SMS → SMP/CLARO/SMS); assunto 
   assert.deepStrictEqual(r.map(x => [x.status, x.protocolo, x.linha, x.novo, x.retencao, x.retencaoFonte, x.tipoParceiro, x.avisos.length]),
     [['APROVAR', 'CT-GNI-7460/2026', 7, -9292, 'Sim', 'carta CT', 'SMP', 0], ['APROVAR', 'CT-GNI-7459/2026', 8, -706.38, 'Não', 'carta CT', 'SMS', 0]], JSON.stringify(r));
   const z = analisar([item('CLARO', 'mZ', ctx.CLARO_BK)]);   // assunto SMS + COM, carta B&K + Com
-  assert.strictEqual(z[0].status, 'ERRO'); assert.ok(/assunto do e-mail é de SMS, mas a carta é SMP\/B&K/.test(z[0].erros.join()), z[0].erros.join());
+  assert.strictEqual(z[0].status, 'DIVERGENCIA'); assert.ok(/assunto do e-mail é de SMS, mas a carta é SMP\/B&K/.test(msgsDiv(z[0])), msgsDiv(z[0]));
   const w = analisar([item('CLARO', 'mC', ctx.CLARO_SMS)]);  // assunto LOCAL + COM, carta SMS + Sem
-  assert.ok(/não é de SMS/.test(w[0].erros.join()) && /diz COM retenção e a carta diz Sem/.test(w[0].erros.join()), w[0].erros.join());
+  assert.ok(/não é de SMS/.test(msgsDiv(w[0])) && /diz COM retenção e a carta diz Sem/.test(msgsDiv(w[0])), msgsDiv(w[0]));
   ctx.ITENS = [item('CLARO', 'mC', ctx.CLARO_BK)]; ctx.D = controle(); ctx.L = { dados: [], lista: [] };
   assert.ok(/não de 202610/.test(run("CR_analisar('202610', ITENS, D, L, {})[0].erros.join()")));
 });
@@ -290,8 +292,8 @@ t('OI: assunto (OI_SA, mês por extenso = período) e consulta por zip', () => {
 t('OI: planilha → Total Geral = soma das UFs, tipo Categoria/Remuneração, com/sem retenção', () => {
   const r = JSON.parse(run('JSON.stringify(CR_lerOi(OI_STFC.abas))'));
   assert.deepStrictEqual([r.documento, r.periodo, r.tipoServico, r.linhas.length, r.total, r.com, r.sem, r.retencao, r.erros], ['CO-BRISANET-2026-03766', '202611', 'STFC/TU-RL', 2, 54.13, 54.13, 0, 'Sim', []]);
-  ctx.X = oi('d', 'STFC', 'TU-RL', [['AL', 10, 10, 0]], [10.01, 10, 0]); assert.ok(/Soma das UFs \(10,00\) ≠ Total Geral \(10,01\)/.test(run('CR_lerOi(X.abas).erros.join()')));
-  ctx.X = oi('d', 'STFC', 'TU-RL', [['AL', 10, 6, 3]]); assert.ok(/com retenção 6,00 \+ sem 3,00 ≠ contestado 10,00/.test(run('CR_lerOi(X.abas).erros.join()')));
+  ctx.X = oi('d', 'STFC', 'TU-RL', [['AL', 10, 10, 0]], [10.01, 10, 0]); assert.ok(/Soma das UFs \(10,00\) ≠ Total Geral \(10,01\)/.test(divs('CR_lerOi(X.abas)')));
+  ctx.X = oi('d', 'STFC', 'TU-RL', [['AL', 10, 6, 3]]); assert.ok(/com retenção 6,00 \+ sem 3,00 ≠ contestado 10,00/.test(divs('CR_lerOi(X.abas)')));
   ctx.X = oi('d', 'STFC', 'TU-RL', [['AL', 10, 10, 0], ['CE', 5, 5, 0, 'SMP LD']]); assert.ok(/mistura tipos/.test(run('CR_lerOi(X.abas).erros.join()')));
   ctx.X = oi('d', 'STFC', 'TU-RL', [['AL', 10, 10, 0], ['CE', 5, 0, 5]]); assert.strictEqual(run('CR_lerOi(X.abas).retencao'), 'MISTA');
   assert.strictEqual(run("CR_protocoloRtf('{\\\\b CT/OI/GRFO/03766/2026}')"), 'CT/OI/GRFO/03766/2026');
@@ -301,10 +303,66 @@ t('OI: prévia (TU-RL → STFC/OI/STFC, VUM → SMP/OI/STFC); corpo × planilha;
   assert.deepStrictEqual(r.map(x => [x.status, x.protocolo, x.linha, x.novo, x.retencao, x.retencaoFonte, x.tipoBrisa, x.avisos.length]),
     [['APROVAR', 'CT/OI/GRFO/03766/2026', 9, -54.13, 'Sim', 'corpo do e-mail', 'STFC', 0], ['APROVAR', 'CT/OI/GRFO/03768/2026', 10, -896.93, 'Sim', 'corpo do e-mail', 'SMP', 0]], JSON.stringify(r));
   const q = analisar([item('OI', 'mQ', ctx.OI_STFC)]);   // corpo diz sem retenção, planilha com
-  assert.strictEqual(q[0].status, 'ERRO'); assert.ok(/corpo do e-mail diz retenção Não e a planilha Sim/.test(q[0].erros.join()), q[0].erros.join());
+  assert.strictEqual(q[0].status, 'DIVERGENCIA'); assert.ok(/corpo do e-mail diz retenção Não e a planilha Sim/.test(msgsDiv(q[0])), msgsDiv(q[0]));
   const s = analisar([item('OI', 'mR', ctx.OI_STFC)]);
   assert.ok(/Não achei o número da carta/.test(s[0].erros.join()), s[0].erros.join());
   const t2 = analisar([item('OI', 'mP', ctx.OI_STFC)]);   // assunto SMP LD/VUM, planilha STFC/TU-RL
-  assert.ok(/não cita o tipo da planilha \(STFC\/TU-RL\)/.test(t2[0].erros.join()), t2[0].erros.join());
+  assert.ok(/não cita o tipo da planilha \(STFC\/TU-RL/.test(msgsDiv(t2[0])), msgsDiv(t2[0]));
+});
+t('divergência: escolha + "li e aceito" libera; escolha fora das opções ou sem aceite continua Divergência', () => {
+  // TIM com corpo R$ 51,00 e arquivo 50,00: opções 50,00 (arquivo) e 51,00 (corpo)
+  let r = analisar([item('TIM', 'mD', ctx.TIM_B)]);
+  assert.deepStrictEqual(r[0].decisoes.map(d => [d.id, d.opcoes.map(o => o.valor + ' ' + o.origem)]), [['VALOR', ['50 arquivo', '51 corpo do e-mail']]]);
+  r = analisar([Object.assign(item('TIM', 'mD', ctx.TIM_B), { escolhas: { VALOR: 51 } })]);   // sem aceite
+  assert.strictEqual(r[0].status, 'DIVERGENCIA');
+  r = analisar([Object.assign(item('TIM', 'mD', ctx.TIM_B), { escolhas: { VALOR: 52 }, aceitoDiv: true })]);   // fora das opções
+  assert.strictEqual(r[0].status, 'DIVERGENCIA');
+  r = analisar([Object.assign(item('TIM', 'mD', ctx.TIM_B), { escolhas: { VALOR: 51 }, aceitoDiv: true })]);
+  assert.deepStrictEqual([r[0].status, r[0].valor, r[0].novo], ['APROVAR', 51, -51]);
+  assert.ok(/Corpo do e-mail diz R\$ 51,00 e o arquivo 50,00\. Escolhido: 51,00/.test(r[0].divergenciaAceita), r[0].divergenciaAceita);
+  // OI: retenção corpo (Não) × planilha (Sim) → escolhe Sim
+  r = analisar([Object.assign(item('OI', 'mQ', ctx.OI_STFC), { escolhas: { RETENCAO: 'Sim' }, aceitoDiv: true })]);
+  assert.deepStrictEqual([r[0].status, r[0].retencao, r[0].novo], ['APROVAR', 'Sim', -54.13]);
+  // só CONFERENCIA (sem opções): basta o aceite
+  r = analisar([Object.assign(item('CLARO', 'mZ', ctx.CLARO_BK), { aceitoDiv: true })]);
+  assert.deepStrictEqual([r[0].status, r[0].retencao, r[0].novo], ['APROVAR', 'Sim', -9292]);
+});
+t('divergência que continua travando: mês diferente do período é erro mesmo com aceite', () => {
+  ctx.ITENS = [Object.assign(item('CLARO', 'mZ', ctx.CLARO_BK), { aceitoDiv: true })]; ctx.D = controle(); ctx.L = { dados: [], lista: [] };
+  const r = run("CR_analisar('202610', ITENS, D, L, {})")[0];
+  assert.strictEqual(r.status, 'ERRO'); assert.ok(/não de 202610/.test(r.erros.join()));
+});
+t('reprovada: o mesmo arquivo aparece como Reprovada (não confere de novo)', () => {
+  ctx.ITENS = [item('OI', 'mQ', ctx.OI_STFC)]; ctx.D = controle();
+  ctx.L = { dados: [], lista: [], reprovadas: { 'hash-612_BRISANET_2.zip': { data: '14/12/2026 15:02', usuario: 'rodrigo@x', protocolo: 'CT/OI/GRFO/03769/2026', motivo: 'retenção diverge', rascunho: 'https://x' } } };
+  const r = run("CR_analisar('202611', ITENS, D, L, {})")[0];
+  assert.deepStrictEqual([r.status, r.protocolo], ['REPROVADA', 'CT/OI/GRFO/03769/2026']); assert.ok(/Reprovado em 14\/12\/2026 15:02 por rodrigo@x/.test(r.motivo));
+});
+t('aprovação com divergência: grava o valor escolhido; sem aceite fica de fora', () => {
+  const gravou = [], logs = [];
+  Object.assign(ctx, { Contest_aplicar: (p) => { gravou.push([p.nova.protocolo, p.celulas.map(c => c.col + ':' + c.novo).join(','), p.nova.obs]); return ['ok']; },
+    Log_registrar: (a, id, arq, h, res, det) => logs.push(det) });
+  ctx.D0 = controle(); ctx.L0 = { dados: [], lista: [] };
+  ctx.MARC = [Object.assign(item('TIM', 'mD', ctx.TIM_B), { hash: 'hash-D.zip', valor: 51, aceito: true, escolhas: { VALOR: 51 }, aceitoDiv: true }),
+    Object.assign(item('OI', 'mQ', ctx.OI_STFC), { hash: 'hash-612_BRISANET_2.zip', valor: 54.13, aceito: true, escolhas: { RETENCAO: 'Sim' } })];
+  const r = run("CR_aprovarBusca('202611', MARC, 'rodrigo@x', {})");
+  assert.deepStrictEqual(gravou.map(g => g.slice(0, 2)), [['CT-0002-WFMS-UNW-GGFC-2026', '15:-51,16:Não']]);
+  assert.ok(/DIVERGÊNCIA ACEITA: Corpo do e-mail diz R\$ 51,00/.test(gravou[0][2]) && /DIVERGÊNCIA ACEITA/.test(logs[0]), logs[0]);
+  assert.ok(/divergência sem escolha ou sem "li e aceito"/.test(r.puladas.join()), r.puladas.join());
+});
+t('reprovar: registra por hash, cria rascunho de resposta (não envia) e é idempotente', () => {
+  const linhas = [];
+  Object.assign(ctx, { Api_exigirAutorizado: () => 'rodrigo@x', LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
+    Persist_aba: () => ({ appendRow: r => linhas.push(r) }), Log_registrar: () => {}, CR_lerReprovadas: () => ({}) });
+  ctx.IT = { operadora: 'OI', ref: { msgId: 'mQ', nome: '612_BRISANET_2.zip' }, hash: 'hash-612_BRISANET_2.zip', protocolo: 'CT/OI/GRFO/03769/2026' };
+  ctx.TXT = run("CR_textoReprovacao('CT/OI/GRFO/03769/2026', '202611', 'a retenção do corpo não confere com a planilha.')");
+  assert.ok(/período 11\/2026, porém identificamos divergência nos dados enviados: a retenção/.test(ctx.TXT));
+  const r = run("api_contestReprovar('202611', IT, 'retenção diverge', TXT)");
+  assert.strictEqual(r.ok, true, r.erro); assert.strictEqual(ctx.RASC, ctx.TXT);
+  assert.ok(/#drafts\?compose=r-mQ$/.test(r.reprovacao.rascunho));
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(linhas[0].slice(1, 10))), ['rodrigo@x', "'202611", 'OI', 'CT/OI/GRFO/03769/2026', '612_BRISANET_2.zip', 'hash-612_BRISANET_2.zip', 'retenção diverge', r.reprovacao.rascunho, 'REPROVADA']);
+  ctx.IT.hash = 'outro'; assert.ok(/mudou desde a busca/.test(run("api_contestReprovar('202611', IT, 'x', 'y')").erro));
+  ctx.CR_lerReprovadas = () => ({ outro: { motivo: 'x' } }); assert.strictEqual(run("api_contestReprovar('202611', IT, 'x', 'y')").jaEstava, true);
+  assert.strictEqual(run("api_contestReprovar('202611', IT, '', 'y')").ok, false);
 });
 console.log('\n' + ok + ' testes ok');

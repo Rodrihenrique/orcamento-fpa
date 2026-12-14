@@ -38,6 +38,7 @@ var CONFIG_PADRAO = {
   EC_GRUPOS: JSON.stringify({ CLARO: [['STFC×STFC', 'SMP×STFC'], ['STFC×SMP'], ['SMP×SMS', 'SMP×SMP']] }),
   // Contestações: registro do sistema (planilha do sistema) e aba de protocolos no Controle.
   ABA_CONTESTACOES: 'Contestacoes',
+  ABA_CONTEST_REPROVADAS: 'ContestReprovadas',   // contestações recebidas reprovadas na busca (por hash do arquivo)
   ABA_BAS: 'BAs de Contestação',
   // Roaming TIM (Roaming.gs): versões na planilha do sistema; estimativa = MB ÷ divisor × tarifa por GB (até chegar o valor final)
   ABA_ROAMING: 'Roaming',
@@ -52,7 +53,7 @@ var CONFIG_PADRAO = {
     'OI|STFC/TU-RL': ['STFC', 'STFC'], 'OI|SMP LD/VUM': ['SMP', 'STFC']
   }),
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.17.0'
+  VERSAO_SISTEMA: '0.18.0'
 };
 
 var CONFIG_OBRIGATORIAS = [

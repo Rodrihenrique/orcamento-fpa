@@ -79,6 +79,29 @@ function CR_r2(c) { return Math.round(c) / 100; }
 /** 1234.5 → "1.234,50" (padrão das mensagens). */
 function CR_fmt(v) { var n = Number(v), p = Math.abs(n).toFixed(2).split('.'); return (n < 0 ? '-' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + p[1]; }
 
+/**
+ * Divergência que pode ser erro de digitação (Rodrigo, 14/12/2026): não trava; o usuário escolhe qual valor/retenção vale e
+ * aceita, ou reprova. tipo: 'VALOR' (opções em reais), 'RETENCAO' (opções 'Sim'/'Não') ou 'CONFERENCIA' (só aceitar).
+ * opcoes = [{ valor, origem }].
+ */
+function CR_div(l, tipo, mensagem, opcoes) { (l.divs = l.divs || []).push({ tipo: tipo, mensagem: mensagem, opcoes: opcoes || [] }); }
+
+/** Junta as divergências em decisões: uma por tipo, opções sem repetir (mesmo valor junta as origens). */
+function CR_decisoes(divs) {
+  var ordem = ['VALOR', 'RETENCAO', 'CONFERENCIA'], por = {};
+  (divs || []).forEach(function (d) {
+    var x = por[d.tipo] || (por[d.tipo] = { id: d.tipo, mensagens: [], opcoes: [] });
+    if (x.mensagens.indexOf(d.mensagem) === -1) x.mensagens.push(d.mensagem);
+    d.opcoes.forEach(function (o) {
+      if (o.valor === null || o.valor === undefined || o.valor === '') return;
+      var ja = x.opcoes.filter(function (y) { return CR_mesmaOpcao(d.tipo, y.valor, o.valor); })[0];
+      if (ja) { if (ja.origem.indexOf(o.origem) === -1) ja.origem += ' · ' + o.origem; } else x.opcoes.push({ valor: o.valor, origem: o.origem });
+    });
+  });
+  return ordem.filter(function (k) { return por[k]; }).map(function (k) { return por[k]; });
+}
+function CR_mesmaOpcao(tipo, a, b) { return tipo === 'VALOR' ? Math.round(Number(a) * 100) === Math.round(Number(b) * 100) : String(a) === String(b); }
+
 /** Aba pelo início do nome normalizado ("FORMULARIO", "CONTESTACAO", "EXPECTATIVA"). */
 function CR_aba(abas, prefixo) {
   var nomes = Object.keys(abas || {});
@@ -143,7 +166,8 @@ function CR_lerTim(abas) {
   if (isNaN(t)) out.erros.push('FORMULÁRIO sem TOTAL CONTESTADO.');
   else {
     out.total = CR_r2(t);
-    if (hdr !== -1 && Math.abs(t - soma) > 0) out.erros.push('Soma das EOTs (' + CR_fmt(out.somaLinhas) + ') diferente do TOTAL CONTESTADO (' + CR_fmt(out.total) + ').');
+    if (hdr !== -1 && Math.abs(t - soma) > 0) CR_div(out, 'VALOR', 'Soma das EOTs (' + CR_fmt(out.somaLinhas) + ') diferente do TOTAL CONTESTADO (' + CR_fmt(out.total) + ').',
+      [{ valor: out.total, origem: 'TOTAL CONTESTADO do formulário' }, { valor: out.somaLinhas, origem: 'soma das EOTs (DIFERENÇA VALOR)' }]);
   }
   return out;
 }
@@ -197,7 +221,8 @@ function CR_lerSurf(abas) {
   }
   out.total = CR_r2(total); out.faturado = CR_r2(fat); out.expectativa = CR_r2(ex);
   if (out.totalArquivo !== null && Math.abs(out.totalArquivo - out.total) >= 0.005)
-    out.erros.push('Total contestado salvo no arquivo (' + CR_fmt(out.totalArquivo) + ') diferente do recálculo (' + CR_fmt(out.total) + ').');
+    CR_div(out, 'VALOR', 'Total contestado salvo no arquivo (' + CR_fmt(out.totalArquivo) + ') diferente do recálculo (' + CR_fmt(out.total) + ').',
+      [{ valor: out.total, origem: 'recálculo da planilha (por par)' }, { valor: out.totalArquivo, origem: 'total salvo no arquivo' }]);
   out.protocolo = 'SURF-' + out.periodo + '-' + out.tipoServico;   // a SURF não manda número: protocolo fixo por mês e tipo (não duplica)
   return out;
 }
@@ -237,7 +262,7 @@ function CR_lerVivo(abas) {
   var col = function (grupo) { var j = g.indexOf(grupo); if (j === -1) return -1; for (var x = j; x < h.length; x++) if (h[x] === 'VB') return x; return -1; };
   var cT = col('TBRA'), cB = col('BRISANET'), cD = col('DIFERENCA');
   if (cT === -1 || cB === -1) { out.erros.push('Bloco VU-M sem as colunas VB de TBRA e BRISANET.'); return out; }
-  var soma = 0;
+  var soma = 0, somaCalc = 0, difEot = [];
   for (var r = bl.hdr + 1; r < c.length; r++) {
     var l = c[r] || [], eot = String(l[0] === undefined ? '' : l[0]).trim();
     if (!eot) continue;
@@ -246,14 +271,16 @@ function CR_lerVivo(abas) {
     if (isNaN(vB) || isNaN(vT)) { out.erros.push('Base VIVO linha ' + (r + 1) + ' (EOT ' + eot + '): VB não é número.'); continue; }
     var calc = vB - vT, dif = cD === -1 ? NaN : CR_cent(l[cD]);
     if (isNaN(dif)) dif = calc;
-    else if (dif !== calc) out.erros.push('EOT ' + eot + ': Diferença VB ' + CR_fmt(CR_r2(dif)) + ' ≠ BRISANET ' + CR_fmt(CR_r2(vB)) + ' − TBRA ' + CR_fmt(CR_r2(vT)) + '.');
-    soma += dif;
+    else if (dif !== calc) difEot.push('EOT ' + eot + ': Diferença VB ' + CR_fmt(CR_r2(dif)) + ' ≠ BRISANET ' + CR_fmt(CR_r2(vB)) + ' − TBRA ' + CR_fmt(CR_r2(vT)) + '.');
+    soma += dif; somaCalc += calc;
     out.linhas.push({ eot: eot, tbra: CR_r2(vT), brisanet: CR_r2(vB), valor: CR_r2(dif) });
   }
   out.somaLinhas = CR_r2(soma); out.total = out.somaLinhas;
+  if (difEot.length) CR_div(out, 'VALOR', difEot.join(' '), [{ valor: out.somaLinhas, origem: 'soma da coluna Diferença VB' }, { valor: CR_r2(somaCalc), origem: 'soma de BRISANET − TBRA por EOT' }]);
   if (out.totalBrisanet === null) out.erros.push('Bloco VU-M sem a linha TOTAL com o VB da BRISANET.');
   else if (Math.round(out.totalBrisanet * 100) - Math.round((out.totalTbra || 0) * 100) !== soma)
-    out.erros.push('Soma das diferenças (' + CR_fmt(out.somaLinhas) + ') ≠ TOTAL BRISANET VB (' + CR_fmt(out.totalBrisanet) + ') − TOTAL TBRA VB (' + CR_fmt(out.totalTbra || 0) + ').');
+    CR_div(out, 'VALOR', 'Soma das diferenças (' + CR_fmt(out.somaLinhas) + ') ≠ TOTAL BRISANET VB (' + CR_fmt(out.totalBrisanet) + ') − TOTAL TBRA VB (' + CR_fmt(out.totalTbra || 0) + ').',
+      [{ valor: out.somaLinhas, origem: 'soma da coluna Diferença VB' }, { valor: CR_r2(Math.round(out.totalBrisanet * 100) - Math.round((out.totalTbra || 0) * 100)), origem: 'TOTAL BRISANET VB − TOTAL TBRA VB' }]);
   return out;
 }
 
@@ -335,7 +362,8 @@ function CR_lerClaro(texto) {
     out.total = CR_r2(v); out.somaLinhas = out.total; out.retencao = achados[0][1] === 'COM' ? 'Sim' : 'Não';
     out.extenso = achados[0][4] ? CR_extenso(achados[0][4]) : null;
     if (out.extenso === null) out.avisosLeitura.push('Não consegui conferir o valor por extenso da carta; vale o número (' + CR_fmt(out.total) + ').');
-    else if (out.extenso !== v) out.erros.push('Valor da carta R$ ' + CR_fmt(out.total) + ' ≠ valor por extenso (' + CR_fmt(CR_r2(out.extenso)) + ').');
+    else if (out.extenso !== v) CR_div(out, 'VALOR', 'Valor da carta R$ ' + CR_fmt(out.total) + ' ≠ valor por extenso (' + CR_fmt(CR_r2(out.extenso)) + ').',
+      [{ valor: out.total, origem: 'número da carta' }, { valor: CR_r2(out.extenso), origem: 'valor por extenso da carta' }]);
   }
   return out;
 }
@@ -367,7 +395,7 @@ function CR_lerOi(abas) {
     if (CR_norm(uf) === 'TOTAL GERAL') { tot = l; break; }
     var v = CR_cent(l[jV]), cc = CR_cent(l[jC]), ss = CR_cent(l[jS]);
     if (isNaN(v) || isNaN(cc) || isNaN(ss)) { out.erros.push('Planilha OI linha ' + (r + 1) + ' (' + uf + '): valor não é número.'); continue; }
-    if (cc + ss !== v) out.erros.push(uf + ': com retenção ' + CR_fmt(CR_r2(cc)) + ' + sem ' + CR_fmt(CR_r2(ss)) + ' ≠ contestado ' + CR_fmt(CR_r2(v)) + '.');
+    if (cc + ss !== v) CR_div(out, 'CONFERENCIA', uf + ': com retenção ' + CR_fmt(CR_r2(cc)) + ' + sem ' + CR_fmt(CR_r2(ss)) + ' ≠ contestado ' + CR_fmt(CR_r2(v)) + '.');
     tipos[CR_norm(l[jCat]) + '/' + CR_norm(l[jRem])] = 1;
     sV += v; sC += cc; sS += ss;
     out.linhas.push({ uf: uf, valor: CR_r2(v), com: CR_r2(cc), sem: CR_r2(ss) });
@@ -380,8 +408,9 @@ function CR_lerOi(abas) {
   var tV = CR_cent(tot[jV]), tC = CR_cent(tot[jC]), tS = CR_cent(tot[jS]);
   if (isNaN(tV)) { out.erros.push('Linha "Total Geral" sem o Valor Contestado.'); return out; }
   out.total = CR_r2(tV); out.com = isNaN(tC) ? null : CR_r2(tC); out.sem = isNaN(tS) ? null : CR_r2(tS);
-  if (tV !== sV) out.erros.push('Soma das UFs (' + CR_fmt(CR_r2(sV)) + ') ≠ Total Geral (' + CR_fmt(out.total) + ').');
-  if (tC !== sC || tS !== sS) out.erros.push('Total Geral com/sem retenção (' + CR_fmt(out.com) + ' / ' + CR_fmt(out.sem) + ') ≠ soma das UFs (' + CR_fmt(CR_r2(sC)) + ' / ' + CR_fmt(CR_r2(sS)) + ').');
+  if (tV !== sV) CR_div(out, 'VALOR', 'Soma das UFs (' + CR_fmt(CR_r2(sV)) + ') ≠ Total Geral (' + CR_fmt(out.total) + ').',
+    [{ valor: out.total, origem: 'Total Geral da planilha' }, { valor: CR_r2(sV), origem: 'soma das UFs' }]);
+  if (tC !== sC || tS !== sS) CR_div(out, 'CONFERENCIA', 'Total Geral com/sem retenção (' + CR_fmt(out.com) + ' / ' + CR_fmt(out.sem) + ') ≠ soma das UFs (' + CR_fmt(CR_r2(sC)) + ' / ' + CR_fmt(CR_r2(sS)) + ').');
   out.retencao = sC > 0 && sS > 0 ? 'MISTA' : sC > 0 ? 'Sim' : sS > 0 ? 'Não' : '';
   return out;
 }
@@ -452,6 +481,7 @@ function CR_lerCorpo(html) {
   else if (/n[ãa]o\s+ser[ãa]o\s+retid/i.test(plano)) daFrase = 'Não';
   else if (/ser[ãa]o\s+retid/i.test(plano)) daFrase = 'Sim';
   out.retencao = daTabela && daFrase && daTabela !== 'MISTA' && daTabela !== daFrase ? 'CONFLITO' : (daTabela || daFrase);
+  if (out.retencao === 'CONFLITO') out.conflito = { tabela: daTabela, frase: daFrase };
   return out;
 }
 
@@ -467,21 +497,25 @@ function CR_linhaControle(mapa, operadora, tipoServico) {
  * retencaoEscolhida: a que o usuário marcou na prévia (só vale quando o e-mail não diz).
  */
 function CR_conferir(leitura, corpo, periodo, mapa, retencaoEscolhida) {
-  var erros = leitura.erros.slice(), avisos = [], valor = leitura.total;
+  var erros = leitura.erros.slice(), avisos = [], valor = leitura.total, div = { divs: (leitura.divs || []).slice() };
   if (leitura.periodo && leitura.periodo !== String(periodo)) erros.push('O arquivo é de ' + leitura.periodo + ', não de ' + periodo + '.');
   var linha = CR_linhaControle(mapa, leitura.operadora, leitura.tipoServico);
   if (!linha && leitura.tipoServico) erros.push('Tipo de serviço "' + leitura.tipoServico + '" da ' + leitura.operadora + ' sem linha do Controle configurada (CR_LINHAS no Config.gs).');
   if (valor !== null && !(valor > 0)) erros.push('Valor contestado zerado no arquivo: nada a lançar.');
   if (corpo.valor === null && leitura.valorSoNoArquivo) { /* VIVO: valor só na base (na carta é imagem) */ }
   else if (corpo.valor === null) avisos.push({ id: 'CR_SEM_VALOR_CORPO:' + leitura.protocolo, mensagem: 'Não achei o valor no corpo do e-mail; vale o do arquivo (' + (valor === null ? '—' : CR_fmt(valor)) + ').' });
-  else if (valor !== null && Math.abs(corpo.valor - valor) >= 0.005) erros.push('Corpo do e-mail diz R$ ' + CR_fmt(corpo.valor) + ' e o arquivo ' + CR_fmt(valor) + '.');
+  else if (valor !== null && Math.abs(corpo.valor - valor) >= 0.005) CR_div(div, 'VALOR', 'Corpo do e-mail diz R$ ' + CR_fmt(corpo.valor) + ' e o arquivo ' + CR_fmt(valor) + '.',
+    [{ valor: valor, origem: 'arquivo' }, { valor: corpo.valor, origem: 'corpo do e-mail' }]);
   if (corpo.com !== null && corpo.sem !== null && valor !== null && Math.abs(corpo.com + corpo.sem - valor) >= 0.005)
-    erros.push('Com retenção (' + CR_fmt(corpo.com) + ') + sem retenção (' + CR_fmt(corpo.sem) + ') não fecha com o valor contestado (' + CR_fmt(valor) + ').');
-  if (corpo.retencao === 'CONFLITO') erros.push(corpo.fonte === 'carta' ? 'A carta CT fala em "sem retenção" e "com retenção". Confira a carta e cadastre pela tela Contestações.'
-    : 'O corpo do e-mail se contradiz sobre a retenção (tabela × frase). Confira o e-mail e cadastre pela tela Contestações.');
+    CR_div(div, 'CONFERENCIA', 'Com retenção (' + CR_fmt(corpo.com) + ') + sem retenção (' + CR_fmt(corpo.sem) + ') não fecha com o valor contestado (' + CR_fmt(valor) + ').');
+  if (corpo.retencao === 'CONFLITO') {
+    if (corpo.fonte === 'carta') CR_div(div, 'RETENCAO', 'A carta CT fala em "sem retenção" e em "com retenção".', [{ valor: 'Sim', origem: 'carta: "com retenção"' }, { valor: 'Não', origem: 'carta: "sem retenção"' }]);
+    else CR_div(div, 'RETENCAO', 'O corpo do e-mail se contradiz sobre a retenção (tabela × frase).',
+      [{ valor: (corpo.conflito || {}).tabela, origem: 'tabela do corpo do e-mail' }, { valor: (corpo.conflito || {}).frase, origem: 'frase do corpo do e-mail' }]);
+  }
   if (corpo.retencao === 'MISTA') erros.push('O e-mail tem parte com retenção (' + CR_fmt(corpo.com) + ') e parte sem (' + CR_fmt(corpo.sem) + '). Cadastre pela tela Contestações.');
   var ret = corpo.retencao === 'Sim' || corpo.retencao === 'Não' ? corpo.retencao : (retencaoEscolhida === 'Sim' || retencaoEscolhida === 'Não' ? retencaoEscolhida : '');
-  return { erros: erros, avisos: avisos, linha: linha, retencao: ret, valor: valor, retencaoDoEmail: corpo.retencao === 'Sim' || corpo.retencao === 'Não' };
+  return { erros: erros, avisos: avisos, linha: linha, retencao: ret, valor: valor, retencaoDoEmail: corpo.retencao === 'Sim' || corpo.retencao === 'Não', divs: div.divs };
 }
 
 /** Texto da conferência para a tela. */
@@ -602,6 +636,11 @@ function CR_analisar(periodo, itens, d, lidos, cacheMsg, gravar) {
     try {
       var src = CR_carregar(it.ref, cacheMsg);
       t.hash = src.hash; t.email = { assunto: src.assunto, data: src.data };
+      var rp = (lidos.reprovadas || {})[src.hash];
+      if (rp) {   // o mesmo arquivo já foi reprovado: não confere de novo até chegar outro (ou desfazer)
+        t.status = 'REPROVADA'; t.protocolo = rp.protocolo; t.reprovacao = rp;
+        t.motivo = 'Reprovado em ' + rp.data + ' por ' + rp.usuario + ': ' + rp.motivo; telas.push(t); return;
+      }
       var abas = (it.planilha || {}).abas, l = it.operadora === 'TIM' ? CR_lerTim(abas) : it.operadora === 'VIVO' ? CR_lerVivo(abas) :
         it.operadora === 'CLARO' ? CR_lerClaro((it.planilha || {}).texto) : it.operadora === 'OI' ? CR_lerOi(abas) : CR_lerSurf(abas);
       var corpo = CR_lerCorpo(src.html);
@@ -619,30 +658,51 @@ function CR_analisar(periodo, itens, d, lidos, cacheMsg, gravar) {
       if (it.operadora === 'CLARO') {   // valor e retenção vêm da carta; o assunto tem que concordar com ela
         corpo = { valor: null, com: null, sem: null, retencao: l.retencao, fonte: 'carta' };
         var as = CR_limpar(src.assunto), sms = as.indexOf('CLAROSMS') !== -1 || /\bSMS\b/.test(CR_norm(src.assunto));
-        if (l.tipoServico && sms !== /SMS$/.test(l.tipoServico)) l.erros.push('O assunto do e-mail ' + (sms ? 'é de SMS' : 'não é de SMS') + ', mas a carta é ' + l.tipoServico + '.');
+        if (l.tipoServico && sms !== /SMS$/.test(l.tipoServico)) CR_div(l, 'CONFERENCIA', 'O assunto do e-mail ' + (sms ? 'é de SMS' : 'não é de SMS') + ', mas a carta é ' + l.tipoServico + ' (vale a carta).');
         var aRet = as.indexOf('SEMRETENCAO') !== -1 ? 'Não' : as.indexOf('COMRETENCAO') !== -1 ? 'Sim' : '';
-        if (aRet && l.retencao && aRet !== l.retencao) l.erros.push('O assunto do e-mail diz ' + (aRet === 'Sim' ? 'COM' : 'SEM') + ' retenção e a carta diz ' + (l.retencao === 'Sim' ? 'Com' : 'Sem') + '.');
+        if (aRet && l.retencao && aRet !== l.retencao) CR_div(l, 'RETENCAO', 'O assunto do e-mail diz ' + (aRet === 'Sim' ? 'COM' : 'SEM') + ' retenção e a carta diz ' + (l.retencao === 'Sim' ? 'Com' : 'Sem') + '.',
+          [{ valor: l.retencao, origem: 'carta CT' }, { valor: aRet, origem: 'assunto do e-mail' }]);
       }
       if (it.operadora === 'OI') {   // protocolo da carta .rtf; retenção do corpo, conferida com a planilha
         l.protocolo = /\.zip$/i.test(it.ref.nome) ? CR_protocoloRtf(CR_rtfDoZip(src.blob)) : '';
         if (!l.protocolo) l.erros.push('Não achei o número da carta (CT/OI/…/AAAA) no .rtf do ZIP.');
-        if (l.tipoServico && CR_limpar(src.assunto).indexOf(CR_limpar(l.tipoServico)) === -1) l.erros.push('O assunto do e-mail não cita o tipo da planilha (' + l.tipoServico + ').');
+        if (l.tipoServico && CR_limpar(src.assunto).indexOf(CR_limpar(l.tipoServico)) === -1) CR_div(l, 'CONFERENCIA', 'O assunto do e-mail não cita o tipo da planilha (' + l.tipoServico + '; vale a planilha).');
         if (l.retencao === 'MISTA') l.erros.push('A planilha tem parte com retenção (' + CR_fmt(l.com) + ') e parte sem (' + CR_fmt(l.sem) + '). Cadastre pela tela Contestações.');
         else if (corpo.retencao && corpo.retencao !== 'CONFLITO' && corpo.retencao !== 'MISTA' && l.retencao && corpo.retencao !== l.retencao)
-          l.erros.push('O corpo do e-mail diz retenção ' + corpo.retencao + ' e a planilha ' + l.retencao + '.');
-        if (corpo.com !== null && l.com !== null && Math.abs(corpo.com - l.com) >= 0.005) l.erros.push('Com retenção: corpo R$ ' + CR_fmt(corpo.com) + ' × planilha ' + CR_fmt(l.com) + '.');
-        if (corpo.sem !== null && l.sem !== null && Math.abs(corpo.sem - l.sem) >= 0.005) l.erros.push('Sem retenção: corpo R$ ' + CR_fmt(corpo.sem) + ' × planilha ' + CR_fmt(l.sem) + '.');
+          CR_div(l, 'RETENCAO', 'O corpo do e-mail diz retenção ' + corpo.retencao + ' e a planilha ' + l.retencao + '.',
+            [{ valor: corpo.retencao, origem: 'tabela do corpo do e-mail (com ' + CR_fmt(corpo.com || 0) + ' · sem ' + CR_fmt(corpo.sem || 0) + ')' },
+             { valor: l.retencao, origem: 'planilha ' + (l.documento || '') + ' (com ' + CR_fmt(l.com || 0) + ' · sem ' + CR_fmt(l.sem || 0) + ')' }]);
+        if (corpo.com !== null && l.com !== null && Math.abs(corpo.com - l.com) >= 0.005) CR_div(l, 'CONFERENCIA', 'Com retenção: corpo R$ ' + CR_fmt(corpo.com) + ' × planilha ' + CR_fmt(l.com) + '.');
+        if (corpo.sem !== null && l.sem !== null && Math.abs(corpo.sem - l.sem) >= 0.005) CR_div(l, 'CONFERENCIA', 'Sem retenção: corpo R$ ' + CR_fmt(corpo.sem) + ' × planilha ' + CR_fmt(l.sem) + '.');
       }
       var cf = CR_conferir(l, corpo, periodo, mapa, it.retencao);
+      // Divergências (possível erro de digitação): o usuário escolhe o que vale e aceita, ou reprova.
+      var decisoes = CR_decisoes(cf.divs), esc = it.escolhas || {}, resumoDiv = [];
+      decisoes.forEach(function (dc) {
+        dc.escolhido = null;
+        if (dc.opcoes.length && esc[dc.id] !== undefined && dc.opcoes.some(function (o) { return CR_mesmaOpcao(dc.id, o.valor, esc[dc.id]); }))
+          dc.escolhido = dc.id === 'VALOR' ? Number(esc[dc.id]) : String(esc[dc.id]);
+        if (dc.id === 'VALOR') cf.valor = dc.escolhido;
+        if (dc.id === 'RETENCAO') { cf.retencao = dc.escolhido || ''; cf.retencaoDoEmail = true; }
+        resumoDiv.push(dc.mensagens.join(' ') + (dc.escolhido !== null ? ' Escolhido: ' + (dc.id === 'VALOR' ? CR_fmt(dc.escolhido) : dc.escolhido) + '.' : ''));
+      });
+      var decidido = decisoes.every(function (dc) { return !dc.opcoes.length || dc.escolhido !== null; }) && it.aceitoDiv === true;
       if (l.avisosLeitura) l.avisosLeitura.forEach(function (msg, n) { cf.avisos.push({ id: 'CR_LEITURA:' + l.protocolo + ':' + n, mensagem: msg }); });
       t.protocolo = l.protocolo; t.tipoServico = l.tipoServico; t.valor = cf.valor; t.retencao = cf.retencao; t.retencaoDoEmail = cf.retencaoDoEmail; t.retencaoFonte = corpo.fonte === 'carta' ? 'carta CT' : 'corpo do e-mail';
       t.conferencia = CR_textoConferencia(l, corpo);
       if (cf.linha) { t.tipoBrisa = cf.linha.tipoBrisa; t.tipoParceiro = cf.linha.tipoParceiro; }
-      t.avisos = cf.avisos;
+      t.avisos = cf.avisos; t.decisoes = decisoes;
       if (cf.erros.length) { t.erros = cf.erros; telas.push(t); return; }
+      // Sem decisão ainda: a prévia usa a 1ª opção só para mostrar o que gravaria (e os avisos); não simula nem grava.
+      var pendente = decisoes.length > 0 && !decidido;
+      if (pendente) decisoes.forEach(function (dc) {
+        if (dc.id === 'VALOR' && dc.escolhido === null) cf.valor = dc.opcoes.length ? Number(dc.opcoes[0].valor) : l.total;
+        if (dc.id === 'RETENCAO' && dc.escolhido === null) cf.retencao = dc.opcoes.length ? String(dc.opcoes[0].valor) : '';
+      });
       var dados = { lado: 'RELACIONADA', protocolo: l.protocolo, dataInicio: src.dataInicio, operadora: it.operadora, tipoBrisa: cf.linha.tipoBrisa,
         tipoParceiro: cf.linha.tipoParceiro, periodo: String(periodo), valor: cf.valor, retencao: cf.retencao || 'Não', situacao: 'EM ESPERA',
-        obs: 'E-mail "' + src.assunto + '" de ' + src.data + ' · ' + it.ref.nome + (l.carta ? ' + ' + l.carta : '') + ' · ' + l.tipoServico + ' · sha256:' + src.hash.substring(0, 12) };
+        obs: 'E-mail "' + src.assunto + '" de ' + src.data + ' · ' + it.ref.nome + (l.carta ? ' + ' + l.carta : '') + ' · ' + l.tipoServico + ' · sha256:' + src.hash.substring(0, 12) +
+          (decisoes.length ? ' · DIVERGÊNCIA ACEITA: ' + resumoDiv.join(' | ') : '') };
       var p = Contest_planejar('REGISTRAR', dados, d, sim, []);
       if (p.erros.some(function (e) { return e.codigo === 'CONTEST_DUPLICADA'; })) {
         t.status = 'JA_NO_SISTEMA'; t.motivo = 'O protocolo ' + l.protocolo + ' já está cadastrado. Para mudar, use a tela Contestações.'; telas.push(t); return;
@@ -654,8 +714,14 @@ function CR_analisar(periodo, itens, d, lidos, cacheMsg, gravar) {
       t.grava = ['sistema: contestação da relacionada ' + l.protocolo + ', EM ESPERA'].concat(p.celulas.map(function (c) {
         return 'Controle ' + c.rotulo.split(' ')[0] + ' = ' + (typeof c.novo === 'number' ? CR_fmt(c.novo) : c.novo) + (c.acao === 'IGUAL' ? ' (já está)' : ''); }),
         ['Drive: Originais/' + it.operadora + '/Contestação/' + periodo + ' · ' + it.ref.nome, 'Log: CONTEST_RECEBIDA']);
-      t.encontro = p.encontro;
+      t.encontro = p.encontro; t.divergenciaAceita = decisoes.length ? resumoDiv.join(' | ') : '';
       t.status = cf.retencao ? 'APROVAR' : 'ESCOLHER';
+      if (pendente) {
+        t.status = 'DIVERGENCIA'; t.valorArquivo = l.total; t.valor = null; t.novo = null;
+        if (decisoes.some(function (dc) { return dc.id === 'RETENCAO'; })) t.retencao = '';
+        t.grava = ['(prévia com a 1ª opção; muda com a sua escolha)'].concat(t.grava);
+        t.motivo = 'Divergência: escolha o que vale e marque "li e aceito", ou reprove.'; telas.push(t); return;
+      }
       if (gravar) {   // aprovação: grava na hora; o que não gravou não entra na simulação dos próximos
         if (t.status !== 'APROVAR') { telas.push(t); return; }
         if (!gravar(p, it, src, l)) { t.status = 'PULADA'; telas.push(t); return; }
@@ -676,7 +742,8 @@ function CR_semPlano(t) { var o = {}; Object.keys(t).forEach(function (k) { if (
 function api_autoContestRecebidas(periodo, itens) {
   try {
     Api_exigirAutorizado();
-    var telas = CR_analisar(String(periodo), itens || [], Contest_lerControle(), Contest_ler(), {});
+    var lidos = Contest_ler(); lidos.reprovadas = CR_lerReprovadas();
+    var telas = CR_analisar(String(periodo), itens || [], Contest_lerControle(), lidos, {});
     return { ok: true, itens: telas.map(CR_semPlano) };
   } catch (e) {
     return { ok: false, erro: e.message };
@@ -692,6 +759,7 @@ function api_autoContestRecebidas(periodo, itens) {
  */
 function CR_aprovarBusca(periodo, marcadas, email, cacheMsg) {
   var gravadas = [], puladas = [], soma = 0, d = Contest_lerControle(), lidos = Contest_ler();
+  lidos.reprovadas = CR_lerReprovadas();
   var porRef = {}; marcadas.forEach(function (m) { porRef[m.ref.msgId + '|' + m.ref.nome] = m; });
   CR_analisar(String(periodo), marcadas, d, lidos, cacheMsg, function (p, it, src, l) {
     var m = porRef[it.ref.msgId + '|' + it.ref.nome], rot = it.operadora + ' ' + l.protocolo;
@@ -704,14 +772,85 @@ function CR_aprovarBusca(periodo, marcadas, email, cacheMsg) {
     logs.push('Drive: ' + url);
     if (src.docx) logs.push('Drive (carta): ' + Persist_guardarOriginal(String(periodo), { provedor: it.operadora, subpasta: 'Contestação', nome: src.docx.nome, hash: src.docx.hash,
       base64: Utilities.base64Encode(src.docx.blob.getBytes()) }));
-    Log_registrar('CONTEST_RECEBIDA', p.nova.id, [it.ref.nome], [src.hash], 'GRAVADO', periodo + ' · ' + src.assunto + ' · ' + logs.join(' | '));
+    var dv = (p.nova.obs || '').split(' · DIVERGÊNCIA ACEITA: ')[1];
+    Log_registrar('CONTEST_RECEBIDA', p.nova.id, [it.ref.nome], [src.hash], 'GRAVADO', periodo + ' · ' + src.assunto + ' · ' + logs.join(' | ') + (dv ? ' · DIVERGÊNCIA ACEITA: ' + dv : ''));
     var cel = p.celulas.filter(function (c) { return c.col === CTRL_COL_O; })[0];
     soma += p.nova.valor;
     gravadas.push(rot + ' (' + l.tipoServico + ') · ' + (cel ? Controle_a1(CTRL_PRIM + cel.idx, CTRL_COL_O) + ' = ' + Auto_brl(cel.novo).replace('R$ ', '') : '') + ' · retenção ' + p.nova.retencao);
     return true;
   }).forEach(function (t) {
     if (t.status === 'APROVAR' || t.status === 'PULADA') return;   // gravada ou pulada no callback
-    puladas.push(t.operadora + ' ' + (t.protocolo || t.ref.nome) + ': ' + (t.motivo || (t.erros || []).join(' | ') || (t.status === 'ESCOLHER' ? 'escolha a retenção.' : t.status)));
+    puladas.push(t.operadora + ' ' + (t.protocolo || t.ref.nome) + ': ' + (t.status === 'DIVERGENCIA' ? 'divergência sem escolha ou sem "li e aceito".' :
+      t.motivo || (t.erros || []).join(' | ') || (t.status === 'ESCOLHER' ? 'escolha a retenção.' : t.status)));
   });
   return { gravadas: gravadas, puladas: puladas, total: Math.round(soma * 100) / 100 };
+}
+
+// ---- Reprovação (divergência que não aceita: pede novo envio à operadora) ------------
+
+var CR_REP_CAB = ['Data', 'Usuário', 'Período', 'Operadora', 'Protocolo', 'Arquivo', 'Hash', 'Motivo', 'Rascunho', 'Situação', 'Desfeita em'];
+
+/** Reprovações ativas por hash do arquivo: { hash: { data, usuario, periodo, operadora, protocolo, motivo, rascunho, linha } }. */
+function CR_lerReprovadas() {
+  var aba = Persist_sistema().getSheetByName(Config_obter('ABA_CONTEST_REPROVADAS')), out = {};
+  if (!aba || aba.getLastRow() < 2) return out;
+  aba.getRange(2, 1, aba.getLastRow() - 1, CR_REP_CAB.length).getValues().forEach(function (r, i) {
+    if (String(r[9]) !== 'REPROVADA') return;
+    out[String(r[6])] = { data: r[0] instanceof Date ? Utilities.formatDate(r[0], 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') : String(r[0]), usuario: String(r[1]),
+      periodo: String(r[2]), operadora: String(r[3]), protocolo: String(r[4]), arquivo: String(r[5]), motivo: String(r[7]), rascunho: String(r[8]), linha: i + 2 };
+  });
+  return out;
+}
+
+/** Texto padrão do e-mail de reprovação (a tela deixa editar). */
+function CR_textoReprovacao(protocolo, periodo, motivo) {
+  return 'Prezados,\n\nRecebemos a contestação ' + (protocolo || '') + ', referente ao período ' + String(periodo).substring(4, 6) + '/' + String(periodo).substring(0, 4) +
+    ', porém identificamos divergência nos dados enviados: ' + motivo + '\n\nPor gentileza, verifiquem e nos reenviem a contestação corrigida. ' +
+    'Até o reenvio, ela não será registrada no Encontro de Contas.\n\nAtenciosamente,';
+}
+
+/**
+ * Reprova uma contestação recebida: nada vai para o Controle. Registra na aba ContestReprovadas (por hash) e no Log, e cria um
+ * RASCUNHO de resposta a todos na conversa da operadora (não envia). item = { operadora, ref, hash, protocolo }.
+ */
+function api_contestReprovar(periodo, item, motivo, texto) {
+  var lock = LockService.getScriptLock(), temLock = false;
+  try {
+    var email = Api_exigirAutorizado();
+    motivo = String(motivo || '').trim(); texto = String(texto || '').trim();
+    if (!motivo) return { ok: false, erro: 'Escreva o motivo da reprovação.' };
+    if (!texto) return { ok: false, erro: 'O texto do e-mail está vazio.' };
+    if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' };
+    temLock = true;
+    var ja = CR_lerReprovadas()[item.hash];
+    if (ja) return { ok: true, jaEstava: true, reprovacao: ja };
+    var msg = GmailApp.getMessageById(item.ref.msgId), src = CR_carregar(item.ref, {});
+    if (src.hash !== item.hash) return { ok: false, erro: 'O arquivo mudou desde a busca. Busque de novo.' };
+    var rasc = msg.createDraftReplyAll(texto), link = 'https://mail.google.com/mail/u/0/#drafts?compose=' + rasc.getMessage().getId();
+    var aba = Persist_aba(Config_obter('ABA_CONTEST_REPROVADAS'), CR_REP_CAB), agora = new Date();
+    aba.appendRow([agora, email, "'" + periodo, item.operadora, item.protocolo || '', item.ref.nome, item.hash, motivo, link, 'REPROVADA', '']);
+    Log_registrar('CONTEST_REPROVADA', item.protocolo || '', [item.ref.nome], [item.hash], 'REPROVADO', periodo + ' · ' + src.assunto + ' · ' + motivo + ' · rascunho no Gmail');
+    return { ok: true, reprovacao: { data: Utilities.formatDate(agora, 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm'), usuario: email, periodo: String(periodo), operadora: item.operadora,
+      protocolo: item.protocolo || '', arquivo: item.ref.nome, motivo: motivo, rascunho: link } };
+  } catch (e) {
+    return { ok: false, erro: e.message };
+  } finally { if (temLock) lock.releaseLock(); }
+}
+
+/** Desfaz a reprovação (o arquivo volta a ser conferido na próxima busca). A linha fica, com a data em que foi desfeita. */
+function api_contestDesfazerReprovacao(hash) {
+  var lock = LockService.getScriptLock(), temLock = false;
+  try {
+    var email = Api_exigirAutorizado();
+    if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' };
+    temLock = true;
+    var rp = CR_lerReprovadas()[hash];
+    if (!rp) return { ok: false, erro: 'Reprovação não encontrada (já foi desfeita?).' };
+    var aba = Persist_sistema().getSheetByName(Config_obter('ABA_CONTEST_REPROVADAS'));
+    aba.getRange(rp.linha, 10, 1, 2).setValues([['DESFEITA', new Date()]]);
+    Log_registrar('CONTEST_REPROVACAO_DESFEITA', rp.protocolo, [rp.arquivo], [hash], 'DESFEITO', rp.periodo + ' · por ' + email + ' · motivo era: ' + rp.motivo);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: e.message };
+  } finally { if (temLock) lock.releaseLock(); }
 }

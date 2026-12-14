@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.17.0)
+# Sistema de execução DETRAF (v0.18.0)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,13 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.18.0 — Divergência nas contestações recebidas: aceitar ou reprovar (esboço v29)
+- Dados que não batem e podem ser erro de digitação deixam de travar: o item fica **Divergência** (laranja) e mostra as opções com a origem de cada uma. VALOR: corpo × arquivo, total × soma das linhas (EOT/UF), número × extenso (CLARO), salvo × recálculo (SURF), Diferença VB × BRISANET − TBRA (VIVO). RETENÇÃO: corpo × planilha (OI), assunto × carta (CLARO), tabela × frase, carta com "com" e "sem". CONFERÊNCIA (só aceitar): assunto × tipo do arquivo, com + sem ≠ contestado.
+- O usuário escolhe o que vale e marca "li e aceito" (cobre também os avisos do item). A escolha vai para a observação da contestação e para o Log ("DIVERGÊNCIA ACEITA"). Na aprovação o servidor confere de novo: escolha fora das opções ou sem aceite = não grava.
+- **Reprovar e pedir novo envio** (em divergência e em erro): nada vai para o Controle; registra na aba `ContestReprovadas` da planilha do sistema (por hash do arquivo) e no Log (`CONTEST_REPROVADA`), e cria um **rascunho** de resposta a todos na conversa da operadora (não envia). Nas próximas buscas o mesmo arquivo aparece como "Aguardando novo envio"; arquivo novo entra normal. "Desfazer reprovação" marca a linha como DESFEITA (Log `CONTEST_REPROVACAO_DESFEITA`).
+- Continuam travando: mês diferente do período, protocolo/aba/total não achados, linha sem configuração, valor zerado, parte com e parte sem retenção, contestação já cadastrada.
+- Config: `ABA_CONTEST_REPROVADAS`.
 
 ## v0.17.0 — Contestação recebida da OI pela busca no e-mail
 - E-mails "Contestação OI_SA x BRISANET - STFC/TU-RL - Outubro/2026" e "Contestação OI_SA x BRISANET_MOVEL - SMP LD/VUM - Outubro/2026" (mês = período). Consulta: CONTESTAÇÃO no assunto + anexo zip ("OI_SA" e "BRISANET_MOVEL" vêm emendados por "_" e o Gmail não separa).

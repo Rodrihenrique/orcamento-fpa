@@ -405,6 +405,24 @@
   .auto-tab .seta { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; vertical-align: -2px; transition: transform .15s; }
   .auto-tab tr.aberto .seta { transform: rotate(180deg); }
   .auto-tab tr.bloq td { background: #FFF5F8; }
+  .auto-tab .cr-div { max-width: 860px; border: 1px solid #F6D2B0; background: var(--aviso-bg); border-radius: 10px; padding: 10px 12px; margin: 2px 0 6px; }
+  .auto-tab .cr-div h4 { margin: 0 0 6px; font-size: 12.5px; color: var(--marrom); }
+  .auto-tab .cr-div p { margin: 0 0 8px; color: var(--titulo); }
+  .auto-tab .cr-opcs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; margin-bottom: 8px; }
+  .auto-tab .cr-opc { display: flex; gap: 10px; align-items: flex-start; background: #fff; border: 1px solid var(--borda); border-radius: 9px; padding: 8px 12px; cursor: pointer; }
+  .auto-tab .cr-opc:has(input:checked) { border-color: var(--laranja); box-shadow: 0 0 0 3px rgba(255,80,34,.12); }
+  .auto-tab .cr-opc b { display: block; font-size: 15px; color: var(--titulo); } .auto-tab .cr-opc small { color: var(--suave); font-size: 12px; }
+  .auto-tab .cr-acoes { max-width: 860px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+  .auto-tab .cr-acoes label { display: inline-flex; gap: 8px; align-items: center; font-weight: 700; color: var(--titulo); cursor: pointer; }
+  .cr-modal { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 41; background: #fff; border-radius: 14px; width: min(720px, 94vw); max-height: 90vh;
+    overflow: auto; border-top: 4px solid var(--rosa); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .cr-modal .cab { padding: 18px 22px 8px; } .cr-modal h2 { margin: 0; font-size: 18px; color: var(--titulo); } .cr-modal .cab p { margin: 4px 0 0; color: var(--suave); font-size: 13px; }
+  .cr-modal .corpo { padding: 6px 22px 14px; display: grid; gap: 12px; }
+  .cr-modal label { display: grid; gap: 4px; font-size: 11.5px; font-weight: 700; color: var(--suave); text-transform: uppercase; letter-spacing: .04em; }
+  .cr-modal input, .cr-modal textarea { font: inherit; font-size: 13px; color: var(--titulo); border: 1px solid #D4D4D2; border-radius: 8px; padding: 8px 10px; width: 100%; text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .cr-modal textarea { min-height: 180px; resize: vertical; line-height: 1.5; }
+  .cr-modal .pe { padding: 12px 22px 18px; display: flex; gap: 10px; justify-content: flex-end; align-items: center; border-top: 1px solid var(--borda); }
+  .cr-modal .pe .msg { flex: 1; font-size: 12.5px; color: var(--rosa); }
   .auto-tab tr.det-l td { background: #FAFAF9; font-size: 12.5px; padding: 10px 20px 14px 60px; white-space: normal; }
   .auto-tab .det-l dl { display: grid; grid-template-columns: 130px 1fr; gap: 4px 14px; margin: 0; }
   .auto-tab .det-l dt { color: var(--suave); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
@@ -976,6 +994,16 @@
 </div>
 
 <div class="veu" id="veu" hidden></div>
+<div class="veu" id="crVeu" hidden></div>
+<div class="cr-modal" id="crModal" role="dialog" aria-modal="true" aria-labelledby="crModalTit" hidden>
+  <div class="cab"><h2 id="crModalTit">Reprovar e pedir novo envio</h2><p id="crModalSub"></p></div>
+  <div class="corpo">
+    <label>Motivo (vai para o registro e para o e-mail)<input type="text" id="crMotivo"></label>
+    <label>Rascunho do e-mail · resposta a todos na conversa da operadora (pode editar)<textarea id="crTexto"></textarea></label>
+    <div class="muted" style="font-size:12px">O sistema só cria o rascunho no seu Gmail. Nada é enviado: você revisa e envia de lá. Nada é gravado no Controle.</div>
+  </div>
+  <div class="pe"><span class="msg" id="crModalMsg"></span><button class="btn btn-sec" id="crCancelar" type="button">Cancelar</button><button class="btn btn-perigo" id="crConfirmar" type="button">Reprovar e criar rascunho</button></div>
+</div>
 <aside class="gaveta" id="gaveta" hidden aria-label="Detalhe do lançamento"></aside>
 <div id="tip" hidden></div>
 
@@ -1501,7 +1529,8 @@
   // [classe, rótulo do badge, texto no resumo]
   var AUTO_ST = { APROVAR: ['b-ok', 'Pronto', 'prontos'], AVISO: ['b-aviso', 'Aviso', 'com aviso'], SO_COLUNA_I: ['b-aviso', 'Só coluna I', 'só coluna I'],
     JA_NO_SISTEMA: ['b-cinza', 'Já no sistema', 'já no sistema'], JA_PREENCHIDA: ['b-aviso', 'Já preenchida', 'já preenchidas'], ERRO: ['b-erro', 'Erro', 'com erro'],
-    NAO_ACHOU: ['b-cinza', 'Não encontrado', 'não encontrados'], SEM_REGRA: ['b-cinza', 'Sem regra', 'sem regra de e-mail'], PREENCHER: ['b-ok', 'Pronto', 'prontos'] };
+    NAO_ACHOU: ['b-cinza', 'Não encontrado', 'não encontrados'], SEM_REGRA: ['b-cinza', 'Sem regra', 'sem regra de e-mail'], PREENCHER: ['b-ok', 'Pronto', 'prontos'],
+    DIVERGENCIA: ['b-aviso', 'Divergência', 'com divergência'], REPROVADA: ['b-erro', 'Aguardando novo envio', 'reprovadas'] };
   $('autoBuscar').addEventListener('click', function () {
     var p = ($('autoPeriodo').value || $('periodo').value || '').trim();
     if (!/^\d{6}$/.test(p)) { $('autoStatus').textContent = 'Informe o período no formato AAAAMM.'; return; }
@@ -1666,6 +1695,12 @@
         var k = c.getAttribute('data-i'), it = autoDados.contest.itens[Number(k.substring(2))];
         var okC = !(it.avisos || []).length || marcadoAceite(k), sel = document.querySelector('#autoLinhas select.cr-ret[data-i="' + k + '"]');
         var ret = it.retencaoDoEmail ? it.retencao : (sel ? sel.value : '');
+        if (it.status === 'DIVERGENCIA') {   // a escolha e o "li e aceito" da divergência cobrem também os avisos do item
+          var dv = crDiv[k] || { escolhas: {}, aceito: false }, okD = crDecidido(it, dv);
+          if (!okD) out.falta++;
+          out.contest.push({ operadora: it.operadora, ref: it.ref, planilha: it.planilha, hash: it.hash, retencao: dv.escolhas.RETENCAO || ret, aceito: dv.aceito,
+            valor: dv.escolhas.VALOR !== undefined ? Number(dv.escolhas.VALOR) : it.valorArquivo, escolhas: dv.escolhas, aceitoDiv: dv.aceito }); return;
+        }
         if (!okC || !ret) out.falta++;
         out.contest.push({ operadora: it.operadora, ref: it.ref, planilha: it.planilha, hash: it.hash, valor: it.valor, retencao: ret, aceito: okC }); return;
       }
@@ -2945,7 +2980,7 @@
   var CR_ABAS = { TIM: ['FORMULARIO'], SURF: ['CONTESTACAO', 'EXPECTATIVA'], VIVO: ['CONTEST'], OI: ['CONTESTACAO'] };
   function crNorm(t) { return String(t || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
   function lerContestRecebidas(r, fim) {
-    var c = r.contest;
+    var c = r.contest; crDiv = {};   // busca nova: escolhas de divergência começam do zero
     if (!c || !c.itens.length) { fim(); return; }
     // CLARO manda só a carta em PDF: o texto sai aqui (pdf.js) e a leitura dos valores é no servidor.
     Promise.all(c.itens.map(function (x) {
@@ -2983,17 +3018,102 @@
       $('autoStatus').textContent = ''; c.erro = 'Contestações recebidas: ' + e.message; c.itens = []; fim();
     }).api_autoContestRecebidas(r.periodo, ler.map(function (x) { return { operadora: x.operadora, ref: x.ref, planilha: x.planilha }; }));
   }
+  // ---- Divergência nas contestações recebidas (esboço v29): escolher + "li e aceito", ou reprovar
+  var crDiv = {};   // 'cr<i>' → { escolhas: {VALOR, RETENCAO}, aceito }
+  function crDecidido(it, dv) {
+    return !!dv && dv.aceito && (it.decisoes || []).every(function (d) { return !d.opcoes.length || dv.escolhas[d.id] !== undefined; });
+  }
+  var CR_DEC_TIT = { VALOR: 'Divergência de valor: escolha qual vale', RETENCAO: 'Divergência de retenção: escolha qual vale', CONFERENCIA: 'Dados que não batem (sem escolha: só aceitar)' };
+  function crValorEscolhido(it, dv) {
+    return dv.escolhas.VALOR !== undefined ? Number(dv.escolhas.VALOR) : ((it.decisoes || []).some(function (d) { return d.id === 'VALOR'; }) ? null : it.valorArquivo);
+  }
+  function crCelValor(it, k) {
+    var v = crValorEscolhido(it, crDiv[k]);
+    return el('td', { class: 'num cr-val' + (v === null ? ' muted' : ''), 'data-i': k, style: v === null ? '' : 'font-weight:700', text: v === null ? 'a escolher' : fmt2(-v) });
+  }
+  function crCaixaDiv(it, k, cb, tr) {
+    var box = el('div', {}), dv = crDiv[k];
+    var atualizar = function () {
+      var ok = crDecidido(it, dv);
+      cb.disabled = !ok; cb.checked = ok;
+      var vt = document.querySelector('#autoLinhas td.cr-val[data-i="' + k + '"]');
+      if (vt) { var v = crValorEscolhido(it, dv);
+        vt.textContent = v === null ? 'a escolher' : fmt2(-v); vt.className = 'num cr-val' + (v === null ? ' muted' : ''); vt.style.fontWeight = v === null ? '' : '700'; }
+      contarAuto();
+    };
+    (it.decisoes || []).forEach(function (d) {
+      var cx = el('div', { class: 'cr-div' }, [el('h4', { text: '⚠ ' + (CR_DEC_TIT[d.id] || d.id) }), el('p', { text: d.mensagens.join(' ') })]);
+      if (d.opcoes.length) {
+        var g = el('div', { class: 'cr-opcs' });
+        d.opcoes.forEach(function (o) {
+          var r = el('input', { type: 'radio', name: k + '-' + d.id });
+          r.checked = dv.escolhas[d.id] !== undefined && String(dv.escolhas[d.id]) === String(o.valor);
+          r.addEventListener('click', function (e) { e.stopPropagation(); });
+          r.addEventListener('change', function () { dv.escolhas[d.id] = o.valor; atualizar(); });
+          g.appendChild(el('label', { class: 'cr-opc' }, [r, el('div', {}, [el('b', { text: d.id === 'VALOR' ? 'R$ ' + fmt2(o.valor) : (o.valor === 'Sim' ? 'Com retenção (Sim)' : 'Sem retenção (Não)') }), el('small', { text: o.origem })])]));
+        });
+        cx.appendChild(g);
+      }
+      box.appendChild(cx);
+    });
+    var ac = el('input', { type: 'checkbox' }); ac.checked = dv.aceito;
+    ac.addEventListener('click', function (e) { e.stopPropagation(); });
+    ac.addEventListener('change', function () { dv.aceito = ac.checked; atualizar(); });
+    var br = el('button', { class: 'btn btn-perigo btn-sm', type: 'button', text: 'Reprovar e pedir novo envio' });
+    br.addEventListener('click', function (e) { e.stopPropagation(); crAbrirReprovar(it, (it.decisoes || []).map(function (d) { return d.mensagens.join(' '); }).join(' ')); });
+    var av = (it.avisos || []).length ? el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px', text: 'O aceite cobre também: ' + it.avisos.map(function (a) { return a.mensagem; }).join(' | ') }) : null;
+    box.appendChild(el('div', { class: 'cr-acoes' }, [el('label', {}, [ac, 'Li e aceito a divergência']), br]));
+    if (av) box.appendChild(av);
+    return box;
+  }
+  var crReprovando = null;
+  function crTextoEmail(it, motivo) {
+    var p = autoDados && autoDados.periodo ? autoDados.periodo : '';
+    return 'Prezados,\n\nRecebemos a contestação ' + (it.protocolo || it.ref.nome) + (p ? ', referente ao período ' + nomeMes(p) : '') + ', porém identificamos divergência nos dados enviados: ' +
+      motivo + '\n\nPor gentileza, verifiquem e nos reenviem a contestação corrigida. Até o reenvio, ela não será registrada no Encontro de Contas.\n\nAtenciosamente,';
+  }
+  function crAbrirReprovar(it, motivo) {
+    crReprovando = it;
+    $('crModalSub').textContent = it.operadora + ' · ' + (it.protocolo || it.ref.nome) + (it.email ? ' · "' + it.email.assunto + '"' : '');
+    $('crMotivo').value = motivo; $('crTexto').value = crTextoEmail(it, motivo); $('crModalMsg').textContent = '';
+    $('crConfirmar').disabled = false; $('crVeu').hidden = false; $('crModal').hidden = false; $('crMotivo').focus();
+  }
+  function crFecharModal() { $('crVeu').hidden = true; $('crModal').hidden = true; crReprovando = null; }
+  $('crCancelar').addEventListener('click', crFecharModal);
+  $('crVeu').addEventListener('click', crFecharModal);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('crModal').hidden) crFecharModal(); });
+  $('crConfirmar').addEventListener('click', function () {
+    var it = crReprovando; if (!it) return;
+    $('crConfirmar').disabled = true; $('crModalMsg').textContent = 'Registrando e criando o rascunho…';
+    google.script.run.withSuccessHandler(function (r) {
+      if (!r.ok) { $('crModalMsg').textContent = r.erro; $('crConfirmar').disabled = false; return; }
+      it.status = 'REPROVADA'; it.reprovacao = r.reprovacao; it.decisoes = []; crFecharModal(); desenharAuto();
+    }).withFailureHandler(function (e) { $('crModalMsg').textContent = e.message; $('crConfirmar').disabled = false; })
+      .api_contestReprovar(autoDados.periodo, { operadora: it.operadora, ref: it.ref, hash: it.hash, protocolo: it.protocolo || '' }, $('crMotivo').value, $('crTexto').value);
+  });
+  function crDesfazer(it, bt) {
+    bt.disabled = true; bt.textContent = 'Desfazendo…';
+    google.script.run.withSuccessHandler(function (r) {
+      if (!r.ok) { bt.disabled = false; bt.textContent = 'Desfazer reprovação'; alertaAuto(r.erro); return; }
+      bt.textContent = 'Desfeita: busque de novo para conferir';
+    }).withFailureHandler(function (e) { bt.disabled = false; bt.textContent = 'Desfazer reprovação'; alertaAuto(e.message); }).api_contestDesfazerReprovacao(it.hash);
+  }
+  function alertaAuto(m) { $('autoMsg').textContent = m; }
   function desenharContestAuto(tb, c) {
     tb.appendChild(el('tr', {}, [el('td', { colspan: '8', style: 'padding:10px 20px 6px;font-weight:600;color:var(--titulo)', text: 'Contestações recebidas · coluna O (valor) e P (retenção)' })]));
     if (c.erro) tb.appendChild(el('tr', {}, [el('td', { colspan: '8', class: 'lin-er', style: 'padding:4px 20px', text: '✕ ' + c.erro })]));
     if (!c.itens.length && !c.erro) tb.appendChild(el('tr', {}, [el('td', { colspan: '8', class: 'muted', style: 'font-size:12px;padding:4px 20px', title: c.consulta || '',
       text: 'Nenhum e-mail de contestação da TIM, SURF, VIVO, CLARO ou OI para ' + nomeMes(c.periodo) + ' no Gmail de ' + (c.conta || 'quem está usando') + '.' })]));
     c.itens.forEach(function (it, i) {
-      var k = 'cr' + i, marcavel = it.status === 'APROVAR' || it.status === 'ESCOLHER', av = it.avisos || [], er = it.erros || [];
+      var k = 'cr' + i, marcavel = it.status === 'APROVAR' || it.status === 'ESCOLHER', av = it.avisos || [], er = it.erros || [], divg = it.status === 'DIVERGENCIA';
       var cb = el('input', { type: 'checkbox', class: 'auto-sel', 'data-i': k, 'aria-label': 'Aprovar contestação ' + (it.protocolo || '') });
       cb.checked = marcavel; cb.disabled = !marcavel; cb.addEventListener('change', contarAuto);
+      if (divg && !crDiv[k]) crDiv[k] = { escolhas: {}, aceito: false };   // mantém a escolha ao redesenhar (ex.: depois de reprovar outra)
+      if (divg) { cb.checked = crDecidido(it, crDiv[k]); cb.disabled = !cb.checked; }
       var conf = el('td', { class: 'conf' });
-      if (it.status === 'ERRO') conf.appendChild(el('span', { class: 'lin-er', title: er.join(' | '), text: '✕ ' + (er[0] || 'Erro') }));
+      if (divg) conf.appendChild(el('span', { class: 'lin-av', title: (it.decisoes || []).map(function (d) { return d.mensagens.join(' '); }).join(' | '), text: '! ' + ((it.decisoes || [])[0] || { mensagens: ['divergência'] }).mensagens[0] }));
+      else if (it.status === 'REPROVADA') conf.appendChild(el('span', { class: 'lin-er', text: '✕ reprovado em ' + it.reprovacao.data + ' por ' + it.reprovacao.usuario }));
+      else if (it.status === 'ERRO') conf.appendChild(el('span', { class: 'lin-er', title: er.join(' | '), text: '✕ ' + (er[0] || 'Erro') }));
       else if (marcavel && av.length) conf.appendChild(el('span', { class: 'lin-av', title: av.map(function (a) { return a.mensagem; }).join(' | '), text: '! ' + av[0].mensagem }));
       else if (it.status === 'ESCOLHER') conf.appendChild(el('span', { class: 'lin-av', text: '! o e-mail não diz a retenção: escolha no detalhe' }));
       else if (marcavel) conf.appendChild(el('span', { class: 'lin-ok', text: '✓ conferido' }));
@@ -3005,26 +3125,41 @@
       }
       var st = it.status === 'ESCOLHER' ? 'AVISO' : it.status === 'APROVAR' && av.length ? 'AVISO' : it.status, stv = AUTO_ST[st] || ['b-cinza', st];
       var tipo = it.tipoBrisa ? tagTipo(it.tipoBrisa + ' → ' + it.tipoParceiro) : document.createTextNode('');
-      var tr = el('tr', { class: 'lin' + (it.status === 'ERRO' ? ' bloq' : '') }, [el('td', { class: 'c' }, [cb]), el('td', { class: 'muted', text: it.linha ? String(it.linha) : '' }),
+      var tr = el('tr', { class: 'lin' + (it.status === 'ERRO' || it.status === 'REPROVADA' ? ' bloq' : '') }, [el('td', { class: 'c' }, [cb]), el('td', { class: 'muted', text: it.linha ? String(it.linha) : '' }),
         el('td', {}, [el('b', { text: it.operadora }), ' ', tipo, ' ', el('span', { class: 'muted', style: 'font-size:12px', text: (it.tipoServico || '') + (it.protocolo ? ' · ' + it.protocolo : '') })]),
         el('td', { class: 'num' + (it.atual ? '' : ' muted'), text: it.atual === null || it.atual === undefined ? '—' : fmt2(it.atual) }),
-        it.valor ? el('td', { class: 'num', style: 'font-weight:700', text: fmt2(-it.valor) }) : el('td', { class: 'num muted', text: '—' }), conf,
+        divg ? crCelValor(it, k) : it.valor ? el('td', { class: 'num', style: 'font-weight:700', text: fmt2(-it.valor) }) : el('td', { class: 'num muted', text: '—' }), conf,
         el('td', {}, [badge(stv[0], stv[1])]), setaTd()]);
       var dl = el('dl', {}), item = function (a, v) { dl.appendChild(el('dt', { text: a })); var dd = el('dd', {}); if (typeof v === 'string') dd.textContent = v; else dd.appendChild(v); dl.appendChild(dd); return dd; };
       if (it.email) item('E-mail', '"' + it.email.assunto + '" de ' + it.email.data + ' · ' + it.ref.nome + (it.ref.interno ? ' (' + it.ref.interno + ')' : ''));
       if (it.conferencia) item('Conferência', it.conferencia);
-      if (it.retencaoDoEmail) item('Retenção', it.retencao + ' (' + (it.retencaoFonte || 'corpo do e-mail') + ')');
+      var retEmDisputa = (it.decisoes || []).some(function (d) { return d.id === 'RETENCAO'; });
+      if (it.retencaoDoEmail && !retEmDisputa && it.status !== 'REPROVADA') item('Retenção', it.retencao + ' (' + (it.retencaoFonte || 'corpo do e-mail') + ')');
       else if (marcavel) {
         var sel = el('select', { class: 'cr-ret', 'data-i': k }, [el('option', { value: '', text: 'escolha…' }), el('option', { value: 'Não', text: 'Não' }), el('option', { value: 'Sim', text: 'Sim' })]);
         sel.addEventListener('click', function (e) { e.stopPropagation(); }); sel.addEventListener('change', contarAuto);
         item('Retenção', el('span', {}, [sel, el('span', { class: 'muted', text: ' o e-mail não diz; a prévia abaixo supõe "Não"' })]));
       }
+      if (divg) item('Divergência', crCaixaDiv(it, k, cb, tr));
+      if (it.status === 'REPROVADA') {
+        item('Motivo', it.reprovacao.motivo);
+        if (it.reprovacao.rascunho) item('Rascunho', el('a', { href: it.reprovacao.rascunho, target: '_blank', rel: 'noopener', text: 'abrir no Gmail' }));
+        item('Quando chegar', 'Um arquivo novo (outro conteúdo) entra normalmente na próxima busca. Este continua reprovado.');
+        var bd = el('button', { class: 'btn btn-sec btn-sm', type: 'button', text: 'Desfazer reprovação' });
+        bd.addEventListener('click', function (e) { e.stopPropagation(); crDesfazer(it, bd); });
+        item('Ação', bd);
+      }
       if (er.length) item('Erro', er.join(' | '));
-      if (av.length) item('Avisos', av.map(function (a) { return a.mensagem; }).join(' | '));
-      if (marcavel) item('Vai gravar', (it.grava || []).join(' · '));
+      if (av.length && !divg) item('Avisos', av.map(function (a) { return a.mensagem; }).join(' | '));
+      if (it.status === 'ERRO' && it.hash) {
+        var br = el('button', { class: 'btn btn-perigo btn-sm', type: 'button', text: 'Reprovar e pedir novo envio' });
+        br.addEventListener('click', function (e) { e.stopPropagation(); crAbrirReprovar(it, er.join(' ')); });
+        item('Ação', br);
+      }
+      if (marcavel || divg) item('Vai gravar', (it.grava || []).join(' · '));
       if (marcavel && it.encontro && it.encontro.depois && it.encontro.depois.length) item('Encontro de contas', it.encontro.depois.map(function (g, j) {
         var a = (it.encontro.antes || [])[j]; return g.chave + ': ' + (a ? fmt2(a.r) + ' → ' : '') + fmt2(g.r); }).join(' · ') + (it.retencao === 'Não' ? ' (sem retenção não muda o encontro; fica só o alerta)' : ''));
-      if (!marcavel && it.motivo) item('Situação', it.motivo);
+      if (!marcavel && !divg && it.status !== 'REPROVADA' && it.motivo) item('Situação', it.motivo);
       var det = el('tr', { class: 'det-l', hidden: 'hidden' }, [el('td', { colspan: '8' }, [dl])]);
       tr.addEventListener('click', function (e) { if (e.target.tagName === 'INPUT' || e.target.tagName === 'LABEL' || e.target.tagName === 'SELECT') return; det.hidden = !det.hidden; tr.classList.toggle('aberto', !det.hidden); });
       tb.appendChild(tr); tb.appendChild(det);
