@@ -350,6 +350,9 @@ function CR_lerClaro(texto) {
     out.periodo = a[3] + (mes < 10 ? '0' : '') + mes;
     var i = a[1].lastIndexOf('BRISANET');
     out.tipoServico = i === -1 ? '' : a[1].substring(i + 8).replace(/-+$/, '');
+    // 11/2026: o assunto da carta de SMS veio só "BRISANET SMP"; o serviço está no texto ("... BRISANET SMP referente ao tráfego ... para o serviço SMS").
+    var sv = out.tipoServico === 'SMP' ? c.match(/PARAOSERVICO(SMS|B&K)/) : null;
+    if (sv) { out.tipoServico = 'SMP/' + sv[1]; out.tipoFonte = 'texto da carta: "para o serviço ' + sv[1] + '"'; }
     if (!out.tipoServico) out.erros.push('Não achei o tipo (SMP/B&K, SMP/SMS) no assunto da carta.');
   }
   var re = /VALORPARACONTESTACAO(COM|SEM)RETENCAO:?R\$([\d.]+,\d{2})(\(([^)]*)\))?/g, x, achados = [];
@@ -524,7 +527,7 @@ function CR_textoConferencia(l, corpo) {
   if (l.operadora === 'VIVO') return 'Base VU-M: ' + l.linhas.length + ' EOT(s), soma da Diferença VB ' + CR_fmt(l.somaLinhas) + ' = TOTAL BRISANET ' +
     (l.totalBrisanet === null ? '—' : CR_fmt(l.totalBrisanet)) + ' − TOTAL TBRA ' + CR_fmt(l.totalTbra || 0) + ' (' + l.linhas.map(function (x) { return 'EOT ' + x.eot + ' ' + CR_fmt(x.valor); }).join(' · ') +
     ') · retenção pela carta CT (o valor da carta é imagem)';
-  if (l.operadora === 'CLARO') return 'Carta ' + (l.protocolo || '—') + ' · ' + (l.tipoServico || '—') + ' · R$ ' + (l.total === null ? '—' : CR_fmt(l.total)) +
+  if (l.operadora === 'CLARO') return 'Carta ' + (l.protocolo || '—') + ' · ' + (l.tipoServico || '—') + (l.tipoFonte ? ' (pelo ' + l.tipoFonte + ')' : '') + ' · R$ ' + (l.total === null ? '—' : CR_fmt(l.total)) +
     (l.extenso === null ? ' (extenso não conferido)' : ' = extenso ' + CR_fmt(CR_r2(l.extenso))) + ' · retenção pela carta (' + (l.retencao || '—') + ')';
   if (l.operadora === 'OI') return (l.documento || 'Planilha') + ': ' + l.linhas.length + ' UF(s) ' + (l.tipoServico || '') + ', soma ' + CR_fmt(l.somaLinhas) + ' = Total Geral ' +
     (l.total === null ? '—' : CR_fmt(l.total)) + ' (com retenção ' + CR_fmt(l.com || 0) + ' · sem ' + CR_fmt(l.sem || 0) + ')' + c;
@@ -658,6 +661,10 @@ function CR_analisar(periodo, itens, d, lidos, cacheMsg, gravar) {
       if (it.operadora === 'CLARO') {   // valor e retenção vêm da carta; o assunto tem que concordar com ela
         corpo = { valor: null, com: null, sem: null, retencao: l.retencao, fonte: 'carta' };
         var as = CR_limpar(src.assunto), sms = as.indexOf('CLAROSMS') !== -1 || /\bSMS\b/.test(CR_norm(src.assunto));
+        if (l.tipoServico === 'SMP') {   // carta só com "SMP" e sem "para o serviço …": o tipo vem do assunto do e-mail
+          l.tipoServico = sms ? 'SMP/SMS' : 'SMP/B&K'; l.tipoFonte = 'assunto do e-mail: ' + (sms ? 'CLARO_SMS' : 'sem SMS');
+          l.avisosLeitura.push('A carta não diz o serviço (só "SMP"); pelo assunto do e-mail, ' + l.tipoServico + '.');
+        }
         if (l.tipoServico && sms !== /SMS$/.test(l.tipoServico)) CR_div(l, 'CONFERENCIA', 'O assunto do e-mail ' + (sms ? 'é de SMS' : 'não é de SMS') + ', mas a carta é ' + l.tipoServico + ' (vale a carta).');
         var aRet = as.indexOf('SEMRETENCAO') !== -1 ? 'Não' : as.indexOf('COMRETENCAO') !== -1 ? 'Sim' : '';
         if (aRet && l.retencao && aRet !== l.retencao) CR_div(l, 'RETENCAO', 'O assunto do e-mail diz ' + (aRet === 'Sim' ? 'COM' : 'SEM') + ' retenção e a carta diz ' + (l.retencao === 'Sim' ? 'Com' : 'Sem') + '.',

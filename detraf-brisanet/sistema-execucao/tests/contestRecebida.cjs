@@ -365,4 +365,15 @@ t('reprovar: registra por hash, cria rascunho de resposta (não envia) e é idem
   ctx.CR_lerReprovadas = () => ({ outro: { motivo: 'x' } }); assert.strictEqual(run("api_contestReprovar('202611', IT, 'x', 'y')").jaEstava, true);
   assert.strictEqual(run("api_contestReprovar('202611', IT, '', 'y')").ok, false);
 });
+t('CLARO 11/2026: assunto da carta só "SMP"; serviço pelo texto ("para o serviço SMS") ou, sem ele, pelo assunto do e-mail', () => {
+  const carta = (corpo) => 'CT - GNI - 7490 /   2026   -   GFX \n Assunto: Contestação DETRAF Claro   SMP   X BRISANET SMP   - \n novembro /   2026 . \n' +
+    ' Analisando o demonstrativo enviado pela   BRISANET SMP   referente ao tráfego \n do   mês   de   novembro /   2026   ' + corpo + ',   foram   identificadas \n' +
+    ' Valor para Contestação   Com   Retenção : \n R$ 886,41 (oitocentos e oitenta e seis reais e quarenta e um \n centavos). \n';
+  ctx.X = carta('para   o   serviço   SMS');
+  assert.deepStrictEqual([run('CR_lerClaro(X).tipoServico'), run('CR_lerClaro(X).total'), run('CR_lerClaro(X).protocolo'), run('CR_lerClaro(X).erros.length')], ['SMP/SMS', 886.41, 'CT-GNI-7490/2026', 0]);
+  ctx.CLARO_SO_SMP = { texto: carta('') };
+  assert.strictEqual(run('CR_lerClaro(CLARO_SO_SMP.texto).tipoServico'), 'SMP');
+  const r = analisar([item('CLARO', 'mM', ctx.CLARO_SO_SMP)]);   // assunto CLARO_SMS ... SEM RETENÇÃO × carta Com → divergência de retenção
+  assert.deepStrictEqual([r[0].tipoServico, r[0].tipoParceiro, r[0].avisos.some(a => /pelo assunto do e-mail, SMP\/SMS/.test(a.mensagem))], ['SMP/SMS', 'SMS', true], JSON.stringify(r[0]));
+});
 console.log('\n' + ok + ' testes ok');

@@ -53,7 +53,7 @@ var CONFIG_PADRAO = {
     'OI|STFC/TU-RL': ['STFC', 'STFC'], 'OI|SMP LD/VUM': ['SMP', 'STFC']
   }),
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.18.0'
+  VERSAO_SISTEMA: '0.18.1'
 };
 
 var CONFIG_OBRIGATORIAS = [

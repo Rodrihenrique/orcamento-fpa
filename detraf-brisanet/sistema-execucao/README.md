@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.18.0)
+# Sistema de execução DETRAF (v0.18.1)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,9 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.18.1 — CLARO: carta de SMS com assunto só "SMP"
+- A carta CT-GNI-7490/2026 (SMS, 11/2026) traz no "Assunto:" só "Claro SMP X BRISANET SMP"; o serviço está no texto ("... para o serviço SMS"). Agora: assunto da carta só "SMP" → tipo pelo texto ("para o serviço SMS/B&K"); sem isso, pelo assunto do e-mail (CLARO_SMS → SMP/SMS, senão SMP/B&K, com aviso). A palavra "SMS" solta no corpo não é usada (a carta do B&K também tem "BRISANET SMP/SMS").
 
 ## v0.18.0 — Divergência nas contestações recebidas: aceitar ou reprovar (esboço v29)
 - Dados que não batem e podem ser erro de digitação deixam de travar: o item fica **Divergência** (laranja) e mostra as opções com a origem de cada uma. VALOR: corpo × arquivo, total × soma das linhas (EOT/UF), número × extenso (CLARO), salvo × recálculo (SURF), Diferença VB × BRISANET − TBRA (VIVO). RETENÇÃO: corpo × planilha (OI), assunto × carta (CLARO), tabela × frase, carta com "com" e "sem". CONFERÊNCIA (só aceitar): assunto × tipo do arquivo, com + sem ≠ contestado.
