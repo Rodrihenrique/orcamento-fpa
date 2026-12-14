@@ -33,13 +33,13 @@ t('OI: tudo = um grupo, depósito R$ 1.904,87 (igual ao e-mail de 01/12)', () =>
   assert.strictEqual(ls[0].data, '05/11/2026'); assert.strictEqual(ls[0].mes, 'OUTUBRO'); assert.strictEqual(ls[0].p, 'Sim');
 });
 
-t('CLARO: grupos do print e "tudo" = só o grupo a pagar (−10.429,30), a favor fica fora', () => {
+t('CLARO: grupos do print e "tudo" = líquido da operadora (−6.933,22)', () => {
   const g = J(`Pag_gruposOperadora(EC, 'CLARO')`);
   assert.deepStrictEqual(g.map(x => x.r), [-10429.30, 1529.46, 1966.62]);
   assert.strictEqual(Math.round(g.reduce((s, x) => s + x.r, 0) * 100) / 100, -6933.22);
   const e = J(`Pag_escolher(Pag_gruposOperadora(EC, 'CLARO'), [])`);
-  assert.strictEqual(e.valor, -10429.30);
-  assert.strictEqual(e.foraAFavor.length, 2);
+  assert.strictEqual(e.valor, -6933.22);
+  assert.strictEqual(e.grupos.length, 3);
 });
 
 t('grupo a favor da brisanet não pode ser pedido; chave inexistente vira erro', () => {

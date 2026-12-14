@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.19.0)
+# Sistema de execução DETRAF (v0.19.1)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,9 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.19.1 — "Solicitar pagamento do líquido"
+- Decisão do Rodrigo (14/12): o botão do cabeçalho da operadora pede o **líquido** (soma de todos os grupos, inclusive os a favor da brisanet) num e-mail só. É exceção; o normal é pedir cada grupo pelo botão do "Encontro do grupo". Desativado se o líquido for ≥ 0. Duplicidade: conflita com qualquer grupo já pedido no mês.
 
 ## v0.19.0 — Solicitar pagamento (página Contestações, esboço v32)
 - Botão **Solicitar pagamento** no cabeçalho de cada operadora (todos os grupos de encontro de contas a pagar dela num e-mail; grupo com saldo a favor da brisanet fica fora e aparece no aviso) e em cada linha "Encontro do grupo" (só aquele grupo). Saldo ≥ 0 = botão desativado.

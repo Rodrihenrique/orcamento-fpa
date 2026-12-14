@@ -2516,8 +2516,9 @@
     if (!pend && !dif) selos.push(badge('b-ok', 'sem pendência'));
     var pedidos = pagPedidos(op, null);
     if (pedidos.length) { var bs = badge('b-azul', 'pagamento solicitado ' + pedidos[pedidos.length - 1].data.substring(0, 5)); bs.title = pedidos.map(function (x) { return x.data + ' · ' + x.usuario + ' · ' + brl(x.valor) + ' · ' + x.tipos; }).join('\n'); selos.unshift(bs); }
-    var aPagarOp = d.grupos.filter(function (g) { return g.r < -0.004; });
-    var btTudo = botaoPag(aPagarOp.length ? 'Solicitar pagamento' + (d.grupos.length > 1 ? ' de tudo' : '') : 'Solicitar pagamento', !aPagarOp.length, function () { abrirPagamento(op, null); });
+    // "tudo" = líquido da operadora (todos os grupos); com mais de um grupo o uso normal é o botão de cada grupo
+    var btTudo = botaoPag(d.grupos.length > 1 ? 'Solicitar pagamento do líquido' : 'Solicitar pagamento', !(totalOp < -0.004), function () { abrirPagamento(op, null); });
+    if (d.grupos.length > 1) btTudo.title = btTudo.disabled ? 'Líquido da operadora a favor da brisanet: não há o que pagar' : 'Exceção: um e-mail com o líquido de todos os grupos (' + brl(Math.abs(totalOp)) + ')';
     var cabeca = el('div', { class: 'card-cab', role: 'button', tabindex: '0', 'aria-expanded': aberta ? 'true' : 'false' }, [
       el('div', {}, [el('h3', { class: 'op-tit' }, [el('span', { class: 'vo-dot' }), op]), el('span', { class: 'sub', text: d.linhas.length + ' linha(s) no Controle' + (nCont ? ' · ' + nCont + ' contestação(ões)' : ' · sem contestação') + (d.grupos.length > 1 ? ' · ' + d.grupos.length + ' grupos de encontro' : '') })]),
       el('div', { class: 'dir' }, [btTudo, el('span', { class: 'ct-status' }, selos), el('div', { class: 'bruto' }, ['Encontro de contas', el('b', { text: brl(totalOp) })]), icone('i-seta')])]);
@@ -2601,8 +2602,8 @@
     if (!ctDados) return;
     if (!pagDados) { carregarPagDados(ctDados.periodo); $('ctMsg').textContent = 'Carregando cadastro de pagamento… tente de novo em instantes.'; return; }
     var ec = ctDados.encontro, gruposOp = ec.grupos.filter(function (g) { return g.operadora === op; });
-    var escolhidos = chave ? gruposOp.filter(function (g) { return g.chave === chave; }) : gruposOp.filter(function (g) { return g.r < -0.004; });
-    var fora = chave ? [] : gruposOp.filter(function (g) { return !(g.r < -0.004); });
+    var escolhidos = chave ? gruposOp.filter(function (g) { return g.chave === chave; }) : gruposOp.slice();   // sem chave = líquido
+    var fora = [];
     var porIdx = {}; ec.linhas.forEach(function (l) { porIdx[l.idx] = l; });
     var idx = {}; escolhidos.forEach(function (g) { g.linhas.forEach(function (i) { idx[i] = 1; }); });
     var linhas = ec.linhas.filter(function (l) { return idx[l.idx]; });
@@ -2612,7 +2613,7 @@
       valor: r2(escolhidos.reduce(function (s, g) { return s + g.r; }, 0)), venc: '', assuntoEditado: false,
       para: dest.para.slice(), cc: dest.cc.slice(), textos: t, comObs: false, banco: banco ? { banco: banco.banco, agencia: banco.agencia, conta: banco.conta, cnpj: banco.cnpj } : { banco: '', agencia: '', conta: '', cnpj: '' },
       bancoInfo: banco, anexos: [], lendo: 0, confirmarDup: false };
-    $('pgTit').textContent = 'Solicitar pagamento · ' + op + (chave ? ' · ' + linhas.map(tipoTxt).join(' + ') : (gruposOp.length > 1 ? ' · tudo' : ''));
+    $('pgTit').textContent = 'Solicitar pagamento · ' + op + (chave ? ' · ' + linhas.map(tipoTxt).join(' + ') : (gruposOp.length > 1 ? ' · líquido de todos os grupos' : ''));
     desenharPagamento();
     $('pgVeu').hidden = false; $('pgModal').hidden = false;
   }
@@ -2668,6 +2669,8 @@
   }
   function desenharPagamento() {
     var c = $('pgCorpo'); c.textContent = '';
+    if (!pag.chave && ctDados.encontro.grupos.filter(function (g) { return g.operadora === pag.op; }).length > 1)
+      c.appendChild(el('div', { class: 'pg-alerta', text: 'Exceção: este e-mail pede o líquido de todos os grupos da ' + pag.op + ', inclusive os a favor da brisanet. O normal é pedir cada grupo pelo botão da linha "Encontro do grupo".' }));
     if (pag.fora.length) c.appendChild(el('div', { class: 'pg-alerta', text: 'Fora deste e-mail (saldo a favor da brisanet): ' + pag.fora.map(function (g) { return g.linhas.map(function (i) { var l = ctDados.encontro.linhas.filter(function (x) { return x.idx === i; })[0]; return l ? tipoTxt(l) : ''; }).join(' + ') + ' ' + brlS(g.r); }).join('; ') + '.' }));
     var ped = pag.chaves.reduce(function (a, k) { return a.concat(pagPedidos(pag.op, k)); }, []);
     if (ped.length) c.appendChild(el('div', { class: 'pg-alerta azul', text: 'Pagamento já solicitado para este grupo em ' + ped.map(function (x) { return x.data + ' por ' + x.usuario + ' (' + brl(x.valor) + ')'; }).join('; ') + '. Ao enviar, o sistema pede confirmação.' }));

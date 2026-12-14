@@ -2,9 +2,9 @@
 // SOLICITAÇÃO DE PAGAMENTO (página Contestações) — e-mail ao setor responsável para abrir o chamado de pagamento.
 //
 // Pedido do Rodrigo (14/12/2026, esboço v32 aprovado):
-//  - Botão no cabeçalho da operadora = todos os grupos de encontro de contas A PAGAR dela num e-mail só;
-//    botão em cada "Encontro do grupo" = só aquele grupo (tipos STFC/SMP como no Controle, grupos de EC_GRUPOS).
-//    Grupo com saldo a favor da brisanet (≥ 0) nunca entra: não há o que pagar.
+//  - Botão em cada "Encontro do grupo" = só aquele grupo (o uso normal; grupos de EC_GRUPOS). Grupo com saldo ≥ 0 não tem o que pagar.
+//  - Botão no cabeçalho da operadora = "tudo" = valor LÍQUIDO da operadora (todos os grupos, inclusive os a favor da brisanet),
+//    para exceções (Rodrigo, 14/12/2026). Só existe se o líquido for a pagar.
 //  - Vencimento digitado; dados bancários num cadastro por operadora (memória para os meses seguintes);
 //    anexos escolhidos no computador; destinatários padrão iguais para todas as operadoras (cadastro, editável).
 //  - Envia direto pelo Gmail de quem está usando o sistema (sem rascunho). Cada envio vai para a aba de
@@ -58,15 +58,14 @@ function Pag_gruposOperadora(ec, operadora) {
 }
 
 /**
- * Escolhe os grupos do e-mail. chaves vazio/null = "tudo" da operadora (todos os grupos a pagar).
- * Devolve { erros:[], grupos:[...], valor (negativo), foraAFavor:[grupos ≥ 0 deixados de fora] }.
+ * Escolhe os grupos do e-mail. chaves vazio/null = "tudo" da operadora = LÍQUIDO (todos os grupos, a favor e a pagar).
+ * Devolve { erros:[], grupos:[...], valor (negativo), foraAFavor:[] (mantido por compatibilidade; sempre vazio no líquido) }.
  */
 function Pag_escolher(gruposOp, chaves) {
   var erros = [], escolhidos, fora = [];
   if (!gruposOp.length) return { erros: ['A operadora não tem linhas no Controle neste mês.'], grupos: [], valor: 0, foraAFavor: [] };
   if (!chaves || !chaves.length) {
-    escolhidos = gruposOp.filter(function (g) { return g.aPagar; });
-    fora = gruposOp.filter(function (g) { return !g.aPagar; });
+    escolhidos = gruposOp.slice();
   } else {
     escolhidos = [];
     chaves.forEach(function (k) {
@@ -76,8 +75,8 @@ function Pag_escolher(gruposOp, chaves) {
       else escolhidos.push(g);
     });
   }
-  if (!escolhidos.length && !erros.length) erros.push('Nenhum grupo com saldo a pagar para esta operadora no mês.');
   var valor = Pag_r2(escolhidos.reduce(function (s, g) { return s + g.r; }, 0));
+  if (!erros.length && !(valor < -0.004)) erros.push('O saldo líquido da operadora é a favor da brisanet (' + valor + '): não há o que pagar.');
   return { erros: erros, grupos: escolhidos, valor: valor, foraAFavor: fora };
 }
 
