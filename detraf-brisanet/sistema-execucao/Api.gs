@@ -522,12 +522,18 @@ function api_contestacoes(periodo) {
     var periodos = Object.keys(porPer).sort().reverse();
     var p = periodo && porPer[periodo] ? String(periodo) : (periodos[0] || '');
     var ec = p ? EC_mes(porPer[p], JSON.parse(Config_obter('EC_GRUPOS'))) : { linhas: [], grupos: [], totais: {} };
+    var vPorIdx = {}; (porPer[p] || []).forEach(function (x) { vPorIdx[x.idx] = x; });
     var linhasDe = function (per) { return (porPer[per] || []).map(function (x) { return { operadora: x.operadora, tipoBrisa: x.tipoBrisa, tipoParceiro: x.tipoParceiro, linha: x.linha }; }); };
     var linhas = linhasDe(p), linhasPorPeriodo = {};
     periodos.forEach(function (per) { linhasPorPeriodo[per] = linhasDe(per); });   // o formulário escolhe o mês do lançamento
     var lidos = Contest_ler(), ativas = Contest_ativas(lidos.lista);
     return { ok: true, periodos: periodos, periodo: p, linhas: linhas, linhasPorPeriodo: linhasPorPeriodo,
-             encontro: { linhas: ec.linhas.map(function (l) { var o = {}; Object.keys(l).forEach(function (k) { if (k !== 'v') o[k] = l[k]; }); o.linha = CTRL_PRIM + l.idx; return o; }), grupos: ec.grupos, totais: ec.totais },
+             encontro: { linhas: ec.linhas.map(function (l) {
+                 var o = {}; Object.keys(l).forEach(function (k) { if (k !== 'v') o[k] = l[k]; }); o.linha = CTRL_PRIM + l.idx;
+                 var v = (vPorIdx[l.idx] || {}).v || [], f = v[5];   // colunas da tabela do e-mail de pagamento (Pagamento.gs)
+                 o.i = EC_num(v[8]); o.j = EC_num(v[9]); o.k = EC_num(v[10]); o.l = EC_num(v[11]); o.bkTxt = String(v[4] || '-');
+                 o.data = f instanceof Date ? Utilities.formatDate(f, 'America/Sao_Paulo', 'dd/MM/yyyy') : String(f || '');
+                 return o; }), grupos: ec.grupos, totais: ec.totais },
              contestacoes: ativas.filter(function (c) { return c.periodo === p; }),
              outrasAbertas: ativas.filter(function (c) { return c.periodo !== p && Contest_conta(c) && Controle_norm(c.situacao) !== 'VALIDA'; }).length };
   } catch (e) {

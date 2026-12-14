@@ -52,8 +52,13 @@ var CONFIG_PADRAO = {
     'CLARO|SMP/B&K': ['SMP', 'SMP'], 'CLARO|SMP/SMS': ['SMP', 'SMS'],
     'OI|STFC/TU-RL': ['STFC', 'STFC'], 'OI|SMP LD/VUM': ['SMP', 'STFC']
   }),
+  // Solicitação de pagamento (Pagamento.gs): abas na planilha do sistema e limite dos anexos do e-mail
+  ABA_PAG_SOLICITACOES: 'Pagamentos',          // um registro por e-mail enviado (duplicidade e selo "solicitado")
+  ABA_PAG_BANCOS: 'PagBancos',                 // dados bancários por operadora (a última linha de cada uma vale)
+  ABA_PAG_DESTINATARIOS: 'PagDestinatarios',   // destinatários padrão, versionados (a última versão vale)
+  PAG_LIMITE_ANEXOS_MB: '20',
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.18.1'
+  VERSAO_SISTEMA: '0.19.0'
 };
 
 var CONFIG_OBRIGATORIAS = [

@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.18.1)
+# Sistema de execução DETRAF (v0.19.0)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,13 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.19.0 — Solicitar pagamento (página Contestações, esboço v32)
+- Botão **Solicitar pagamento** no cabeçalho de cada operadora (todos os grupos de encontro de contas a pagar dela num e-mail; grupo com saldo a favor da brisanet fica fora e aparece no aviso) e em cada linha "Encontro do grupo" (só aquele grupo). Saldo ≥ 0 = botão desativado.
+- O modal monta o e-mail no padrão usado hoje: assunto `[PAGAMENTO] <vencimento> - DETRAF: BRISANET <tipos> X <OPERADORA> <tipos> - MM/AAAA`, textos editáveis, valor do depósito, tabela com as colunas do Controle (Owner até Encontro de Contas, cores da planilha), observação opcional (sem NF), dados bancários, anexos escolhidos no computador (até `PAG_LIMITE_ANEXOS_MB`, padrão 20 MB).
+- **Envia direto** pelo Gmail de quem usa o sistema (`GmailApp.sendEmail`, escopo `mail.google.com` que já existia). O servidor refaz o encontro a partir do Controle e recusa se o valor mudou desde que a página abriu.
+- Planilha do sistema: `Pagamentos` (um registro por envio; duplicidade = mesmo mês + operadora + grupo já ENVIADO → pede confirmação, e a tela mostra o selo "solicitado dd/mm"), `PagBancos` (cadastro bancário por operadora; nova linha só quando muda, a última vale), `PagDestinatarios` (lista padrão versionada; "Salvar estes como padrão" no modal; o campo aceita colar "Nome <email>, …"). E-mails e dados bancários não ficam no código. Log: `PAGAMENTO_SOLICITADO`, `PAGAMENTO_DESTINATARIOS`.
+- Assinatura do e-mail guardada por usuário (Propriedades do usuário). Testes: `node tests/pagamento.cjs` (OI 10/2026 = R$ 1.904,87 do e-mail real; CLARO −10.429,30 / 1.529,46 / 1.966,62).
 
 ## v0.18.1 — CLARO: carta de SMS com assunto só "SMP"
 - A carta CT-GNI-7490/2026 (SMS, 11/2026) traz no "Assunto:" só "Claro SMP X BRISANET SMP"; o serviço está no texto ("... para o serviço SMS"). Agora: assunto da carta só "SMP" → tipo pelo texto ("para o serviço SMS/B&K"); sem isso, pelo assunto do e-mail (CLARO_SMS → SMP/SMS, senão SMP/B&K, com aviso). A palavra "SMS" solta no corpo não é usada (a carta do B&K também tem "BRISANET SMP/SMS").
@@ -243,6 +250,7 @@ Reproduz as fórmulas do Controle (conferido contra 140 linhas reais de 202605�
 - `node tests/run.cjs` — Modelo, Parsers (CSV, Vivo, SURF, OI, XLS), CT, Cálculo, Validação, Bill & Keep.
 - `node tests/persistencia.cjs` — Persistência, Controle (I/J/K/L), Devedor, B&K (gravação e estorno) e Contestações/Encontro de Contas contra planilhas simuladas em memória.
 - `node tests/relatorios.cjs` — Dashboard e Consulta.
+- `node tests/pagamento.cjs` — Solicitação de pagamento (grupos, valor, assunto, duplicidade, lista de destinatários, corpo do e-mail).
 - `node tests/roaming.cjs` — Roaming: txt, Excel, estimativa, versões, estorno e grade do Devedor.
 Dados de teste são sintéticos (nenhum arquivo de operadora é versionado).
 **Não testado ainda:** Apps Script de verdade (SpreadsheetApp/DriveApp), pdf.js dentro do HtmlService, limite de upload, tela no navegador.
