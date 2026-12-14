@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.15.0)
+# Sistema de execução DETRAF (v0.15.1)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,9 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.15.1 — carta da VIVO: "Argumento inválido: ContentType"
+- O Gmail entrega o .docx com o tipo do Word e o `Utilities.unzip` só aceita `application/zip`. A cópia do anexo agora é marcada como zip antes de abrir (o original salvo no Drive não muda). O teste simula essa recusa.
 
 ## v0.15.0 — Contestação recebida da VIVO pela busca no e-mail
 - E-mail "CONTESTAÇÃO TBRA X BRISANET - MM.AAAA" (MM.AAAA = período). Consulta própria no Gmail (assunto com TBRA/VIVO/TELEFONICA), recebidos do mês seguinte ao período até 3 meses depois; o período é conferido no assunto, na base e na carta.

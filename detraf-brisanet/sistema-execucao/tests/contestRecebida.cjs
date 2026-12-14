@@ -115,14 +115,14 @@ const msgs = {
   mW: { assunto: 'CONTESTAÇÃO TBRA X BRISANET - 11.2026', corpo: '<p>segue</p>', anexo: 'W.xlsx' }
 };
 let seq = 0;
-const unzipMock = b => [{ getName: () => 'word/document.xml', getDataAsString: () => b.xml }];
+const unzipMock = b => { if (b.tipo && b.tipo !== 'application/zip') throw new Error('Argumento inválido: ContentType. Este argumento deveria ser do tipo: application/zip'); return [{ getName: () => 'word/document.xml', getDataAsString: () => b.xml }]; };
 Object.assign(ctx, {
   Utilities: { formatDate: (d, tz, f) => f === 'dd/MM/yyyy' ? '10/12/2026' : f === 'yyyyMMddHHmmss' ? '20261211' + String(++seq).padStart(6, '0') : '10/12/2026 15:19',
     base64Encode: () => 'b64', unzip: unzipMock },
   Entrada_hash: b => 'hash-' + b,
   GmailApp: { getMessageById: id => ({ getSubject: () => msgs[id].assunto, getBody: () => msgs[id].corpo, getDate: () => new Date(2026, 11, 10),
     getAttachments: () => [{ getName: () => msgs[id].anexo, copyBlob: () => ({ nome: msgs[id].anexo, getBytes: () => msgs[id].anexo }) }].concat(msgs[id].docx ?
-      [{ getName: () => msgs[id].docx, copyBlob: () => ({ nome: msgs[id].docx, xml: msgs[id].xml, getBytes: () => msgs[id].docx }) }] : []) }) }
+      [{ getName: () => msgs[id].docx, copyBlob: () => { const b = { nome: msgs[id].docx, xml: msgs[id].xml, getBytes: () => msgs[id].docx, tipo: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }; b.setContentType = t => { b.tipo = t; return b; }; return b; } }] : []) }) }
 });
 const item = (op, id, planilha, retencao) => ({ operadora: op, ref: { msgId: id, nome: msgs[id].anexo, interno: '' }, planilha, retencao });
 const analisar = (itens, o1, lista) => { ctx.ITENS = itens; ctx.D = controle(o1); ctx.L = { aba: null, dados: [], lista: lista || [] }; return JSON.parse(JSON.stringify(run("CR_analisar('202611', ITENS, D, L, {})").map(CR_x => CR_x))); };

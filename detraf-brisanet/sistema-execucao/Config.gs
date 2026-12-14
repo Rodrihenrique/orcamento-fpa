@@ -50,7 +50,7 @@ var CONFIG_PADRAO = {
     'SURF|SMP': ['SMP', 'SMP'], 'VIVO|VU-M': ['SMP', 'STFC']
   }),
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.15.0'
+  VERSAO_SISTEMA: '0.15.1'
 };
 
 var CONFIG_OBRIGATORIAS = [

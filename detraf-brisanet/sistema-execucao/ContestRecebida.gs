@@ -425,7 +425,8 @@ function CR_carregar(ref, cache) {
   // Carta CT em .docx (VIVO): texto do word/document.xml, lido no servidor.
   var dx = m.getAttachments().filter(function (x) { return /\.docx$/i.test(x.getName()); })[0];
   if (dx) {
-    var xml = Utilities.unzip(dx.copyBlob()).filter(function (b) { return b.getName() === 'word/document.xml'; })[0];
+    // .docx é um zip, mas o Gmail marca o tipo do Word e o unzip recusa: troca o tipo só na cópia.
+    var xml = Utilities.unzip(dx.copyBlob().setContentType('application/zip')).filter(function (b) { return b.getName() === 'word/document.xml'; })[0];
     docx = { nome: dx.getName(), blob: dx.copyBlob(), hash: Entrada_hash(dx.copyBlob().getBytes()), xml: xml ? xml.getDataAsString('UTF-8') : '' };
   }
   return { blob: blob, docx: docx, hash: Entrada_hash(blob.getBytes()), html: m.getBody(), assunto: m.getSubject(),
