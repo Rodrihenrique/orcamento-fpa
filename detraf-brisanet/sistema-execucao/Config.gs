@@ -57,6 +57,11 @@ var CONFIG_PADRAO = {
   ABA_PAG_BANCOS: 'PagBancos',                 // dados bancários por operadora (a última linha de cada uma vale)
   ABA_PAG_DESTINATARIOS: 'PagDestinatarios',   // destinatários padrão, versionados (a última versão vale)
   PAG_LIMITE_ANEXOS_MB: '20',
+  // Envio das contestações da brisanet às operadoras (ContestEnvio.gs); anexos usam o mesmo limite de PAG_LIMITE_ANEXOS_MB
+  ABA_CONTEST_ENVIOS: 'ContestEnvios',               // um registro por e-mail enviado (selo "Enviada" e reenvio)
+  ABA_CONTEST_DESTINATARIOS: 'ContestDestinatarios', // destinatários por operadora, versionados (a última versão de cada uma vale)
+  BAS_COL_ENVIO: '14',                               // coluna da aba BAs de Contestação que recebe a data do envio (14 = N; '0' desliga)
+  BAS_CAB_ENVIO: 'ENVIADO À OPERADORA',              // cabeçalho escrito na linha 2 se a coluna estiver sem título
   // Versão registrada no log
   VERSAO_SISTEMA: '0.19.4'
 };
