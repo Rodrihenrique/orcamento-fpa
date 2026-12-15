@@ -427,6 +427,26 @@
   .btn-pag { background: #fff; color: var(--laranja); border: 1px solid #FFC2AF; }
   .btn-pag:hover { background: var(--laranja-bg); }
   .btn-pag[disabled] { color: #B5B5B5; border-color: var(--borda); background: #fff; cursor: not-allowed; }
+  /* ---------- Pagamentos do mês (v0.21.0, esboço v34) ---------- */
+  .pgm-cab { padding: 14px 20px; display: flex; gap: 12px; align-items: center; border-bottom: 1px solid var(--borda); flex-wrap: wrap; }
+  .pgm-cab h3 { margin: 0; font-size: 16px; color: var(--titulo); } .pgm-cab .sub { font-size: 12.5px; color: var(--suave); }
+  .pgm-kpis { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--borda); }
+  .pgm-kpis div { padding: 12px 20px; border-right: 1px solid var(--borda); } .pgm-kpis div:last-child { border-right: 0; }
+  .pgm-kpis small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; color: var(--suave); }
+  .pgm-kpis b { font-size: 18px; color: var(--titulo); font-variant-numeric: tabular-nums; }
+  .pgm-et { display: flex; align-items: center; }
+  .pgm-et span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--suave); white-space: nowrap; }
+  .pgm-et span i { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #CFCFCB; display: grid; place-items: center; font-style: normal; font-size: 10px; background: #fff; }
+  .pgm-et span.ok { color: var(--ok); } .pgm-et span.ok i { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .pgm-et span.atual { color: var(--laranja-esc); } .pgm-et span.atual i { border-color: var(--laranja-esc); border-style: dashed; }
+  .pgm-et span.fut { opacity: .5; }
+  .pgm-et b { width: 20px; height: 2px; background: #E0E0DE; margin: 0 6px; } .pgm-et b.ok { background: var(--ok); }
+  .pgm-cham { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; color: var(--azul); text-decoration: none; }
+  .pgm-cham:hover { text-decoration: underline; }
+  .pgm-resp { max-width: 200px; white-space: normal; word-break: break-word; font-size: 12px; color: var(--texto); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  #pgMes td, #pgMes th { padding-left: 12px; padding-right: 12px; }
+  .pgm-et b { width: 14px; margin: 0 4px; }
+  .pgm-pe { padding: 10px 20px; font-size: 12px; color: var(--suave); background: #FAFAF9; }
   /* ---------- modal de e-mail genérico (.mail-*, v0.20.0, esboço v33): Solicitar pagamento e Envio de contestação ---------- */
   .mail-modal { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 41; background: #fff; border-radius: 16px; width: min(1320px, 96vw); height: min(860px, 94vh);
     display: flex; flex-direction: column; box-shadow: 0 24px 70px rgba(0,0,0,.25); overflow: hidden; }
@@ -1037,6 +1057,7 @@
   </div>
   <div id="ctOps"></div>
   <div class="card mb ct-total" id="ctTotal"></div>
+  <div class="card mb" id="pgMes" hidden></div>
   <div class="card"><div class="card-cab"><h3>Contestações cadastradas no mês</h3><span class="sub" id="ctListaSub"></span></div>
     <div class="tabela-wrap"><table>
       <thead><tr><th>Protocolo</th><th>Quem contesta</th><th>Linha do Controle</th><th class="num">Valor</th><th>Retenção</th><th>Situação</th><th>Início</th><th>Envio à operadora</th><th></th></tr></thead>
@@ -2641,11 +2662,68 @@
       .withSuccessHandler(function (r) {
         if (!r || !r.ok) { pagDados = null; pagErro = r ? r.erro : 'resposta vazia do servidor'; if (depois) depois(false); return; }
         pagDados = r; pagErro = '';
-        if (ctDados && ctDados.periodo === periodo) desenharEncontro(ctDados.encontro);
+        if (ctDados && ctDados.periodo === periodo) { desenharEncontro(ctDados.encontro); desenharPagMes(); }
+        // busca automática das respostas (chamado) uma vez por mês aberto; o botão "Buscar respostas" roda de novo
+        if (!pagBuscado[periodo] && r.solicitacoes.some(function (s) { return s.resultado === 'ENVIADO'; })) buscarRespostasPag(periodo);
         if (depois) depois(true);
       })
       .withFailureHandler(function (e) { pagDados = null; pagErro = e.message; if (depois) depois(false); })
       .api_pagamentoDados(periodo);
+  }
+  // ---- Pagamentos do mês (v0.21.0, esboço v34): etapas E-mail enviado → Chamado aberto → Pago (futuro)
+  var pagBuscado = {}, pagBuscando = false, pagUltBusca = {}, pagSemAcesso = 0;
+  function buscarRespostasPag(periodo) {
+    if (pagBuscando) return;
+    pagBuscando = true; pagBuscado[periodo] = true; desenharPagMes();
+    google.script.run
+      .withSuccessHandler(function (r) {
+        pagBuscando = false;
+        if (!r || !r.ok) { desenharPagMes(r ? r.erro : 'resposta vazia do servidor'); return; }
+        pagUltBusca[periodo] = r.busca || ''; pagSemAcesso = r.semAcesso || 0;
+        if (pagDados && ctDados && ctDados.periodo === periodo) {
+          var outros = pagDados.solicitacoes.filter(function (s) { return s.periodo !== periodo; });
+          pagDados.solicitacoes = outros.concat(r.solicitacoes);
+          desenharEncontro(ctDados.encontro);
+        }
+        desenharPagMes();
+      })
+      .withFailureHandler(function (e) { pagBuscando = false; desenharPagMes(e.message); })
+      .api_pagamentoRespostas(periodo);
+  }
+  function desenharPagMes(erro) {
+    var box = $('pgMes'); if (!box) return;
+    var per = ctDados ? ctDados.periodo : '';
+    var lista = ((pagDados && pagDados.solicitacoes) || []).filter(function (s) { return s.periodo === per && s.resultado === 'ENVIADO'; });
+    box.hidden = !lista.length; box.textContent = '';
+    if (!lista.length) return;
+    var bt = el('button', { type: 'button', class: 'btn btn-sec btn-sm' }, [icone('i-refresh'), pagBuscando ? 'Buscando…' : 'Buscar respostas']);
+    bt.disabled = pagBuscando; bt.addEventListener('click', function () { buscarRespostasPag(per); });
+    var ult = pagUltBusca[per] || lista.reduce(function (m, s) { return s.busca_data > m ? s.busca_data : m; }, '');
+    box.appendChild(el('div', { class: 'pgm-cab' }, [el('div', {}, [el('h3', { text: 'Pagamentos do mês · ' + nomeMes(per) }), el('div', { class: 'sub', text: 'E-mails de pagamento enviados pelo sistema e o retorno do chamado' })]),
+      el('span', { class: 'espaco', style: 'flex:1' }), el('span', { class: 'muted', style: 'font-size:12px', text: erro ? 'Falha na busca: ' + erro : (ult ? 'última busca: ' + ult : '') }), bt]));
+    var total = lista.reduce(function (s, x) { return s + Math.abs(Number(x.valor) || 0); }, 0), comCh = lista.filter(function (s) { return s.chamado; }).length;
+    box.appendChild(el('div', { class: 'pgm-kpis' }, [['Solicitados', String(lista.length)], ['Valor solicitado', brl(r2(total))], ['Chamado aberto', comCh + ' de ' + lista.length], ['Aguardando chamado', String(lista.length - comCh)]]
+      .map(function (k) { return el('div', {}, [el('small', { text: k[0] }), el('b', { text: k[1] })]); })));
+    var corpo = el('tbody');
+    lista.forEach(function (s) {
+      var temCh = !!s.chamado, vSol = r2(Math.abs(Number(s.valor) || 0)), vCh = s.chamado_valor === '' ? null : Number(s.chamado_valor);
+      var etapas = el('div', { class: 'pgm-et' }, [el('span', { class: 'ok' }, [el('i', { text: '✓' }), 'E-mail enviado']), el('b', { class: temCh ? 'ok' : '' }),
+        el('span', { class: temCh ? 'ok' : 'atual' }, [el('i', { text: temCh ? '✓' : '' }), 'Chamado aberto']), el('b'), el('span', { class: 'fut', title: 'Próxima versão' }, [el('i'), 'Pago'])]);
+      var celCh;
+      if (temCh) {
+        var lk = s.chamado_link ? el('a', { class: 'pgm-cham', href: s.chamado_link, target: '_blank', rel: 'noopener', text: s.chamado + ' ↗' }) : el('span', { class: 'pgm-cham', text: s.chamado });
+        celCh = [lk, el('div', { class: 'muted', style: 'font-size:12px', text: (vCh !== null ? brl(vCh) + ' · ' : '') + (s.chamado_data || '') + (s.chamado_por ? ' · ' + s.chamado_por : '') })];
+        if (vCh !== null && Math.abs(vCh - vSol) >= 0.005) { var bd = badge('b-erro', 'valor difere: ' + fmt2(r2(vCh - vSol))); bd.title = 'Chamado ' + brl(vCh) + ' × solicitado ' + brl(vSol); celCh.push(bd); }
+      } else celCh = [badge(Number(s.respostas) > 0 ? 'b-aviso' : 'b-cinza', Number(s.respostas) > 0 ? 'respondido sem chamado' : (s.busca_data ? 'sem resposta' : 'ainda não buscado'))];
+      var tipos = String(s.tipos || '').split(' + ').map(function (x) { return x.replace('×', ' → '); }).join(' + ');
+      corpo.appendChild(el('tr', {}, [
+        el('td', {}, [celOp(s.operadora)]),
+        el('td', {}, [tipos, el('div', { class: 'muted', style: 'font-size:12px', text: 'enviado ' + s.data + ' · ' + s.usuario })]),
+        el('td', { class: 'num' }, [el('b', { text: brl(vSol) }), el('div', { class: 'muted', style: 'font-size:12px', text: 'venc. ' + (s.vencimento || '—') })]), el('td', {}, [etapas]), el('td', {}, celCh),
+        el('td', {}, [el('div', { class: 'pgm-resp', title: s.ultima_resposta || '', text: s.ultima_resposta || '—' })])]));
+    });
+    box.appendChild(el('div', { class: 'tabela-wrap' }, [el('table', {}, [el('thead', {}, [el('tr', {}, ['Operadora', 'Encontro', 'Valor', 'Andamento', 'Chamado', 'Última resposta'].map(function (h, i) { return el('th', { class: i === 2 ? 'num' : '', text: h }); }))]), corpo])]));
+    box.appendChild(el('div', { class: 'pgm-pe', text: '"Pago" entra numa próxima versão. As respostas são lidas da conversa do e-mail na sua caixa do Gmail' + (pagSemAcesso ? ' · ' + pagSemAcesso + ' conversa(s) não encontrada(s) na sua caixa (enviadas por outra pessoa?)' : '') + '.' }));
   }
   function pagPedidos(op, chave) {
     return ((pagDados && pagDados.solicitacoes) || []).filter(function (s) {

@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.20.2)
+# Sistema de execução DETRAF (v0.21.0)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,11 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.21.0 — Pagamentos do mês: retorno do chamado (esboço v34)
+- Card "Pagamentos do mês" na página Contestações: um e-mail de pagamento por linha, etapas E-mail enviado → Chamado aberto → Pago (Pago fica para depois), chamado CAP-nnnnnn com link, valor do chamado (aviso "valor difere" se ≠ solicitado) e última resposta da conversa (pedidos de correção).
+- Busca automática das respostas ao abrir o mês (uma vez) e botão "Buscar respostas" (`api_pagamentoRespostas`). A conversa é guardada no envio (`thread_id`); envios antigos são achados pelo assunto nos enviados. Lê só a caixa de quem usa o sistema.
+- Aba `Pagamentos` ganha colunas no fim: thread_id, chamado, chamado_link, chamado_valor, chamado_data, chamado_por, respostas, ultima_resposta, busca_data (abas antigas recebem o cabeçalho sozinhas). Log `PAGAMENTO_CHAMADO` quando um chamado novo é lido. Nada vai para o Controle.
 
 ## v0.20.2 — Contestação por e-mail: modelo oficial e só CLARO
 - Só a CLARO recebe a nossa contestação por e-mail (`CE_OPERADORAS`); as outras operadoras aparecem como "via GFX" e não têm botão.

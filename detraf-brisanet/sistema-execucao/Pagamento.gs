@@ -14,7 +14,11 @@
 // E-mails e dados bancários ficam em abas da planilha do sistema, nunca no código.
 // ==============================================================================
 
-var PAG_CAB = ['id', 'data', 'usuario', 'periodo', 'operadora', 'grupos', 'tipos', 'valor', 'vencimento', 'para', 'cc', 'assunto', 'anexos', 'resultado', 'detalhe'];
+var PAG_CAB = ['id', 'data', 'usuario', 'periodo', 'operadora', 'grupos', 'tipos', 'valor', 'vencimento', 'para', 'cc', 'assunto', 'anexos', 'resultado', 'detalhe',
+               // acompanhamento (v0.21.0): conversa do Gmail e retorno do chamado de pagamento (CAP-nnnnnn)
+               'thread_id', 'chamado', 'chamado_link', 'chamado_valor', 'chamado_data', 'chamado_por', 'respostas', 'ultima_resposta', 'busca_data'];
+var PAG_COL = {}; PAG_CAB.forEach(function (n, i) { PAG_COL[n] = i; });
+var PAG_RE_CHAMADO = /\bCAP-\d{3,}\b/i;   // código do chamado (Rodrigo, 15/12/2026: sempre "CAP-"); o próprio código é o link
 var PAG_BANCO_CAB = ['operadora', 'banco', 'agencia', 'conta', 'cnpj', 'usuario', 'data'];
 var PAG_DEST_CAB = ['versao', 'campo', 'nome', 'email', 'usuario', 'data'];
 
@@ -164,18 +168,77 @@ function Pag_corpoTexto(d) {
 /** "2026-12-07" → "07/12/2026" (data digitada na tela, sem fuso). */
 function Pag_dataBR(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
 
+/** Parte nova de uma resposta (sem o histórico citado: Gmail "gmail_quote", Outlook "divRplyFwdMsg"/"From:", blockquote). */
+function Pag_semCitacao(html) {
+  var h = String(html || ''), cortes = [/<div[^>]*class="?[^">]*gmail_quote/i, /<blockquote/i, /<div[^>]*id="?divRplyFwdMsg/i, /<hr[^>]*>\s*(<[^>]+>\s*)*(<b>)?\s*(De|From):/i, /(^|\n)\s*Em .{5,120} escreveu:/i];
+  cortes.forEach(function (re) { var m = re.exec(h); if (m && m.index > 0) h = h.substring(0, m.index); });
+  return h;
+}
+/** HTML → texto corrido (para valor e resumo). */
+function Pag_texto(html) {
+  return String(html || '').replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|tr|li|td)>/gi, ' ').replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+}
+/**
+ * Chamado numa resposta (formato do print de 14/12/2026: tabela "R$ 169,09 | CAP-183218", com o código como link).
+ * Devolve { codigo, link, valor (número ou null) } ou null quando a resposta não traz CAP- (ex.: pedido de correção).
+ */
+function Pag_extrairChamado(html) {
+  var h = Pag_semCitacao(html), t = Pag_texto(h), m = PAG_RE_CHAMADO.exec(t);
+  if (!m) return null;
+  var codigo = m[0].toUpperCase(), link = '';
+  var re = /<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, a;
+  while ((a = re.exec(h))) { if (Pag_texto(a[2]).toUpperCase().indexOf(codigo) !== -1 || a[1].toUpperCase().indexOf(codigo) !== -1) { link = a[1].replace(/&amp;/g, '&'); break; } }
+  var v = /R\$\s*(-?[\d.]+,\d{2})/.exec(t), valor = null;
+  if (v) valor = Number(v[1].replace(/\./g, '').replace(',', '.'));
+  return { codigo: codigo, link: link, valor: valor };
+}
+/** Resumo de uma resposta para a coluna "Última resposta" (sem histórico citado e sem assinatura longa). */
+function Pag_resumoResposta(html, max) {
+  var t = Pag_texto(Pag_semCitacao(html));
+  max = max || 220;
+  return t.length > max ? t.substring(0, max - 1) + '…' : t;
+}
+/**
+ * Junta as respostas de uma conversa (já sem o 1º e-mail, o nosso). msgs = [{ de, data:'dd/MM/yyyy HH:mm', html }] em ordem.
+ * O chamado é o último CAP- encontrado (uma correção pode gerar outro). Devolve { chamado|null, respostas, ultima }.
+ */
+function Pag_analisarRespostas(msgs) {
+  var cham = null, ultima = '';
+  (msgs || []).forEach(function (m) {
+    var c = Pag_extrairChamado(m.html);
+    if (c) { c.data = m.data; c.por = m.de; cham = c; }
+    var r = Pag_resumoResposta(m.html);
+    ultima = (m.de ? m.de + ' · ' : '') + m.data + (r ? ': ' + r : '');
+  });
+  return { chamado: cham, respostas: (msgs || []).length, ultima: ultima };
+}
+
 // ---- Leitura e gravação (planilha do sistema) ------------------------------------------------------------------
+
+/** Aba de solicitações com o cabeçalho completo (abas criadas antes da v0.21.0 ganham as colunas novas no fim). */
+function Pag_abaSolicitacoes() {
+  var aba = Persist_aba(Config_obter('ABA_PAG_SOLICITACOES'), PAG_CAB);
+  var n = aba.getLastColumn();
+  if (n < PAG_CAB.length) {
+    if (aba.getMaxColumns() < PAG_CAB.length) aba.insertColumnsAfter(aba.getMaxColumns(), PAG_CAB.length - aba.getMaxColumns());
+    aba.getRange(1, n + 1, 1, PAG_CAB.length - n).setValues([PAG_CAB.slice(n)]).setFontWeight('bold').setBackground('#FF5022').setFontColor('#FFFFFF');
+  }
+  return aba;
+}
 
 function Pag_lerSolicitacoes() {
   var aba = Persist_sistema().getSheetByName(Config_obter('ABA_PAG_SOLICITACOES'));
   if (!aba || aba.getLastRow() < 2) return [];
-  return aba.getRange(2, 1, aba.getLastRow() - 1, PAG_CAB.length).getValues().map(function (r) {
+  var ncol = Math.min(PAG_CAB.length, aba.getMaxColumns());
+  return aba.getRange(2, 1, aba.getLastRow() - 1, ncol).getValues().map(function (r, idx) {
     // Nenhuma data pode voltar como Date: o google.script.run entrega null para a tela inteira se a resposta tiver um Date
     // (bug v0.19.3: o Sheets converteu o vencimento "07/12/2026" em data e os botões pararam de abrir).
     var o = {}; PAG_CAB.forEach(function (c, i) {
       var v = r[i];
-      o[c] = v instanceof Date ? Utilities.formatDate(v, 'America/Sao_Paulo', c === 'data' ? 'dd/MM/yyyy HH:mm' : 'dd/MM/yyyy') : (typeof v === 'number' ? v : String(v === null || v === undefined ? '' : v));
+      o[c] = v instanceof Date ? Utilities.formatDate(v, 'America/Sao_Paulo', c === 'data' || c === 'chamado_data' || c === 'busca_data' ? 'dd/MM/yyyy HH:mm' : 'dd/MM/yyyy') : (typeof v === 'number' ? v : String(v === null || v === undefined ? '' : v));
     });
+    o.linha = idx + 2;
     return o;
   });
 }
@@ -313,13 +376,16 @@ function api_pagamentoEnviar(p) {
     var tipos = linhas.map(function (l) { return l.tipoBrisa + '×' + l.tipoParceiro; }).join(' + ');
 
     GmailApp.sendEmail(fmt(para), assunto, Pag_corpoTexto(d), opcoes);
+    var threadId = '';
+    try { threadId = Pag_acharConversa(assunto, ''); } catch (eT) { /* a busca de respostas tenta de novo depois */ }
 
     // Depois do envio: registro e cadastro bancário (só se mudou). Falha aqui não desfaz o envio, só avisa.
     var avisos = [];
     try {
-      var aba = Persist_aba(Config_obter('ABA_PAG_SOLICITACOES'), PAG_CAB);
+      var aba = Pag_abaSolicitacoes();
       aba.appendRow([id, new Date(), email, "'" + periodo, op, chaves.join('|'), tipos, esc.valor, "'" + vencBR, para.map(function (x) { return x.email; }).join(', '),
-        cc.map(function (x) { return x.email; }).join(', '), assunto, blobs.map(function (x) { return x.getName(); }).join(' | '), 'ENVIADO', dup.length ? 'reenvio confirmado' : '']);
+        cc.map(function (x) { return x.email; }).join(', '), assunto, blobs.map(function (x) { return x.getName(); }).join(' | '), 'ENVIADO', dup.length ? 'reenvio confirmado' : '',
+        threadId, '', '', '', '', '', 0, '', '']);
     } catch (e1) { avisos.push('E-mail enviado, mas não consegui registrar na aba de solicitações: ' + e1.message); }
     if (p.salvarBanco) {
       try {
@@ -333,6 +399,60 @@ function api_pagamentoEnviar(p) {
     return { ok: true, id: id, valor: esc.valor, assunto: assunto, avisos: avisos };
   } catch (e) {
     Log_registrar('PAGAMENTO_SOLICITADO', id, [], [], 'ERRO', (base.periodo || '') + ' ' + (base.operadora || '') + ': ' + e.message);
+    return { ok: false, erro: e.message };
+  } finally {
+    if (temLock) { try { lock.releaseLock(); } catch (x) { /* já liberado */ } }
+  }
+}
+
+// ---- Acompanhamento: respostas com o chamado (v0.21.0, esboço v34) ----------------------------------------------
+
+/**
+ * Conversa do e-mail enviado: pelo id guardado ou, sem ele (envios antigos ou Gmail ainda indexando), pelo assunto exato
+ * nos enviados. Só enxerga a caixa de quem usa o sistema (quem enviou ou está na conversa).
+ */
+function Pag_acharConversa(assunto, threadId) {
+  if (threadId) { try { var t = GmailApp.getThreadById(threadId); if (t) return t.getId(); } catch (e) { /* id antigo: procura pelo assunto */ } }
+  if (!assunto) return '';
+  var q = 'in:sent subject:"' + String(assunto).replace(/"/g, '') + '"', ts = GmailApp.search(q, 0, 10);
+  for (var i = 0; i < ts.length; i++) {
+    var ms = ts[i].getMessages();
+    if (ms.length && String(ms[0].getSubject()).trim() === String(assunto).trim()) return ts[i].getId();
+  }
+  return '';
+}
+
+/**
+ * Lê as respostas das conversas dos pagamentos do mês e grava chamado / última resposta na aba (uma linha por vez,
+ * só as que mudaram). Nada no Controle. Devolve as solicitações atualizadas do mês.
+ */
+function api_pagamentoRespostas(periodo) {
+  var lock = LockService.getScriptLock(), temLock = false;
+  try {
+    var email = Api_exigirAutorizado();
+    periodo = String(periodo || '');
+    if (!/^\d{6}$/.test(periodo)) return { ok: false, erro: 'Mês inválido.' };
+    var sol = Pag_lerSolicitacoes().filter(function (s) { return s.periodo === periodo && s.resultado === 'ENVIADO'; });
+    if (!sol.length) return { ok: true, solicitacoes: [], semAcesso: 0 };
+    if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' };
+    temLock = true;
+    var aba = Pag_abaSolicitacoes(), agora = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm'), semAcesso = 0, novos = 0, fmt = function (d) { return Utilities.formatDate(d, 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm'); };
+    sol.forEach(function (s) {
+      var tid = Pag_acharConversa(s.assunto, s.thread_id);
+      if (!tid) { semAcesso++; return; }
+      var ms = GmailApp.getThreadById(tid).getMessages().slice(1).map(function (m) {
+        var de = String(m.getFrom() || ''), nome = (/^\s*"?([^"<]+?)"?\s*</.exec(de) || [])[1] || de;
+        return { de: nome.trim(), data: fmt(m.getDate()), html: m.getBody() };
+      });
+      var a = Pag_analisarRespostas(ms), c = a.chamado || {};
+      var novo = [tid, c.codigo || '', c.link || '', c.valor === null || c.valor === undefined ? '' : c.valor, c.data ? "'" + c.data : '', c.por || '', a.respostas, a.ultima, "'" + agora];
+      if (c.codigo && c.codigo !== s.chamado) novos++;
+      aba.getRange(s.linha, PAG_COL.thread_id + 1, 1, novo.length).setValues([novo]);
+    });
+    SpreadsheetApp.flush();
+    if (novos) Log_registrar('PAGAMENTO_CHAMADO', '', [], [], 'GRAVADO', periodo + ': ' + novos + ' chamado(s) novo(s) lido(s) das respostas');
+    return { ok: true, solicitacoes: Pag_lerSolicitacoes().filter(function (s) { return s.periodo === periodo; }), semAcesso: semAcesso, busca: agora };
+  } catch (e) {
     return { ok: false, erro: e.message };
   } finally {
     if (temLock) { try { lock.releaseLock(); } catch (x) { /* já liberado */ } }

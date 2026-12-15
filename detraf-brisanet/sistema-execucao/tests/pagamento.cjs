@@ -97,4 +97,22 @@ t('corpo HTML: valor positivo no depósito, tabela com o encontro mesclado e tex
   assert.ok(!h.includes('Atenciosamente'));   // assinatura vem do Gmail de quem envia
 });
 
+t('resposta com o chamado (formato do print de 14/12): código, link e valor; histórico citado ignorado', () => {
+  ctx.H = '<div dir="ltr"><table><tr><td>R$ 169,09</td><td><a href="https://exemplo.atlassian.net/browse/CAP-183218">CAP-183218</a></td></tr></table>' +
+    '<div>Danila Queiroz</div></div><div class="gmail_quote">Em seg., 14 de dez. escreveu: <blockquote>Valor do depósito R$ 1.578,24 CAP-999999</blockquote></div>';
+  assert.deepStrictEqual(J('Pag_extrairChamado(H)'), { codigo: 'CAP-183218', link: 'https://exemplo.atlassian.net/browse/CAP-183218', valor: 169.09 });
+  assert.strictEqual(J(`Pag_extrairChamado('<p>Rodrigo, falta a NF em anexo.</p><div class="gmail_quote"><blockquote>CAP-1234</blockquote></div>')`), null);
+});
+
+t('várias respostas: vale o último CAP-; última resposta resumida', () => {
+  ctx.MS = [{ de: 'Katiane', data: '15/12/2026 09:40', html: '<p>Falta a NF da operadora. Pode reenviar?</p>' },
+            { de: 'Danila', data: '15/12/2026 11:02', html: ctx.H }];
+  const a = J('Pag_analisarRespostas(MS)');
+  assert.strictEqual(a.respostas, 2);
+  assert.strictEqual(a.chamado.codigo, 'CAP-183218'); assert.strictEqual(a.chamado.por, 'Danila');
+  assert.ok(a.ultima.startsWith('Danila · 15/12/2026 11:02: R$ 169,09 CAP-183218'));
+  const b = J('Pag_analisarRespostas(MS.slice(0, 1))');
+  assert.strictEqual(b.chamado, null); assert.match(b.ultima, /Falta a NF/);
+});
+
 console.log(`\n${ok} testes ok`);
