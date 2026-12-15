@@ -57,6 +57,11 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
 
+## v0.22.2 — Pagamentos: data do Controle vale como pago + alerta de NF
+- Casos antigos (e-mail manual): se a data do pagamento no Controle (AD) já passou, o encontro conta como pago/recebido mesmo com o status (AB) sem FINALIZADO.
+  Data futura = "Programado". Essa data não gera gravação na prévia.
+- Alerta "NF pendente" nos já pagos: a pagar = nota da operadora (Z) PENDENTE; a receber = nota da brisanet (U) PENDENTE/SOLICITADA. Contador no histórico.
+
 ## v0.22.1 — Pagamentos: expandir e recolher
 - Histórico: linha do mês abre e fecha; botões Expandir todos / Recolher todos.
 - Encontro único com 3+ pares: a linha da operadora abre os pares (valor do par, status, FAT ou CAP e data). Vale também em Solicitações recentes e Pendentes.

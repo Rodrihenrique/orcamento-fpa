@@ -169,7 +169,7 @@ function Acp_itens(valores, links, prim, grupos, inicio, solicitacoes, chamados,
       var ls = g.linhas.map(function (i) {
         var x = porIdx[i], v = x.v, ln = x.linha;
         return { linha: ln, tipoBrisa: x.tipoBrisa, tipoParceiro: x.tipoParceiro, q: qPorIdx[i],
-          u: Acp_txt(v[ACP_COL.U]), w: Acp_txt(v[ACP_COL.W]).toUpperCase(), wLink: links[ln + ':W'] || '', x: Acp_txt(v[ACP_COL.X]),
+          u: Acp_txt(v[ACP_COL.U]), z: Acp_txt(v[ACP_COL.Z]), w: Acp_txt(v[ACP_COL.W]).toUpperCase(), wLink: links[ln + ':W'] || '', x: Acp_txt(v[ACP_COL.X]),
           aa: Acp_txt(v[ACP_COL.AA]), ab: Acp_txt(v[ACP_COL.AB]), ac: Acp_txt(v[ACP_COL.AC]), acLink: links[ln + ':AC'] || '',
           ad: v[ACP_COL.AD] instanceof Date ? Utilities.formatDate(v[ACP_COL.AD], 'America/Sao_Paulo', 'dd/MM/yyyy') : Acp_txt(v[ACP_COL.AD]), ae: Acp_txt(v[ACP_COL.AE]) };
       });
@@ -184,17 +184,23 @@ function Acp_itens(valores, links, prim, grupos, inicio, solicitacoes, chamados,
       var fats = [], visto = {};
       ls.forEach(function (l) { var f = (/FAT-\d+/.exec(l.w) || [''])[0]; if (f && !visto[f]) { visto[f] = 1; fats.push({ codigo: f, link: l.wLink, status: l.x }); } });
       var sol = sols.filter(function (s) { return s.periodo === p && String(s.grupos).split('|').indexOf(g.chave) !== -1; }).pop() || null;
+      var adISO = Acp_iso(ad);
+      // Alerta de nota (Rodrigo, 15/12/2026): a pagar = NF da operadora (Z) pendente; a receber = NF da brisanet (U) pendente/solicitada.
+      var alertaNF = ls.filter(function (l) { var t = Controle_norm(g.r < 0 ? l.z : l.u); return g.r < 0 ? t === 'PENDENTE' : (t === 'PENDENTE' || t === 'SOLICITADA'); })
+                       .map(function (l) { return l.tipoBrisa + '×' + l.tipoParceiro; });
       var lado = g.r < 0 ? 'PAGAR' : 'RECEBER', it = {
         id: p + '|' + g.chave, periodo: p, operadora: g.operadora, chave: g.chave, tipos: tipos, linhas: ls.map(function (l) { return l.linha; }),
         pares: ls.map(function (l) { return { par: l.tipoBrisa + '×' + l.tipoParceiro, q: l.q, fat: (/FAT-\d+/.exec(l.w) || [''])[0], fatLink: l.wLink, fatStatus: l.x,
                                               cap: (/CAP-\d+/i.exec(l.ac) || [''])[0].toUpperCase() || (/BAIXA MANUAL/i.test(l.ac) ? 'Baixa manual' : ''), ab: l.ab, ad: l.ad }; }),
         valor: EC_r2(Math.abs(g.r)), roaming: Math.abs(roaming), lado: lado, aa: aa, ab: ab, ad: ad, obs: obs, baixaManual: baixa, fats: fats,
-        naoPossui: ab === 'NAO POSSUI'
+        naoPossui: ab === 'NAO POSSUI', alertaNF: alertaNF
       };
       if (lado === 'PAGAR') {
         var cap = (sol && sol.chamado) || capPl, info = cap ? (chamados[cap] || {}) : {};
         it.cap = cap; it.capLink = (sol && sol.chamado === cap && sol.chamado_link) || capLink || info.link || '';
-        it.programado = info.programado || '';
+        // Data no Controle (AD) vale como programação de pagamento quando o e-mail não trouxe uma (casos antigos, e-mails manuais).
+        it.programado = info.programado || (adISO ? Acp_br(adISO) : '');
+        it.dataDoControle = !info.programado && !!adISO;
         it.capStatus = info.status || '';
         it.solicitacao = sol ? { data: sol.data, usuario: sol.usuario, vencimento: sol.vencimento, valor: Math.abs(Number(sol.valor) || 0), ultima: sol.ultima_resposta || '',
                                  respostas: Number(sol.respostas) || 0, buscado: !!sol.busca_data, chamadoData: sol.chamado_data || '' } : null;
@@ -209,9 +215,12 @@ function Acp_itens(valores, links, prim, grupos, inicio, solicitacoes, chamados,
         it.abertura = abFats[0] || '';
         var recebido = ab === 'FINALIZADO', fatura = fats.length > 0 || /ENVIADA/i.test(ls.map(function (l) { return l.u; }).join(' '));
         var ecOk = /ENVIADO|RECEBIDO/.test(aa);
+        it.recebidoPelaData = !recebido && !!adISO && adISO <= hojeISO;
+        recebido = recebido || it.recebidoPelaData;
         it.etapa = recebido ? 'RECEBIDO' : ecOk ? 'EC' : fatura ? 'FATURA' : 'PENDENTE';
         it.aberto = !(recebido || it.naoPossui);
         it.dataPagamento = recebido ? ad : '';
+        it.ab = ab;
       }
       it.dias = it.aberto && it.abertura ? Acp_dias(it.abertura, hojeISO) : null;
       it.abertura = Acp_br(it.abertura);
@@ -266,7 +275,7 @@ function Acp_planejarCAP(itens, linhasPorNum, urlBase, hojeISO) {
   var mud = [], avisos = [];
   (itens || []).forEach(function (it) {
     if (it.lado !== 'PAGAR' || !it.cap || it.ab === 'FINALIZADO' || it.naoPossui) return;
-    var progISO = Acp_iso(it.programado);
+    var progISO = it.dataDoControle ? '' : Acp_iso(it.programado);   // data que já veio do Controle não gera gravação
     it.linhas.forEach(function (n) {
       var l = linhasPorNum[n]; if (!l) return;
       var base = { linha: n, periodo: it.periodo, operadora: it.operadora, par: l.par, ticket: it.cap, tipo: 'CAP' };

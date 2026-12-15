@@ -110,4 +110,24 @@ t('CAP: AC/AD/AB em todas as linhas do grupo; "Baixa Manual" na linha = aviso', 
   assert.ok(b.avisos.some(a => /Baixa Manual/.test(a.mensagem)));
 });
 
+t('casos antigos: data do pagamento no Controle = pago, com alerta de NF pendente (Rodrigo 15/12)', () => {
+  ctx.V2 = [
+    L('202609', 'STFC', 'OI', 'STFC', 0, -390.44, 'ENVIADA', 'FAT-1', '', 'PENDENTE', 'SOLICITADO', 'CAP-179235', '29/10/2026', 'Pendente, aguardando nota'),
+    L('202609', 'SMP', 'OI', 'STFC', 0, -1480.20, 'ENVIADA', 'FAT-2', '', 'PENDENTE', 'SOLICITADO', 'CAP-179235', '29/10/2026', ''),
+    L('202610', 'STFC', 'OI', 'STFC', 0, -100, 'ENVIADA', '', '', 'RECEBIDA', 'PENDENTE', 'CAP-200000', '20/12/2026', ''),
+    L('202609', 'STFC', 'SURF', 'STFC', 500, 0, 'SOLICITADA', 'FAT-3', '', 'ENVIADO', 'PENDENTE', 'Baixa Manual', '10/12/2026', '')];
+  ctx.V2.forEach(r => { r[25] = r[26]; });          // Z (NF da relacionada) = valor passado em "aa" neste teste
+  const I = J(`Acp_itens(V2, {}, CTRL_PRIM, GR, '202605', [], {}, '2026-12-15')`), g = id => I.filter(i => i.id === id)[0];
+  const oi = g('202609|OI');
+  assert.deepStrictEqual([oi.etapa, oi.aberto, oi.pagoPelaProgramacao, oi.dataDoControle, oi.dataPagamento, oi.cap], ['PAGO', false, true, true, '29/10/2026', 'CAP-179235']);
+  assert.deepStrictEqual(oi.alertaNF, ['STFC×STFC', 'SMP×STFC']);
+  const fut = g('202610|OI');
+  assert.deepStrictEqual([fut.etapa, fut.programado, fut.aberto, fut.alertaNF.length], ['PROGRAMADO', '20/12/2026', true, 0]);
+  const surf = g('202609|SURF');
+  assert.deepStrictEqual([surf.etapa, surf.aberto, surf.recebidoPelaData, surf.alertaNF], ['RECEBIDO', false, true, ['STFC×STFC']]);
+  // data vinda do Controle não vira gravação
+  const lp = J(`Acp_planejarCAP(Acp_itens(V2, {}, CTRL_PRIM, GR, '202605', [], {}, '2026-12-15'), Acp_linhasPlano(V2).porNum, '', '2026-12-15')`);
+  assert.strictEqual(lp.mudancas.length, 0);
+});
+
 console.log('\n' + ok + ' testes OK');

@@ -2918,14 +2918,27 @@
   function acpSituacao(i) {
     if (i.naoPossui) return badge('b-cinza', 'Não possui');
     if (i.lado === 'PAGAR') {
-      if (i.etapa === 'PAGO') { var b = badge('b-ok', i.pagoPelaProgramacao ? 'Pago em ' + i.programado.substring(0, 5) + ' (programado)' : 'Pago'); if (i.pagoPelaProgramacao) b.title = 'Data programada chegou; a planilha ainda não foi atualizada (veja a prévia).'; return b; }
+      if (i.etapa === 'PAGO') {
+        var b = badge('b-ok', i.pagoPelaProgramacao ? 'Pago em ' + i.programado.substring(0, 5) + (i.dataDoControle ? '' : ' (programado)') : 'Pago');
+        if (i.pagoPelaProgramacao) b.title = i.dataDoControle ? 'Pago pela data do pagamento no Controle; o status do pagamento lá ainda não diz FINALIZADO.' : 'Data programada chegou; a planilha ainda não foi atualizada (veja a prévia).';
+        return b;
+      }
       if (i.etapa === 'PROGRAMADO') return badge('b-azul', 'Programado ' + i.programado.substring(0, 5));
       if (i.etapa === 'CHAMADO') return badge('b-azul', 'Chamado aberto');
       if (i.etapa === 'PEDIDO') return badge('b-aviso', 'Pedido enviado');
       return badge(i.dias > 60 ? 'b-erro' : 'b-aviso', 'Pendente');
     }
-    if (i.etapa === 'RECEBIDO') return badge('b-ok', 'Recebido');
+    if (i.etapa === 'RECEBIDO') { var rb = badge('b-ok', 'Recebido'); if (i.recebidoPelaData) rb.title = 'Recebido pela data no Controle; o status do pagamento lá ainda não diz FINALIZADO.'; return rb; }
     return badge(i.dias > 60 ? 'b-erro' : 'b-aviso', i.ab === 'A FAVOR' ? 'A favor · pendente' : i.etapa === 'EC' ? 'E.C. enviado' : i.etapa === 'FATURA' ? 'Faturado' : 'Pendente');
+  }
+  // Alerta de nota pendente (Rodrigo, 15/12/2026): a pagar = nota da operadora; a receber = nota da brisanet.
+  // Só nos já pagos/recebidos: em aberto, nota pendente é o normal.
+  function acpTemAlertaNF(i) { return !i.aberto && !i.naoPossui && i.alertaNF && i.alertaNF.length > 0; }
+  function acpAlertaNF(i) {
+    if (!acpTemAlertaNF(i)) return el('span');
+    var b = badge('b-erro', 'NF pendente'); b.style.marginTop = '4px';
+    b.title = (i.lado === 'PAGAR' ? 'Nota fiscal da operadora pendente em: ' : 'Nota fiscal da brisanet pendente em: ') + i.alertaNF.map(function (x) { return x.replace('×', ' → '); }).join(', ');
+    return el('div', {}, [b]);
   }
   function acpLink(cod, link) { return link ? el('a', { class: 'pgm-cham', href: link, target: '_blank', rel: 'noopener', text: cod + ' ↗' }) : el('span', { class: 'pgm-cham', style: 'color:var(--titulo)', text: cod }); }
   function acpFats(i) {
@@ -2982,11 +2995,11 @@
         Array.prototype.push.apply(linhas, acpLinhaComPares(i, el('tr', {}, [el('td', { class: 'op-faixa', style: '--opc:' + corOp(i.operadora) }, [celOp(i.operadora)]), el('td', { text: nomeMes(i.periodo) }),
           el('td', {}, [acpTipos(i), el('div', { class: 'muted', style: 'font-size:12px', text: 'enviado ' + s.data + ' · ' + s.usuario })]),
           el('td', { class: 'num' }, [el('b', { text: brl(i.valor) }), el('div', { class: 'muted', style: 'font-size:12px', text: 'venc. ' + (s.vencimento || '—') })]),
-          el('td', {}, [acpEtapas(i)]), el('td', {}, ch), el('td', {}, [acpDias(i)]), el('td', {}, [acpObs(s.ultima)])]), 8,
+          el('td', {}, [acpEtapas(i), acpAlertaNF(i)]), el('td', {}, ch), el('td', {}, [acpDias(i)]), el('td', {}, [acpObs(s.ultima)])]), 8,
           function (p) { return [el('td'), el('td', { class: 'acp-par-nome', text: p.par.replace('×', ' → ') }), acpParValor(p), el('td', { colspan: '4' })]; }));
       } else {
         Array.prototype.push.apply(linhas, acpLinhaComPares(i, el('tr', {}, [el('td', { class: 'op-faixa', style: '--opc:' + corOp(i.operadora) }, [celOp(i.operadora)]), el('td', { text: nomeMes(i.periodo) }), el('td', {}, [acpTipos(i)]),
-          el('td', { class: 'num' }, [el('b', { text: brl(i.valor) })]), el('td', {}, [acpEtapas(i)]), el('td', {}, [acpFats(i)]),
+          el('td', { class: 'num' }, [el('b', { text: brl(i.valor) })]), el('td', {}, [acpEtapas(i), acpAlertaNF(i)]), el('td', {}, [acpFats(i)]),
           el('td', {}, [acpDias(i), i.abertura ? el('div', { class: 'muted', style: 'font-size:12px', text: 'desde ' + i.abertura }) : el('span')]), el('td', {}, [acpObs(i.obs)])]), 8,
           function (p) { return [el('td'), el('td', { class: 'acp-par-nome', text: p.par.replace('×', ' → ') }), acpParValor(p), el('td'), el('td', {}, [acpParFat(p)]), el('td', { colspan: '2' })]; }));
       }
@@ -3007,7 +3020,8 @@
     var box = $('acpHist'); box.textContent = '';
     var pagar = acp.aba === 'PAGAR', ord = lista.slice().sort(function (a, b) { return a.periodo < b.periodo ? 1 : a.periodo > b.periodo ? -1 : 0; });
     box.appendChild(el('div', { class: 'acp-cab' }, [el('h3', { text: pagar ? 'Histórico do que a brisanet paga' : 'Histórico do que a brisanet recebe' }),
-      el('span', { class: 'sub', text: 'Um registro por encontro de contas do grupo, desde ' + nomeMes('202605') + '. Clique no mês ou no encontro para abrir.' }), el('span', { style: 'flex:1' }),
+      el('span', { class: 'sub', text: 'Desde ' + nomeMes('202605') + '. Clique no mês ou no encontro para abrir.' }), el('span', { style: 'flex:1' }),
+      (function () { var n = ord.filter(acpTemAlertaNF).length; return n ? badge('b-erro', n + (acp.aba === 'PAGAR' ? ' pago(s)' : ' recebido(s)') + ' com NF pendente') : el('span'); })(),
       acpBotaoTodos('Expandir todos', true, ord), acpBotaoTodos('Recolher todos', false, ord)]));
     if (!ord.length) { box.appendChild(vazio('Nada com estes filtros.')); return; }
     var fatia = pagFatia(acp.st, ord), linhas = [], mesAnt = '';
@@ -3024,7 +3038,7 @@
       var ch = pagar ? (i.cap ? acpLink(i.cap, i.capLink) : i.baixaManual ? el('span', { class: 'muted', text: 'Baixa manual' }) : el('span', { class: 'muted', text: '—' })) : acpFats(i);
       Array.prototype.push.apply(linhas, acpLinhaComPares(i, el('tr', {}, [el('td', { class: 'op-faixa', style: '--opc:' + corOp(i.operadora) }, [celOp(i.operadora)]), el('td', {}, [acpTipos(i)]),
         el('td', { class: 'num' }, [el('b', { text: brl(i.valor) }), i.roaming ? el('div', { class: 'muted', style: 'font-size:12px', text: 'Roaming ' + brl(i.roaming) }) : el('span')]),
-        el('td', {}, [acpSituacao(i), i.aberto && i.dias !== null && i.dias !== undefined ? el('div', { class: 'muted', style: 'font-size:12px', text: 'há ' + i.dias + ' dias' }) : el('span')]),
+        el('td', {}, [acpSituacao(i), i.aberto && i.dias !== null && i.dias !== undefined ? el('div', { class: 'muted', style: 'font-size:12px', text: 'há ' + i.dias + ' dias' }) : el('span'), acpAlertaNF(i)]),
         el('td', {}, [ch]), el('td', { text: i.dataPagamento || '—' }), el('td', {}, [acpObs(i.obs)])]), 7,
         function (p) { return [el('td', { class: 'acp-par-nome', text: p.par.replace('×', ' → ') }), acpParValor(p), el('td', { class: 'muted', text: p.ab || '—' }),
           el('td', {}, [pagar ? el('span', { class: 'muted', text: p.cap || '—' }) : acpParFat(p)]), el('td', { class: 'muted', text: p.ad || '—' }), el('td')]; }));
