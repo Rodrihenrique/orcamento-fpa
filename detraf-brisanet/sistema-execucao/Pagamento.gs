@@ -423,6 +423,29 @@ function Pag_acharConversa(assunto, threadId) {
 }
 
 /**
+ * Lê as respostas das conversas das solicitações dadas (com .linha) e grava thread_id..busca_data na aba Pagamentos,
+ * uma linha por solicitação. Usado pela página Contestações (v0.21.0) e pela página Pagamentos (v0.22.0).
+ * Devolve { semAcesso, novos, agora }.
+ */
+function Pag_atualizarRespostas(sol) {
+  var aba = Pag_abaSolicitacoes(), agora = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm'), semAcesso = 0, novos = 0, fmt = function (d) { return Utilities.formatDate(d, 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm'); };
+  sol.forEach(function (s) {
+    var tid = Pag_acharConversa(s.assunto, s.thread_id);
+    if (!tid) { semAcesso++; return; }
+    var ms = GmailApp.getThreadById(tid).getMessages().slice(1).map(function (m) {
+      var de = String(m.getFrom() || ''), nome = (/^\s*"?([^"<]+?)"?\s*</.exec(de) || [])[1] || de;
+      return { de: nome.trim(), data: fmt(m.getDate()), html: m.getBody() };
+    });
+    var a = Pag_analisarRespostas(ms), c = a.chamado || {};
+    var novo = [tid, c.codigo || '', c.link || '', c.valor === null || c.valor === undefined ? '' : c.valor, c.data ? "'" + c.data : '', c.por || '', a.respostas, a.ultima, "'" + agora];
+    if (c.codigo && c.codigo !== s.chamado) novos++;
+    aba.getRange(s.linha, PAG_COL.thread_id + 1, 1, novo.length).setValues([novo]);
+  });
+  SpreadsheetApp.flush();
+  return { semAcesso: semAcesso, novos: novos, agora: agora };
+}
+
+/**
  * Lê as respostas das conversas dos pagamentos do mês e grava chamado / última resposta na aba (uma linha por vez,
  * só as que mudaram). Nada no Controle. Devolve as solicitações atualizadas do mês.
  */
@@ -436,21 +459,9 @@ function api_pagamentoRespostas(periodo) {
     if (!sol.length) return { ok: true, solicitacoes: [], semAcesso: 0 };
     if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' };
     temLock = true;
-    var aba = Pag_abaSolicitacoes(), agora = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm'), semAcesso = 0, novos = 0, fmt = function (d) { return Utilities.formatDate(d, 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm'); };
-    sol.forEach(function (s) {
-      var tid = Pag_acharConversa(s.assunto, s.thread_id);
-      if (!tid) { semAcesso++; return; }
-      var ms = GmailApp.getThreadById(tid).getMessages().slice(1).map(function (m) {
-        var de = String(m.getFrom() || ''), nome = (/^\s*"?([^"<]+?)"?\s*</.exec(de) || [])[1] || de;
-        return { de: nome.trim(), data: fmt(m.getDate()), html: m.getBody() };
-      });
-      var a = Pag_analisarRespostas(ms), c = a.chamado || {};
-      var novo = [tid, c.codigo || '', c.link || '', c.valor === null || c.valor === undefined ? '' : c.valor, c.data ? "'" + c.data : '', c.por || '', a.respostas, a.ultima, "'" + agora];
-      if (c.codigo && c.codigo !== s.chamado) novos++;
-      aba.getRange(s.linha, PAG_COL.thread_id + 1, 1, novo.length).setValues([novo]);
-    });
-    SpreadsheetApp.flush();
-    if (novos) Log_registrar('PAGAMENTO_CHAMADO', '', [], [], 'GRAVADO', periodo + ': ' + novos + ' chamado(s) novo(s) lido(s) das respostas');
+    var a = Pag_atualizarRespostas(sol);
+    if (a.novos) Log_registrar('PAGAMENTO_CHAMADO', '', [], [], 'GRAVADO', periodo + ': ' + a.novos + ' chamado(s) novo(s) lido(s) das respostas');
+    var semAcesso = a.semAcesso, agora = a.agora;
     return { ok: true, solicitacoes: Pag_lerSolicitacoes().filter(function (s) { return s.periodo === periodo; }), semAcesso: semAcesso, busca: agora };
   } catch (e) {
     return { ok: false, erro: e.message };

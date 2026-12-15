@@ -57,6 +57,17 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
 
+## v0.22.0 — Página Pagamentos (a pagar e a receber, esboço v35)
+- Menu novo **Pagamentos** (`Acompanhamento.gs`). Abas **A pagar** e **A receber**, um item por encontro do grupo (sinal do encontro de contas), desde `PAG_HIST_INICIO` (202605).
+- A pagar: solicitações recentes com etapas Pedido enviado → Chamado aberto → Programado → Pago, e histórico (CAP, data, observação do Controle).
+  "Pago" = AB FINALIZADO ou data de "Organizado para pagamento no dia dd/mm/aaaa" já chegou (conversa do CAP no Gmail).
+- A receber: pendentes (Fatura → E.C. enviado → Recebido), FATs e dias em aberto desde a abertura do chamado FAT. "Recebido" = AB FINALIZADO (a confirmar).
+- **Buscar atualizações** (roda sozinha na 1ª abertura): respostas dos e-mails de pagamento, conversas FAT (regras do `automacao-planilha/NF_Ticket.gs`
+  corrigidas: W/X, só aba do Controle, `after:` do mês mais antigo em aberto, FAT preenchido nunca trocado, status só avança) e conversas dos CAP em aberto.
+  Mostra a **prévia**; o Controle (W, X, AC, AD, AB) só muda em **Gravar**, com lock, conferência célula a célula e Log `ACOMP_GRAVAR`.
+- Aba nova `Chamados` na planilha do sistema (cache do Gmail: abertura, status, programação). Config: `PAG_HIST_INICIO`, `ABA_CHAMADOS`, `JIRA_URL_BASE`.
+- O card "Pagamentos do mês" saiu de Contestações (o botão Solicitar pagamento e o selo continuam lá).
+
 ## v0.21.2 — "só alerta" vira "sem retenção"
 - Textos da tela trocados a pedido do Rodrigo: formulário de contestação ("Não (sem retenção)"), cartões do B&K e Relatórios (selo "sem retenção") e detalhe das contestações recebidas ("sem retenção: não muda o encontro de contas"). Só texto; a regra não muda.
 
@@ -291,6 +302,7 @@ Reproduz as fórmulas do Controle (conferido contra 140 linhas reais de 202605�
 - `node tests/run.cjs` — Modelo, Parsers (CSV, Vivo, SURF, OI, XLS), CT, Cálculo, Validação, Bill & Keep.
 - `node tests/persistencia.cjs` — Persistência, Controle (I/J/K/L), Devedor, B&K (gravação e estorno) e Contestações/Encontro de Contas contra planilhas simuladas em memória.
 - `node tests/relatorios.cjs` — Dashboard e Consulta.
+- `node tests/acompanhamento.cjs` — Página Pagamentos (assunto/status FAT, programação do CAP, itens a pagar/receber, prévia W/X e AC/AD/AB).
 - `node tests/pagamento.cjs` — Solicitação de pagamento (grupos, valor, assunto, duplicidade, lista de destinatários, corpo do e-mail).
 - `node tests/roaming.cjs` — Roaming: txt, Excel, estimativa, versões, estorno e grade do Devedor.
 Dados de teste são sintéticos (nenhum arquivo de operadora é versionado).

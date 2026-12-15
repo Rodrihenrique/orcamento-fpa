@@ -62,8 +62,12 @@ var CONFIG_PADRAO = {
   ABA_CONTEST_DESTINATARIOS: 'ContestDestinatarios', // destinatários por operadora, versionados (a última versão de cada uma vale)
   BAS_COL_ENVIO: '14',                               // coluna da aba BAs de Contestação que recebe a data do envio (14 = N; '0' desliga)
   BAS_CAB_ENVIO: 'ENVIADO À OPERADORA',              // cabeçalho escrito na linha 2 se a coluna estiver sem título
+  // Página Pagamentos (Acompanhamento.gs): histórico a partir deste mês, cache dos chamados lidos do Gmail e link do Jira
+  PAG_HIST_INICIO: '202605',                         // 1º mês com status de pagamento preenchido no Controle (Rodrigo, 15/12/2026)
+  ABA_CHAMADOS: 'Chamados',                          // um registro por chamado FAT/CAP lido do Gmail (abertura, status, programação)
+  JIRA_URL_BASE: 'https://assets-brisanet.atlassian.net/browse/',   // mesmo endereço do NF_Ticket.gs; link = base + código
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.21.2'
+  VERSAO_SISTEMA: '0.22.0'
 };
 
 var CONFIG_OBRIGATORIAS = [
