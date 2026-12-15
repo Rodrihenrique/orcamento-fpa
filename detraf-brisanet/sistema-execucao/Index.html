@@ -453,9 +453,15 @@
   .acp-cab { padding: 14px 20px; display: flex; gap: 12px; align-items: center; border-bottom: 1px solid var(--borda); flex-wrap: wrap; }
   .acp-cab h3 { margin: 0; font-size: 16px; color: var(--titulo); }
   .acp-mes td { background: #FAFAF9; font-weight: 800; color: var(--titulo); font-size: 12.5px; padding-top: 7px; padding-bottom: 7px; }
-  .acp-mes td span { font-weight: 600; color: var(--suave); margin-left: 8px; }
   .acp-obs { max-width: 260px; white-space: normal; font-size: 12px; color: var(--texto); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .acp-dias { font-weight: 800; white-space: nowrap; } .acp-dias.v { color: var(--rosa); } .acp-dias.a { color: var(--laranja-esc); }
+  .acp-pares-bt { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--titulo); }
+  .acp-pares-bt .seta, .acp-mes .seta { width: 14px; height: 14px; fill: none; stroke: #B5B5B3; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; flex: none; }
+  tr.aberto .acp-pares-bt .seta { transform: rotate(180deg); stroke: var(--laranja); }
+  .acp-mes { cursor: pointer; } .acp-mes-t { display: inline-flex; align-items: center; gap: 8px; } .acp-mes-t > span { font-weight: 600; color: var(--suave); }
+  .acp-mes.fechado .seta { transform: rotate(-90deg); }
+  tr.acp-par td { background: #FCFCFB; font-size: 12.5px; padding-top: 6px; padding-bottom: 6px; color: var(--texto); }
+  tr.acp-par td.acp-par-nome { padding-left: 34px; }
   .acp-fats { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 12px; max-width: 200px; }
   .acp-fats a, .acp-fats span { color: var(--azul); font-weight: 700; text-decoration: none; white-space: nowrap; } .acp-fats span { color: var(--titulo); }
   .acp-fats a:hover { text-decoration: underline; }
@@ -2799,7 +2805,7 @@
   // ======================= Página Pagamentos (v0.22.0, esboço v35) =======================
   // Abas A pagar / A receber, um item por encontro do grupo. "Buscar atualizações" lê os e-mails (FAT e CAP) e devolve uma
   // prévia; o Controle só muda quando o usuário grava as linhas marcadas. A busca roda sozinha na 1ª abertura (só lê).
-  var acp = { itens: [], aba: 'PAGAR', previa: null, buscando: false, gravando: false, buscouAuto: false, ultima: '', hoje: '', st: pagEstado('acp') };
+  var acp = { mesFechado: {}, parAberto: {}, itens: [], aba: 'PAGAR', previa: null, buscando: false, gravando: false, buscouAuto: false, ultima: '', hoje: '', st: pagEstado('acp') };
   var ACP_ROT = { W: 'Chamado da fatura (FAT)', X: 'Status do chamado da fatura', AC: 'Chamado de pagamento (CAP)', AD: 'Data do pagamento', AB: 'Situação do pagamento' };
   function acpMsg(t, erro) { $('acpMsg').textContent = t || ''; $('acpMsg').style.color = erro ? 'var(--rosa)' : ''; }
   function carregarAcomp() {
@@ -2875,8 +2881,24 @@
   function acpTiposTxt(i) { return i.tipos.map(function (x) { return x.replace('×', ' → '); }).join(' + '); }
   function acpTipos(i) {
     if (String(i.chave).indexOf('#') !== -1 || i.tipos.length < 3) return el('span', { text: acpTiposTxt(i) });
-    return el('span', { title: acpTiposTxt(i), style: 'cursor:help;border-bottom:1px dotted #CFCFCB', text: 'Encontro único · ' + i.tipos.length + ' pares' });
+    return el('span', { class: 'acp-pares-bt', title: 'Ver os pares: ' + acpTiposTxt(i) }, [setaSvg(), 'Encontro único · ' + i.tipos.length + ' pares']);
   }
+  function acpTemPares(i) { return String(i.chave).indexOf('#') === -1 && i.tipos.length >= 3; }
+  // Linha do item + (se aberta) uma sublinha por par. ncol = colunas da tabela; celulasPar(par) = células depois de Operadora/Encontro.
+  function acpLinhaComPares(i, tr, ncol, celulasPar) {
+    var out = [tr];
+    if (!acpTemPares(i)) return out;
+    var aberto = !!acp.parAberto[i.id];
+    tr.classList.add('clic'); if (aberto) tr.classList.add('aberto');
+    tr.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+    tr.addEventListener('click', function (e) { if (e.target.closest('a,button,input')) return; acp.parAberto[i.id] = !aberto; desenharAcomp(); });
+    if (aberto) i.pares.forEach(function (p) {
+      out.push(el('tr', { class: 'acp-par' }, [el('td', { class: 'op-faixa', style: '--opc:' + corOp(i.operadora) })].concat(celulasPar(p))));
+    });
+    return out;
+  }
+  function acpParValor(p) { return el('td', { class: 'num' }, [el('span', { style: 'color:' + (p.q < 0 ? 'var(--rosa)' : 'var(--ok)'), text: brlS(p.q) })]); }
+  function acpParFat(p) { return p.fat ? el('span', { class: 'acp-fats' }, [p.fatLink ? el('a', { href: p.fatLink, target: '_blank', rel: 'noopener', text: p.fat }) : el('span', { text: p.fat }), el('span', { class: 'muted', style: 'font-weight:400;white-space:nowrap', title: p.fatStatus || '', text: p.fatStatus ? ' · ' + (/CONCLU/i.test(p.fatStatus) ? 'concluído' : p.fatStatus.toLowerCase()) : '' })]) : el('span', { class: 'muted', text: '—' }); }
   function acpDias(i) {
     if (!i.aberto) return el('span', { class: 'muted', text: '—' });
     if (i.dias === null || i.dias === undefined) { var s = el('span', { class: 'muted', text: 'sem data' }); s.title = i.lado === 'PAGAR' ? 'Sem chamado de pagamento aberto ainda.' : 'Data de abertura do chamado da fatura ainda não lida dos e-mails.'; return s; }
@@ -2957,38 +2979,55 @@
       if (pagar) {
         var s = i.solicitacao, ch = i.cap ? [acpLink(i.cap, i.capLink), el('div', { class: 'muted', style: 'font-size:12px', text: (i.abertura ? 'aberto ' + i.abertura : '') + (i.capStatus ? ' · ' + i.capStatus : '') })]
           : [badge(s.respostas > 0 ? 'b-aviso' : 'b-cinza', s.respostas > 0 ? 'respondido sem chamado' : s.buscado ? 'sem resposta' : 'ainda não buscado')];
-        linhas.push(el('tr', {}, [el('td', { class: 'op-faixa', style: '--opc:' + corOp(i.operadora) }, [celOp(i.operadora)]), el('td', { text: nomeMes(i.periodo) }),
+        Array.prototype.push.apply(linhas, acpLinhaComPares(i, el('tr', {}, [el('td', { class: 'op-faixa', style: '--opc:' + corOp(i.operadora) }, [celOp(i.operadora)]), el('td', { text: nomeMes(i.periodo) }),
           el('td', {}, [acpTipos(i), el('div', { class: 'muted', style: 'font-size:12px', text: 'enviado ' + s.data + ' · ' + s.usuario })]),
           el('td', { class: 'num' }, [el('b', { text: brl(i.valor) }), el('div', { class: 'muted', style: 'font-size:12px', text: 'venc. ' + (s.vencimento || '—') })]),
-          el('td', {}, [acpEtapas(i)]), el('td', {}, ch), el('td', {}, [acpDias(i)]), el('td', {}, [acpObs(s.ultima)])]));
+          el('td', {}, [acpEtapas(i)]), el('td', {}, ch), el('td', {}, [acpDias(i)]), el('td', {}, [acpObs(s.ultima)])]), 8,
+          function (p) { return [el('td'), el('td', { class: 'acp-par-nome', text: p.par.replace('×', ' → ') }), acpParValor(p), el('td', { colspan: '4' })]; }));
       } else {
-        linhas.push(el('tr', {}, [el('td', { class: 'op-faixa', style: '--opc:' + corOp(i.operadora) }, [celOp(i.operadora)]), el('td', { text: nomeMes(i.periodo) }), el('td', {}, [acpTipos(i)]),
+        Array.prototype.push.apply(linhas, acpLinhaComPares(i, el('tr', {}, [el('td', { class: 'op-faixa', style: '--opc:' + corOp(i.operadora) }, [celOp(i.operadora)]), el('td', { text: nomeMes(i.periodo) }), el('td', {}, [acpTipos(i)]),
           el('td', { class: 'num' }, [el('b', { text: brl(i.valor) })]), el('td', {}, [acpEtapas(i)]), el('td', {}, [acpFats(i)]),
-          el('td', {}, [acpDias(i), i.abertura ? el('div', { class: 'muted', style: 'font-size:12px', text: 'desde ' + i.abertura }) : el('span')]), el('td', {}, [acpObs(i.obs)])]));
+          el('td', {}, [acpDias(i), i.abertura ? el('div', { class: 'muted', style: 'font-size:12px', text: 'desde ' + i.abertura }) : el('span')]), el('td', {}, [acpObs(i.obs)])]), 8,
+          function (p) { return [el('td'), el('td', { class: 'acp-par-nome', text: p.par.replace('×', ' → ') }), acpParValor(p), el('td'), el('td', {}, [acpParFat(p)]), el('td', { colspan: '2' })]; }));
       }
     });
     box.appendChild(acpTabela(pagar ? ['Operadora', 'Mês', 'Encontro', 'Valor', 'Andamento', 'Chamado', 'Em aberto há', 'Última resposta'] : ['Operadora', 'Mês', 'Encontro', 'A receber', 'Andamento', 'Faturas', 'Em aberto há', 'Observação'], linhas, [3]));
     if (pagar) box.appendChild(el('div', { class: 'acp-pe', text: 'Pago = data em que o setor de pagamentos programou o pagamento ("Organizado para pagamento no dia…"). Os e-mails são lidos da sua caixa do Gmail.' }));
   }
 
+  function acpBotaoTodos(txt, abrir, ord) {
+    var b = el('button', { type: 'button', class: 'btn btn-sec btn-sm', text: txt });
+    b.addEventListener('click', function () {
+      ord.forEach(function (i) { acp.mesFechado[i.periodo] = !abrir; if (acpTemPares(i)) acp.parAberto[i.id] = abrir; });
+      desenharAcomp();
+    });
+    return b;
+  }
   function desenharHistAcomp(lista) {
     var box = $('acpHist'); box.textContent = '';
     var pagar = acp.aba === 'PAGAR', ord = lista.slice().sort(function (a, b) { return a.periodo < b.periodo ? 1 : a.periodo > b.periodo ? -1 : 0; });
     box.appendChild(el('div', { class: 'acp-cab' }, [el('h3', { text: pagar ? 'Histórico do que a brisanet paga' : 'Histórico do que a brisanet recebe' }),
-      el('span', { class: 'sub', text: 'Um registro por encontro de contas do grupo, desde ' + nomeMes('202605') })]));
+      el('span', { class: 'sub', text: 'Um registro por encontro de contas do grupo, desde ' + nomeMes('202605') + '. Clique no mês ou no encontro para abrir.' }), el('span', { style: 'flex:1' }),
+      acpBotaoTodos('Expandir todos', true, ord), acpBotaoTodos('Recolher todos', false, ord)]));
     if (!ord.length) { box.appendChild(vazio('Nada com estes filtros.')); return; }
     var fatia = pagFatia(acp.st, ord), linhas = [], mesAnt = '';
     var resumoMes = {}; ord.forEach(function (i) { var r = resumoMes[i.periodo] = resumoMes[i.periodo] || { n: 0, ab: 0, v: 0 }; r.n++; if (i.aberto) { r.ab++; r.v += i.valor; } });
     fatia.forEach(function (i) {
       if (i.periodo !== mesAnt) {
-        mesAnt = i.periodo; var rm = resumoMes[i.periodo];
-        linhas.push(el('tr', { class: 'acp-mes' }, [el('td', { colspan: '7' }, [nomeMes(i.periodo), el('span', { text: rm.ab ? rm.ab + ' em aberto · ' + brl(r2(rm.v)) : (pagar ? 'tudo pago' : 'tudo recebido') })])]));
+        mesAnt = i.periodo; var rm = resumoMes[i.periodo], fech = !!acp.mesFechado[i.periodo];
+        var trm = el('tr', { class: 'acp-mes' + (fech ? ' fechado' : ''), 'aria-expanded': fech ? 'false' : 'true', title: fech ? 'Expandir o mês' : 'Recolher o mês' },
+          [el('td', { colspan: '7' }, [el('span', { class: 'acp-mes-t' }, [setaSvg(), el('b', { text: nomeMes(i.periodo) }), el('span', { text: rm.n + ' encontro(s) · ' + (rm.ab ? rm.ab + ' em aberto · ' + brl(r2(rm.v)) : (pagar ? 'tudo pago' : 'tudo recebido')) })])])]);
+        (function (per) { trm.addEventListener('click', function () { acp.mesFechado[per] = !acp.mesFechado[per]; desenharHistAcomp(acpFiltrados(acp.aba)); }); })(i.periodo);
+        linhas.push(trm);
       }
+      if (acp.mesFechado[i.periodo]) return;
       var ch = pagar ? (i.cap ? acpLink(i.cap, i.capLink) : i.baixaManual ? el('span', { class: 'muted', text: 'Baixa manual' }) : el('span', { class: 'muted', text: '—' })) : acpFats(i);
-      linhas.push(el('tr', {}, [el('td', { class: 'op-faixa', style: '--opc:' + corOp(i.operadora) }, [celOp(i.operadora)]), el('td', {}, [acpTipos(i)]),
+      Array.prototype.push.apply(linhas, acpLinhaComPares(i, el('tr', {}, [el('td', { class: 'op-faixa', style: '--opc:' + corOp(i.operadora) }, [celOp(i.operadora)]), el('td', {}, [acpTipos(i)]),
         el('td', { class: 'num' }, [el('b', { text: brl(i.valor) }), i.roaming ? el('div', { class: 'muted', style: 'font-size:12px', text: 'Roaming ' + brl(i.roaming) }) : el('span')]),
         el('td', {}, [acpSituacao(i), i.aberto && i.dias !== null && i.dias !== undefined ? el('div', { class: 'muted', style: 'font-size:12px', text: 'há ' + i.dias + ' dias' }) : el('span')]),
-        el('td', {}, [ch]), el('td', { text: i.dataPagamento || '—' }), el('td', {}, [acpObs(i.obs)])]));
+        el('td', {}, [ch]), el('td', { text: i.dataPagamento || '—' }), el('td', {}, [acpObs(i.obs)])]), 7,
+        function (p) { return [el('td', { class: 'acp-par-nome', text: p.par.replace('×', ' → ') }), acpParValor(p), el('td', { class: 'muted', text: p.ab || '—' }),
+          el('td', {}, [pagar ? el('span', { class: 'muted', text: p.cap || '—' }) : acpParFat(p)]), el('td', { class: 'muted', text: p.ad || '—' }), el('td')]; }));
     });
     box.appendChild(acpTabela(['Operadora', 'Encontro', pagar ? 'A pagar' : 'A receber', 'Situação', pagar ? 'Chamado' : 'Faturas', pagar ? 'Pago em' : 'Recebido em', 'Observação'], linhas, [2]));
     var pe = el('div', { class: 'pag' }); box.appendChild(pe);

@@ -57,6 +57,10 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
 
+## v0.22.1 — Pagamentos: expandir e recolher
+- Histórico: linha do mês abre e fecha; botões Expandir todos / Recolher todos.
+- Encontro único com 3+ pares: a linha da operadora abre os pares (valor do par, status, FAT ou CAP e data). Vale também em Solicitações recentes e Pendentes.
+
 ## v0.22.0 — Página Pagamentos (a pagar e a receber, esboço v35)
 - Menu novo **Pagamentos** (`Acompanhamento.gs`). Abas **A pagar** e **A receber**, um item por encontro do grupo (sinal do encontro de contas), desde `PAG_HIST_INICIO` (202605).
 - A pagar: solicitações recentes com etapas Pedido enviado → Chamado aberto → Programado → Pago, e histórico (CAP, data, observação do Controle).

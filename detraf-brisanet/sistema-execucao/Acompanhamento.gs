@@ -186,6 +186,8 @@ function Acp_itens(valores, links, prim, grupos, inicio, solicitacoes, chamados,
       var sol = sols.filter(function (s) { return s.periodo === p && String(s.grupos).split('|').indexOf(g.chave) !== -1; }).pop() || null;
       var lado = g.r < 0 ? 'PAGAR' : 'RECEBER', it = {
         id: p + '|' + g.chave, periodo: p, operadora: g.operadora, chave: g.chave, tipos: tipos, linhas: ls.map(function (l) { return l.linha; }),
+        pares: ls.map(function (l) { return { par: l.tipoBrisa + '×' + l.tipoParceiro, q: l.q, fat: (/FAT-\d+/.exec(l.w) || [''])[0], fatLink: l.wLink, fatStatus: l.x,
+                                              cap: (/CAP-\d+/i.exec(l.ac) || [''])[0].toUpperCase() || (/BAIXA MANUAL/i.test(l.ac) ? 'Baixa manual' : ''), ab: l.ab, ad: l.ad }; }),
         valor: EC_r2(Math.abs(g.r)), roaming: Math.abs(roaming), lado: lado, aa: aa, ab: ab, ad: ad, obs: obs, baixaManual: baixa, fats: fats,
         naoPossui: ab === 'NAO POSSUI'
       };

@@ -67,7 +67,7 @@ var CONFIG_PADRAO = {
   ABA_CHAMADOS: 'Chamados',                          // um registro por chamado FAT/CAP lido do Gmail (abertura, status, programação)
   JIRA_URL_BASE: 'https://assets-brisanet.atlassian.net/browse/',   // mesmo endereço do NF_Ticket.gs; link = base + código
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.22.0'
+  VERSAO_SISTEMA: '0.22.1'
 };
 
 var CONFIG_OBRIGATORIAS = [
