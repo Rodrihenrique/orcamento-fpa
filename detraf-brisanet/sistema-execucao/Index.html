@@ -2806,7 +2806,7 @@
   // Abas A pagar / A receber, um item por encontro do grupo. "Buscar atualizações" lê os e-mails (FAT e CAP) e devolve uma
   // prévia; o Controle só muda quando o usuário grava as linhas marcadas. A busca roda sozinha na 1ª abertura (só lê).
   var acp = { mesFechado: {}, parAberto: {}, itens: [], aba: 'PAGAR', previa: null, buscando: false, gravando: false, buscouAuto: false, ultima: '', hoje: '', st: pagEstado('acp') };
-  var ACP_ROT = { W: 'Chamado da fatura (FAT)', X: 'Status do chamado da fatura', AC: 'Chamado de pagamento (CAP)', AD: 'Data do pagamento', AB: 'Situação do pagamento' };
+  var ACP_ROT = { FAT: 'Chamado da fatura (FAT)', FAT_ST: 'Status do chamado da fatura', CAP: 'Chamado de pagamento (CAP)', PAG_DATA: 'Data do pagamento', PAG_ST: 'Situação do pagamento' };
   function acpMsg(t, erro) { $('acpMsg').textContent = t || ''; $('acpMsg').style.color = erro ? 'var(--rosa)' : ''; }
   function carregarAcomp() {
     carregou.pagamentos = true; acpMsg('Carregando…');

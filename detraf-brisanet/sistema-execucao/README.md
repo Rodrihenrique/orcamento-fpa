@@ -57,6 +57,12 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
 
+## v0.22.3 — Pagamentos: colunas do Controle sem a coluna Y extra
+- Rodrigo apagou a coluna Y da TESTE (não existe na original). Layout agora: U NF brisanet · V Data · W FAT · X Status · Y NF relacionada ·
+  Z Status do E.C. · AA Status do pagamento · AB CAP · AC Data · AD Observações.
+- As letras ficam em `CTRL_COLS_ACOMP` (Config/Propriedades), não mais fixas no código. Antes de ler ou gravar, o sistema confere o cabeçalho
+  da linha 2; se não bater, para com mensagem (nada é gravado em coluna errada).
+
 ## v0.22.2 — Pagamentos: data do Controle vale como pago + alerta de NF
 - Casos antigos (e-mail manual): se a data do pagamento no Controle (AD) já passou, o encontro conta como pago/recebido mesmo com o status (AB) sem FINALIZADO.
   Data futura = "Programado". Essa data não gera gravação na prévia.

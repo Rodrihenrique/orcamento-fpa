@@ -11,9 +11,9 @@ const run = c => vm.runInContext(c, ctx);
 const J = c => JSON.parse(run('JSON.stringify(' + c + ')'));
 let ok = 0; const t = (n, f) => { f(); ok++; console.log('ok  -', n); };
 
-// A..AE: A owner, B tipo, C op, D tipo, E B&K, F, G tráfego, H mês, I, J, K, L, M, N, O, P, Q..T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE
+// A..AD (layout da original, 15/12/2026): A owner, B tipo, C op, D tipo, E B&K, F, G tráfego, H mês, I..P, Q..T, U..AD
 const L = (per, tb, op, tp, i, j, u, w, x, aa, ab, ac, ad, ae) => ['BRISANET', tb, op, tp, '-', '', per, '', i, j, 0, 0, 0, 'Não', 0, 'Não', '', '', '', '',
-  u, '', w, x, '', '', aa, ab, ac, ad, ae];
+  u, '', w, x, '', aa, ab, ac, ad, ae];   // U V W X Y(NF relacionada) Z(E.C.) AA(pagamento) AB(CAP) AC(data) AD(obs)
 ctx.V = [
   L('202605', 'STFC', 'CLARO', 'STFC', 100, -5929.95, 'ENVIADA', 'FAT-14386', '', 'RECEBIDO', 'FINALIZADO', 'CAP-76587', '06/05/2026', ''),
   L('202605', 'SMP', 'CLARO', 'STFC', 5326.89, 0, 'ENVIADA', 'FAT-15969', 'SOLICITAÇÃO CONCLUÍDA', 'RECEBIDO', 'FINALIZADO', 'CAP-76587', '06/05/2026', ''),
@@ -90,7 +90,7 @@ t('FAT: grava W/X na linha livre que bate; FAT conhecido só avança status; lin
     { ticket: 'FAT-55555', mesCod: '202609', operadora: 'VIVO', servicoBrisa: 'SMP', servicoRel: 'STFC', status: 'ATENTOS', abertura: '2026-10-09' }
   ], LP.lista, 'https://jira/browse/')`);
   const m = p.mudancas.map(x => [x.linha, x.col, x.atual, x.novo]);
-  assert.deepStrictEqual(m, [[12, 'X', 'ATENTOS', 'SOLICITAÇÃO CONCLUÍDA'], [13, 'W', '', 'FAT-18321'], [13, 'X', '', 'ATENTOS']]);
+  assert.deepStrictEqual(m, [[12, 'FAT_ST', 'ATENTOS', 'SOLICITAÇÃO CONCLUÍDA'], [13, 'FAT', '', 'FAT-18321'], [13, 'FAT_ST', '', 'ATENTOS']]);
   assert.strictEqual(p.mudancas[1].link, 'https://jira/browse/FAT-18321');
   assert.strictEqual(p.avisos.length, 1); assert.match(p.avisos[0].mensagem, /FAT-55555.*já têm outro FAT/);
 });
@@ -99,11 +99,11 @@ t('CAP: AC/AD/AB em todas as linhas do grupo; "Baixa Manual" na linha = aviso', 
   run(`var LP = Acp_linhasPlano(V, IT);`);
   const p = J(`Acp_planejarCAP(IT, LP.porNum, 'https://jira/browse/', '2026-12-15')`);
   const m = p.mudancas.filter(x => x.operadora === 'OI').map(x => [x.linha, x.col, x.novo]);
-  assert.deepStrictEqual(m, [[12, 'AC', 'CAP-183300'], [12, 'AD', '26/11/2026'], [12, 'AB', 'FINALIZADO'], [13, 'AC', 'CAP-183300'], [13, 'AD', '26/11/2026'], [13, 'AB', 'FINALIZADO']]);
+  assert.deepStrictEqual(m, [[12, 'CAP', 'CAP-183300'], [12, 'PAG_DATA', '26/11/2026'], [12, 'PAG_ST', 'FINALIZADO'], [13, 'CAP', 'CAP-183300'], [13, 'PAG_DATA', '26/11/2026'], [13, 'PAG_ST', 'FINALIZADO']]);
   assert.strictEqual(p.mudancas[0].link, 'https://exemplo/CAP-183300');
   // programado no futuro: AC e AD, sem FINALIZADO
   const f = J(`Acp_planejarCAP(IT, LP.porNum, '', '2026-11-25')`).mudancas.filter(x => x.operadora === 'OI').map(x => x.col);
-  assert.deepStrictEqual(f, ['AC', 'AD', 'AC', 'AD']);
+  assert.deepStrictEqual(f, ['CAP', 'PAG_DATA', 'CAP', 'PAG_DATA']);
   // linha com "Baixa Manual" e chamado diferente
   ctx.IT3 = J(`IT`); ctx.IT3.push({ lado: 'PAGAR', cap: 'CAP-1', ab: 'PENDENTE', periodo: '202610', operadora: 'SURF', linhas: [15], programado: '' });
   const b = J(`Acp_planejarCAP(IT3, LP.porNum, '', '2026-12-15')`);
@@ -116,7 +116,7 @@ t('casos antigos: data do pagamento no Controle = pago, com alerta de NF pendent
     L('202609', 'SMP', 'OI', 'STFC', 0, -1480.20, 'ENVIADA', 'FAT-2', '', 'PENDENTE', 'SOLICITADO', 'CAP-179235', '29/10/2026', ''),
     L('202610', 'STFC', 'OI', 'STFC', 0, -100, 'ENVIADA', '', '', 'RECEBIDA', 'PENDENTE', 'CAP-200000', '20/12/2026', ''),
     L('202609', 'STFC', 'SURF', 'STFC', 500, 0, 'SOLICITADA', 'FAT-3', '', 'ENVIADO', 'PENDENTE', 'Baixa Manual', '10/12/2026', '')];
-  ctx.V2.forEach(r => { r[25] = r[26]; });          // Z (NF da relacionada) = valor passado em "aa" neste teste
+  ctx.V2.forEach(r => { r[24] = r[25]; });          // Y (NF da relacionada) = valor passado em "aa" neste teste
   const I = J(`Acp_itens(V2, {}, CTRL_PRIM, GR, '202605', [], {}, '2026-12-15')`), g = id => I.filter(i => i.id === id)[0];
   const oi = g('202609|OI');
   assert.deepStrictEqual([oi.etapa, oi.aberto, oi.pagoPelaProgramacao, oi.dataDoControle, oi.dataPagamento, oi.cap], ['PAGO', false, true, true, '29/10/2026', 'CAP-179235']);
@@ -128,6 +128,14 @@ t('casos antigos: data do pagamento no Controle = pago, com alerta de NF pendent
   // data vinda do Controle não vira gravação
   const lp = J(`Acp_planejarCAP(Acp_itens(V2, {}, CTRL_PRIM, GR, '202605', [], {}, '2026-12-15'), Acp_linhasPlano(V2).porNum, '', '2026-12-15')`);
   assert.strictEqual(lp.mudancas.length, 0);
+});
+
+t('layout: colunas pela Config e conferência do cabeçalho da linha 2', () => {
+  assert.deepStrictEqual(J(`[ACP_COL.W, ACP_COL.X, ACP_COL.Z, ACP_COL.AA, ACP_COL.AB, ACP_COL.AC, ACP_COL.AD, ACP_COL.AE, ACP_COL.n]`), [22, 23, 24, 25, 26, 27, 28, 29, 30]);
+  const cab = ['Owner','Tipo','Relacionada','Tipo','B&K','Data','Tráfego','Mês','Brisanet','Relacionada','Brisanet','Relacionada','Brisanet','Retenção','Relacionada','Retenção','Total','Encontro de Contas','Status','Status','Brisanet','Data','N° Jira','Status','Relacionada','Status','Status','N° Jira','Data','Observações'];
+  ctx.CAB = cab; assert.strictEqual(run(`Acp_conferirCabecalho(CAB)`), '');
+  ctx.CAB2 = cab.slice(0, 24).concat([''], cab.slice(24));   // TESTE antiga, com a coluna Y vazia
+  assert.match(run(`Acp_conferirCabecalho(CAB2)`), /não estão onde o sistema espera/);
 });
 
 console.log('\n' + ok + ' testes OK');

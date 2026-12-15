@@ -65,9 +65,11 @@ var CONFIG_PADRAO = {
   // Página Pagamentos (Acompanhamento.gs): histórico a partir deste mês, cache dos chamados lidos do Gmail e link do Jira
   PAG_HIST_INICIO: '202605',                         // 1º mês com status de pagamento preenchido no Controle (Rodrigo, 15/12/2026)
   ABA_CHAMADOS: 'Chamados',                          // um registro por chamado FAT/CAP lido do Gmail (abertura, status, programação)
+  // Colunas do acompanhamento no Controle (letras). Layout da original conferido em 15/12/2026 (sem a coluna Y extra da TESTE).
+  CTRL_COLS_ACOMP: JSON.stringify({ NF_BRISA: 'U', FAT: 'W', FAT_ST: 'X', NF_REL: 'Y', EC_ST: 'Z', PAG_ST: 'AA', CAP: 'AB', PAG_DATA: 'AC', OBS: 'AD' }),
   JIRA_URL_BASE: 'https://assets-brisanet.atlassian.net/browse/',   // mesmo endereço do NF_Ticket.gs; link = base + código
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.22.2'
+  VERSAO_SISTEMA: '0.22.3'
 };
 
 var CONFIG_OBRIGATORIAS = [

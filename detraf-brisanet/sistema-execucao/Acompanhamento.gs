@@ -11,16 +11,30 @@
 //  - Chamados CAP: o código vem da resposta ao e-mail de pagamento (Pagamento.gs, v0.21.0) ou da coluna AC. A conversa
 //    do chamado (assunto com o CAP) traz "Organizado para pagamento no dia dd/mm/aaaa." Não há aviso de pago: pagam na data.
 //    Etapas: Pedido enviado → Chamado aberto → Programado → Pago (quando a data chega, "pela programação").
-//  - Grava no Controle (W/X, AC/AD/AB) só depois da prévia confirmada pelo usuário (lock + Log). Leitura de e-mail
+//  - Grava no Controle (FAT, status do FAT, CAP, data e status do pagamento) só depois da prévia confirmada pelo usuário (lock + Log). Leitura de e-mail
 //    alimenta a aba "Chamados" da planilha do sistema (datas de abertura e programação; é só cache do Gmail).
 //
 // "Recebido" no a receber = coluna AB = FINALIZADO (leitura adotada em 15/12/2026, a confirmar com o Rodrigo).
-// Layout U–AE (linha 2 do Controle): U NF brisanet · V Data · W Nº Jira (FAT) · X Status · Z NF relacionada ·
-//   AA Status do E.C. · AB Status do pagamento · AC Nº Jira (CAP ou "Baixa Manual") · AD Data · AE Observações.
+// Colunas U em diante vêm de CTRL_COLS_ACOMP (Config). Layout da original (15/12/2026, Rodrigo apagou a coluna Y extra da TESTE):
+//   U NF brisanet · V Data · W Nº Jira (FAT) · X Status · Y NF relacionada · Z Status do E.C. · AA Status do pagamento ·
+//   AB Nº Jira (CAP ou "Baixa Manual") · AC Data · AD Observações. O cabeçalho (linha 2) é conferido antes de ler/gravar.
+// Nomes internos (legado da v0.22.0): u, w, x = NF/FAT/status; z = NF relacionada; aa = E.C.; ab = status do pagamento;
+//   ac = CAP; ad = data do pagamento; ae = observação. Nas mudanças, col = FAT | FAT_ST | CAP | PAG_DATA | PAG_ST.
 // ==============================================================================
 
-var ACP_NCOL = 31;                                                                  // A..AE
-var ACP_COL = { U: 20, V: 21, W: 22, X: 23, Z: 25, AA: 26, AB: 27, AC: 28, AD: 29, AE: 30 };   // 0-based
+var ACP_CAMPOS = ['NF_BRISA', 'FAT', 'FAT_ST', 'NF_REL', 'EC_ST', 'PAG_ST', 'CAP', 'PAG_DATA', 'OBS'];
+// Texto esperado na linha 2 de cada coluna (conferência de layout; sem acento e maiúsculas).
+var ACP_CAB_ESPERADO = { FAT: 'N° JIRA', FAT_ST: 'STATUS', NF_REL: 'RELACIONADA', EC_ST: 'STATUS', PAG_ST: 'STATUS', CAP: 'N° JIRA', PAG_DATA: 'DATA', OBS: 'OBSERVACOES' };
+/** Letra → índice 0-based ('A' = 0, 'AB' = 27). */
+function Acp_colIdx(letra) { var n = 0; String(letra).toUpperCase().split('').forEach(function (c) { n = n * 26 + (c.charCodeAt(0) - 64); }); return n - 1; }
+/** Índices 0-based das colunas do acompanhamento, pela Config. Campos internos: U/W/X/Z/AA/AB/AC/AD/AE (nomes legados). */
+function Acp_cols() {
+  var c = JSON.parse(Config_obter('CTRL_COLS_ACOMP')), o = {};
+  ACP_CAMPOS.forEach(function (k) { if (!c[k]) throw new Error('CTRL_COLS_ACOMP sem a coluna ' + k + '.'); o[k] = Acp_colIdx(c[k]); });
+  return { U: o.NF_BRISA, W: o.FAT, X: o.FAT_ST, Z: o.NF_REL, AA: o.EC_ST, AB: o.PAG_ST, AC: o.CAP, AD: o.PAG_DATA, AE: o.OBS, porCampo: o, letras: c,
+           n: Math.max.apply(null, ACP_CAMPOS.map(function (k) { return o[k]; })) + 1 };
+}
+var ACP_COL = Acp_cols();
 var ACP_CAB_CHAMADOS = ['ticket', 'tipo', 'thread_id', 'assunto', 'abertura', 'status', 'programado', 'ultima_msg', 'mensagens', 'atualizado'];
 var ACP_RANK_FAT = { 'ATENTOS': 1, 'PENDENTE': 2, 'EM ANDAMENTO': 2, 'SOLICITACAO CONCLUIDA': 3 };
 var ACP_RE_PROG = /organizado\s+para\s+pagamento\s+(?:no\s+dia|em|para)\s+(\d{2}\/\d{2}\/\d{4})/gi;
@@ -254,16 +268,16 @@ function Acp_planejarFAT(emails, linhas, urlBase) {
     }
     usada[alvo.linha] = true;
     var base = { linha: alvo.linha, periodo: alvo.periodo, operadora: alvo.operadora, par: alvo.tipoBrisa + '×' + alvo.tipoParceiro, ticket: f.ticket, tipo: 'FAT' };
-    if (novoW) mud.push(Acp_mud(base, 'W', alvo.w, f.ticket, 'FAT novo', urlBase ? urlBase + f.ticket : ''));
+    if (novoW) mud.push(Acp_mud(base, 'FAT', alvo.w, f.ticket, 'FAT novo', urlBase ? urlBase + f.ticket : ''));
     var atual = Controle_norm(alvo.x), rA = ACP_RANK_FAT[atual] || 0, rN = ACP_RANK_FAT[Controle_norm(f.status)] || 0;
-    if (f.status && rN > rA) mud.push(Acp_mud(base, 'X', alvo.x, f.status, atual ? 'status avançou' : 'status do chamado'));
+    if (f.status && rN > rA) mud.push(Acp_mud(base, 'FAT_ST', alvo.x, f.status, atual ? 'status avançou' : 'status do chamado'));
   });
   return { mudancas: mud, avisos: avisos };
 }
 function Acp_mesCurto(p) { return String(p).substring(4, 6) + '/' + String(p).substring(0, 4); }
 function Acp_mud(base, col, atual, novo, motivo, link) {
   var o = {}; Object.keys(base).forEach(function (k) { o[k] = base[k]; });
-  o.col = col; o.atual = Acp_txt(atual); o.novo = novo; o.motivo = motivo; o.link = link || ''; o.chave = o.linha + ':' + col;
+  o.col = col; o.letra = ACP_COL.letras[col] || col; o.atual = Acp_txt(atual); o.novo = novo; o.motivo = motivo; o.link = link || ''; o.chave = o.linha + ':' + col;
   return o;
 }
 
@@ -284,9 +298,9 @@ function Acp_planejarCAP(itens, linhasPorNum, urlBase, hojeISO) {
         avisos.push({ codigo: 'CAP_OUTRO', ticket: it.cap, mensagem: it.operadora + ' ' + Acp_mesCurto(it.periodo) + ' (' + l.par + '): a linha já tem "' + l.ac + '"; o ' + it.cap + ' não foi gravado nela.' });
         return;
       }
-      if (Acp_vazio(l.ac)) mud.push(Acp_mud(base, 'AC', l.ac, it.cap, 'chamado de pagamento', it.capLink || (urlBase ? urlBase + it.cap : '')));
-      if (progISO && Acp_iso(l.ad) !== progISO) mud.push(Acp_mud(base, 'AD', l.ad, it.programado, Acp_vazio(l.ad) ? 'programado para pagamento' : 'reprogramado'));
-      if (progISO && progISO <= hojeISO && Controle_norm(l.ab) !== 'FINALIZADO') mud.push(Acp_mud(base, 'AB', l.ab, 'FINALIZADO', 'data programada chegou'));
+      if (Acp_vazio(l.ac)) mud.push(Acp_mud(base, 'CAP', l.ac, it.cap, 'chamado de pagamento', it.capLink || (urlBase ? urlBase + it.cap : '')));
+      if (progISO && Acp_iso(l.ad) !== progISO) mud.push(Acp_mud(base, 'PAG_DATA', l.ad, it.programado, Acp_vazio(l.ad) ? 'programado para pagamento' : 'reprogramado'));
+      if (progISO && progISO <= hojeISO && Controle_norm(l.ab) !== 'FINALIZADO') mud.push(Acp_mud(base, 'PAG_ST', l.ab, 'FINALIZADO', 'data programada chegou'));
     });
   });
   return { mudancas: mud, avisos: avisos };
@@ -294,15 +308,27 @@ function Acp_planejarCAP(itens, linhasPorNum, urlBase, hojeISO) {
 
 // ---- Leitura (planilhas) -----------------------------------------------------------------------------------------
 
-/** Controle A:AE + links das colunas W e AC. */
+/** Confere a linha 2 do Controle contra ACP_CAB_ESPERADO. Devolve '' ou a mensagem de erro (layout mudou: nada é lido/gravado). */
+function Acp_conferirCabecalho(cab) {
+  var ruins = [];
+  Object.keys(ACP_CAB_ESPERADO).forEach(function (k) {
+    var i = ACP_COL.porCampo[k], t = Controle_norm(cab[i]);
+    if (t.replace(/º|°/g, '°') !== ACP_CAB_ESPERADO[k]) ruins.push(ACP_COL.letras[k] + ' (esperado "' + ACP_CAB_ESPERADO[k] + '", está "' + (cab[i] || '') + '")');
+  });
+  return ruins.length ? 'As colunas do Controle não estão onde o sistema espera: ' + ruins.join('; ') + '. Ajuste CTRL_COLS_ACOMP nas Propriedades ou o cabeçalho da linha 2.' : '';
+}
+/** Controle A até a última coluna do acompanhamento + links do FAT e do CAP. */
 function Acp_lerControle() {
   var aba = Persist_controle().getSheetByName(Config_obter('ABA_CONTROLE'));
   if (!aba) throw new Error("Aba '" + Config_obter('ABA_CONTROLE') + "' não existe na planilha de Controle.");
-  var n = Math.max(aba.getLastRow() - CTRL_PRIM + 1, 1), ncol = Math.min(ACP_NCOL, aba.getMaxColumns());
+  ACP_COL = Acp_cols();
+  var n = Math.max(aba.getLastRow() - CTRL_PRIM + 1, 1), ncol = Math.min(ACP_COL.n, aba.getMaxColumns());
+  var cab = aba.getRange(CTRL_PRIM - 1, 1, 1, ncol).getValues()[0], erro = Acp_conferirCabecalho(cab);
+  if (erro) throw new Error(erro);
   var v = aba.getRange(CTRL_PRIM, 1, n, ncol).getValues();
-  if (ncol < ACP_NCOL) v = v.map(function (r) { while (r.length < ACP_NCOL) r.push(''); return r; });
+  if (ncol < ACP_COL.n) v = v.map(function (r) { while (r.length < ACP_COL.n) r.push(''); return r; });
   var links = {};
-  [['W', ACP_COL.W], ['AC', ACP_COL.AC]].forEach(function (c) {
+  [['W', ACP_COL.W], ['AC', ACP_COL.AC]].forEach(function (c) {   // links do FAT e do CAP
     if (c[1] >= ncol) return;
     aba.getRange(CTRL_PRIM, c[1] + 1, n, 1).getRichTextValues().forEach(function (r, i) {
       var u = r[0] && r[0].getLinkUrl ? r[0].getLinkUrl() : null;
@@ -473,30 +499,31 @@ function api_acompBuscar() {
 
 /**
  * Grava no Controle as mudanças escolhidas na prévia. Confere de novo cada célula: se mudou desde a prévia, pula.
- * mudancas = [{ linha, col: 'W'|'X'|'AC'|'AD'|'AB', atual, novo, link }].
+ * mudancas = [{ linha, col: 'FAT'|'FAT_ST'|'CAP'|'PAG_DATA'|'PAG_ST', atual, novo, link }].
  */
 function api_acompGravar(mudancas) {
   var lock = LockService.getScriptLock(), temLock = false;
   try {
     var email = Api_exigirAutorizado();
-    var cols = { W: ACP_COL.W, X: ACP_COL.X, AB: ACP_COL.AB, AC: ACP_COL.AC, AD: ACP_COL.AD };
+    var ctrl = Acp_lerControle();      // confere o cabeçalho e atualiza ACP_COL antes de qualquer gravação
+    var cols = { FAT: ACP_COL.W, FAT_ST: ACP_COL.X, PAG_ST: ACP_COL.AB, CAP: ACP_COL.AC, PAG_DATA: ACP_COL.AD };
     var lista = (mudancas || []).filter(function (m) { return cols.hasOwnProperty(m.col) && Number(m.linha) >= CTRL_PRIM; });
     if (!lista.length) return { ok: false, erro: 'Nada escolhido para gravar.' };
     if (!lock.tryLock(30000)) return { ok: false, erro: 'Outra gravação está em andamento. Tente de novo em instantes.' };
     temLock = true;
-    var ctrl = Acp_lerControle(), aba = ctrl.aba, gravadas = [], puladas = [];
+    ctrl = Acp_lerControle(); var aba = ctrl.aba, gravadas = [], puladas = [];
     lista.forEach(function (m) {
       var r = ctrl.v[Number(m.linha) - CTRL_PRIM]; if (!r) { puladas.push(m.linha + ':' + m.col + ' (linha não existe)'); return; }
       var cel = r[cols[m.col]], atual = cel instanceof Date ? Utilities.formatDate(cel, 'America/Sao_Paulo', 'dd/MM/yyyy') : Acp_txt(cel);
       if (atual !== Acp_txt(m.atual)) { puladas.push(m.linha + ':' + m.col + ' (mudou desde a prévia)'); return; }
       var rg = aba.getRange(Number(m.linha), cols[m.col] + 1);
-      if ((m.col === 'W' || m.col === 'AC') && m.link) rg.setRichTextValue(SpreadsheetApp.newRichTextValue().setText(String(m.novo)).setLinkUrl(String(m.link)).build());
-      else if (m.col === 'AD') { var iso = Acp_iso(m.novo).split('-').map(Number); rg.setValue(new Date(iso[0], iso[1] - 1, iso[2])); }
+      if ((m.col === 'FAT' || m.col === 'CAP') && m.link) rg.setRichTextValue(SpreadsheetApp.newRichTextValue().setText(String(m.novo)).setLinkUrl(String(m.link)).build());
+      else if (m.col === 'PAG_DATA') { var iso = Acp_iso(m.novo).split('-').map(Number); rg.setValue(new Date(iso[0], iso[1] - 1, iso[2])); }
       else rg.setValue(String(m.novo));
       gravadas.push(m);
     });
     SpreadsheetApp.flush();
-    var det = gravadas.map(function (m) { return m.linha + ':' + m.col + '=' + m.novo; }).join('; ');
+    var det = gravadas.map(function (m) { return (ACP_COL.letras[m.col] || m.col) + m.linha + '=' + m.novo; }).join('; ');
     Log_registrar('ACOMP_GRAVAR', '', [], [], puladas.length ? 'PARCIAL' : 'GRAVADO', gravadas.length + ' célula(s) do Controle por ' + email + (det ? ': ' + det : '') + (puladas.length ? ' | puladas: ' + puladas.join('; ') : ''));
     var ctrl2 = Acp_lerControle();
     return { ok: true, gravadas: gravadas.length, puladas: puladas, itens: Acp_montar(ctrl2, Pag_lerSolicitacoes(), Acp_lerChamados()) };
