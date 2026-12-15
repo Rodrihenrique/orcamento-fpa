@@ -138,13 +138,18 @@ function Pag_tabelaHtml(linhas, valor) {
 /** Corpo do e-mail (HTML) a partir dos textos editados na tela e dos dados recalculados no servidor. */
 function Pag_corpoHtml(d) {
   var b = d.banco || {};
-  var banco = '<p style="margin:0 0 12px"><b style="background:#D9D9D9">Dado Bancário:</b><br>' +
-    '<b>Banco:</b> ' + Pag_esc(b.banco) + '<br><b>Ag.:</b> ' + Pag_esc(b.agencia) + '<br><b>Conta corrente:</b> ' + Pag_esc(b.conta) + '<br><b>CNPJ:</b> ' + Pag_esc(b.cnpj) + '</p>';
+  var lin = function (r, v) { return '<tr><td style="padding:1px 14px 1px 0;color:#666">' + r + '</td><td style="padding:1px 0"><b>' + Pag_esc(v) + '</b></td></tr>'; };
+  var banco = '<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:0 0 12px;background:#FAFAF9;border-left:3px solid #D9D9D9;font-family:Arial,sans-serif;font-size:13px"><tr><td style="padding:10px 14px">' +
+    '<table cellspacing="0" cellpadding="0" style="border-collapse:collapse"><tr><td colspan="2" style="padding:0 0 2px"><b>Dado Bancário</b></td></tr>' +
+    lin('Banco', b.banco) + lin('Ag.', b.agencia) + lin('Conta corrente', b.conta) + lin('CNPJ', b.cnpj) + '</table></td></tr></table>';
   return '<div style="font-family:Arial,sans-serif;font-size:13px;color:#222">' +
     Pag_par(d.textos.abertura) +
-    '<ul style="margin:0 0 12px"><li><b>Valor do depósito: ' + Pag_brl(Math.abs(d.valor)) + '</b></li><li><b>Data de vencimento:</b> ' + Pag_esc(d.vencBR) + '</li></ul>' +
+    // quadro de resumo (esboço v33, 15/12/2026) em tabela, que é o que os clientes de e-mail respeitam
+    '<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:0 0 14px;background:#FAFAF9;border:1px solid #E4E4E2;font-family:Arial,sans-serif"><tr>' +
+    '<td style="padding:10px 24px 10px 14px;font-size:12px;color:#666">Valor do depósito<br><b style="font-size:15px;color:#111">' + Pag_brl(Math.abs(d.valor)) + '</b></td>' +
+    '<td style="padding:10px 14px 10px 0;font-size:12px;color:#666">Data de vencimento<br><b style="font-size:15px;color:#111">' + Pag_esc(d.vencBR) + '</b></td></tr></table>' +
     Pag_tabelaHtml(d.linhas, d.valor) + '<div style="height:10px"></div>' +
-    Pag_par(d.textos.aposTabela) + (d.comObs ? Pag_par(d.textos.obs) : '') + banco + Pag_par(d.textos.fecho) + '</div>';   // assinatura = a do Gmail de quem envia (Rodrigo, 14/12)
+    Pag_par(d.textos.aposTabela) + (d.comObs ? '<div style="background:#FFF8E1;border-left:3px solid #F1C232;padding:8px 12px;margin:0 0 12px">' + Pag_par(d.textos.obs) + '</div>' : '') + banco + Pag_par(d.textos.fecho) + '</div>';   // assinatura = a do Gmail de quem envia (Rodrigo, 14/12)
 }
 
 /** Versão em texto simples (clientes de e-mail sem HTML). */

@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.19.4)
+# Sistema de execução DETRAF (v0.20.0)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,11 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.20.0 — Modal de e-mail novo (esboço v33), casca genérica .mail-*
+- Duas colunas: à esquerda as etapas numeradas (Destinatários, Pagamento, Dados bancários, Anexos) com ✓ quando completas; à direita a prévia do e-mail como sai (De/Para, assunto editável, textos editáveis no próprio corpo). Destinatários recolhidos ("+N"), anexos por arrastar ou escolher, valor em destaque no cabeçalho, checks no rodapé.
+- Casca reutilizável no Index.html: `mailAbrir`, `mailFechar`, `mailRedesenhar`, `mailMsg`, `mailChecks`, `mailSecao`, `mailCampo`, `mailInput`, `mailSwitch`, `mailDestinatarios`, `mailLerLista`, `mailTexto`, `mailAnexos`, `mailPrevia`, `mailParaTexto` (DOM `#mailModal`). O Solicitar pagamento usa essa casca; o envio de contestação vai usar a mesma.
+- Corpo do e-mail: valor e vencimento num quadro de resumo; dados bancários e observação em blocos.
 
 ## v0.19.4 — botões de Solicitar pagamento não abriam
 - Depois do 1º envio, o Sheets converteu o vencimento ("07/12/2026") da aba `Pagamentos` em data; resposta com Date chega como null pelo google.script.run, o cadastro não carregava e o clique não fazia nada. Agora toda data da aba volta como texto, o vencimento é gravado como texto e, se o cadastro não carregar, o clique tenta de novo e mostra o erro no topo da página.

@@ -427,41 +427,95 @@
   .btn-pag { background: #fff; color: var(--laranja); border: 1px solid #FFC2AF; }
   .btn-pag:hover { background: var(--laranja-bg); }
   .btn-pag[disabled] { color: #B5B5B5; border-color: var(--borda); background: #fff; cursor: not-allowed; }
-  .pg-modal { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 41; background: #fff; border-radius: 14px; width: min(1240px, 96vw); max-height: 94vh;
-    display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.25); border-top: 4px solid var(--laranja); }
-  .pg-modal .cab { padding: 16px 22px 10px; display: flex; gap: 6px; align-items: flex-start; }
-  .pg-modal.cheia { left: 12px; top: 12px; right: 12px; bottom: 12px; transform: none; width: auto; max-height: none; }
-  .pg-exp { width: 34px; height: 34px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--texto); cursor: pointer; display: grid; place-items: center; }
-  .pg-exp:hover { background: var(--fundo); border-color: var(--borda); }
-  .pg-exp svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .pg-modal .cab h2 { margin: 0; font-size: 18px; color: var(--titulo); } .pg-modal .cab p { margin: 3px 0 0; color: var(--suave); font-size: 13px; }
-  .pg-modal .corpo { padding: 6px 22px 14px; overflow: auto; display: grid; gap: 12px; }
-  .pg-modal .pe { padding: 12px 22px 16px; display: flex; gap: 10px; align-items: center; border-top: 1px solid var(--borda); }
-  .pg-modal .pe .msg { flex: 1; font-size: 12.5px; color: var(--suave); } .pg-modal .pe .msg.erro { color: var(--rosa); }
-  .pg-cab { display: grid; grid-template-columns: 80px 1fr; gap: 8px 10px; align-items: start; font-size: 13px; }
-  .pg-cab > span { color: var(--suave); font-weight: 700; padding-top: 8px; }
-  .pg-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border: 1px solid #D4D4D2; border-radius: 8px; padding: 5px 8px; min-height: 36px; }
-  .pg-chip { background: var(--azul-bg); color: var(--marinho); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 12.5px; display: inline-flex; gap: 2px; align-items: center; }
-  .pg-chip button { border: 0; background: none; cursor: pointer; color: var(--marinho); padding: 0 4px; font-size: 12px; }
-  .pg-chips input { border: 0; outline: 0; flex: 1; min-width: 220px; padding: 3px; font: inherit; font-size: 13px; }
-  .pg-ac { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 12px; color: var(--suave); flex-wrap: wrap; }
-  .pg-ac button { border: 0; background: none; color: var(--azul); cursor: pointer; font: inherit; font-weight: 600; padding: 2px 4px; }
-  .pg-modal input[type=text], .pg-modal input[type=date], .pg-modal textarea { font: inherit; font-size: 13px; color: var(--titulo); border: 1px solid #D4D4D2; border-radius: 8px; padding: 7px 10px; width: 100%; }
-  .pg-modal textarea { resize: vertical; line-height: 1.5; font-family: Arial, sans-serif; }
-  .pg-modal label.campo { display: grid; gap: 4px; font-size: 11.5px; font-weight: 700; color: var(--suave); text-transform: uppercase; letter-spacing: .04em; }
-  .pg-linha { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
-  .pg-email { border: 1px solid var(--borda); border-radius: 10px; padding: 14px 16px; display: grid; gap: 10px; font-family: Arial, sans-serif; font-size: 12.5px; color: #222; }
-  .pg-email ul { margin: 0; }
-  .pg-tab-wrap { overflow-x: auto; }
-  .pg-tab { border-collapse: collapse; font-size: 11.5px; white-space: nowrap; text-align: center; }
-  .pg-tab th, .pg-tab td { padding: 4px 9px; } .pg-tab td { border-bottom: 1px solid #d9d9d9; } .pg-tab td.r { text-align: right; }
-  .pg-banco { display: grid; grid-template-columns: 2fr 1fr 1fr 1.6fr; gap: 8px; max-width: 780px; }
-  .pg-tag { font-family: Figtree, sans-serif; font-size: 10.5px; font-weight: 700; color: var(--azul); background: var(--azul-bg); border-radius: 5px; padding: 0 6px; margin-left: 6px; }
-  .pg-alerta { background: var(--aviso-bg); border: 1px solid #F6D2B0; border-radius: 10px; padding: 9px 12px; font-size: 13px; color: var(--marrom); }
-  .pg-alerta.azul { background: var(--azul-bg); border-color: #C9D3F6; color: var(--marinho); }
-  .pg-anexos { border: 1.5px dashed #D4D4D2; border-radius: 10px; padding: 10px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: #FCFCFB; }
-  .pg-anx { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--borda); border-radius: 8px; padding: 4px 8px; font-size: 12.5px; background: #fff; }
-  .pg-anx button { border: 0; background: none; cursor: pointer; color: var(--suave); }
+  /* ---------- modal de e-mail genérico (.mail-*, v0.20.0, esboço v33): Solicitar pagamento e Envio de contestação ---------- */
+  .mail-modal { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 41; background: #fff; border-radius: 16px; width: min(1320px, 96vw); height: min(860px, 94vh);
+    display: flex; flex-direction: column; box-shadow: 0 24px 70px rgba(0,0,0,.25); overflow: hidden; }
+  .mail-modal.cheia { left: 12px; top: 12px; right: 12px; bottom: 12px; transform: none; width: auto; height: auto; }
+  .mail-cab { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--borda); }
+  .mail-ico { width: 38px; height: 38px; border-radius: 10px; background: var(--laranja-bg); color: var(--laranja); display: grid; place-items: center; flex: none; }
+  .mail-ico svg, .mail-ib svg, .mail-pe .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .mail-tit { flex: 1; min-width: 0; }
+  .mail-tit h2 { margin: 0; font-size: 17px; color: var(--titulo); font-weight: 800; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .mail-tit p { margin: 1px 0 0; font-size: 12.5px; color: var(--suave); }
+  .mail-op { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--titulo); background: var(--fundo); border-radius: 999px; padding: 2px 10px 2px 8px; }
+  .mail-op i { width: 8px; height: 8px; border-radius: 50%; background: var(--opc, #999); }
+  .mail-valor { text-align: right; padding-right: 6px; }
+  .mail-valor small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--suave); font-weight: 700; }
+  .mail-valor b { font-size: 20px; color: var(--titulo); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mail-ib { width: 34px; height: 34px; border-radius: 8px; border: 0; background: transparent; color: var(--texto); cursor: pointer; display: grid; place-items: center; flex: none; }
+  .mail-ib:hover { background: var(--fundo); }
+  .mail-corpo { flex: 1; display: grid; grid-template-columns: 380px 1fr; min-height: 0; }
+  .mail-lado { border-right: 1px solid var(--borda); overflow-y: auto; background: #FBFBFA; }
+  .mail-sec { padding: 16px 20px; border-bottom: 1px solid var(--borda); }
+  .mail-sec-t { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--titulo); margin-bottom: 10px; }
+  .mail-sec-t .n { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; background: var(--cinza); color: var(--texto); flex: none; }
+  .mail-sec-t .n.ok { background: var(--ok); color: #fff; }
+  .mail-sec-t .dir { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; color: var(--suave); }
+  .mail-link { border: 0; background: none; color: var(--azul); cursor: pointer; padding: 0; font: inherit; font-weight: 600; font-size: 12.5px; text-transform: none; letter-spacing: 0; }
+  .mail-campo { display: grid; gap: 4px; margin-bottom: 10px; min-width: 0; }
+  .mail-campo > span { font-size: 12px; font-weight: 600; color: var(--texto); }
+  .mail-campo input { border: 1px solid #D4D4D2; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 13.5px; color: var(--titulo); background: #fff; width: 100%; }
+  .mail-campo input:focus { outline: none; border-color: var(--laranja); box-shadow: 0 0 0 3px rgba(255,80,34,.12); }
+  .mail-campo input[readonly] { background: var(--fundo); font-weight: 700; }
+  .mail-duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mail-dest { border: 1px solid #D4D4D2; border-radius: 10px; background: #fff; padding: 8px; }
+  .mail-dest-l { display: flex; flex-wrap: wrap; gap: 5px; }
+  .mail-chip { display: inline-flex; align-items: center; gap: 2px; background: var(--fundo); border: 1px solid var(--borda); color: var(--titulo); border-radius: 999px; padding: 1px 4px 1px 9px; font-size: 12px; max-width: 100%; }
+  .mail-chip button { border: 0; background: none; color: var(--suave); cursor: pointer; padding: 0 3px; font-size: 11px; }
+  .mail-chip.mais { background: #fff; color: var(--azul); font-weight: 700; cursor: pointer; padding-right: 9px; border-style: dashed; }
+  .mail-dest input { border: 0; outline: 0; width: 100%; padding: 6px 2px 2px; font: inherit; font-size: 13px; }
+  .mail-dest-r { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--suave); margin: 6px 2px 0; }
+  .mail-rot { font-size: 12px; font-weight: 600; margin: 10px 0 4px; display: block; color: var(--texto); }
+  .mail-switch { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 13px; color: var(--titulo); }
+  .mail-switch input { appearance: none; -webkit-appearance: none; width: 34px; height: 20px; border-radius: 999px; background: #D4D4D2; position: relative; flex: none; cursor: pointer; margin: 1px 0 0; transition: background .15s; }
+  .mail-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .mail-switch input:checked { background: var(--laranja); } .mail-switch input:checked::after { left: 16px; }
+  .mail-switch small { display: block; color: var(--suave); font-size: 12px; }
+  .mail-selo { font-size: 11.5px; color: var(--ok); background: var(--ok-bg); border-radius: 6px; padding: 2px 8px; display: inline-block; margin-bottom: 10px; font-weight: 600; }
+  .mail-selo.vazio { color: var(--laranja-esc); background: var(--aviso-bg); }
+  .mail-drop { border: 1.5px dashed #CFCFCB; border-radius: 10px; padding: 14px; text-align: center; color: var(--suave); font-size: 12.5px; cursor: pointer; background: #fff; width: 100%; font: inherit; }
+  .mail-drop:hover, .mail-drop.sobre { border-color: var(--laranja); color: var(--laranja); }
+  .mail-drop b { color: var(--titulo); }
+  .mail-arq { display: flex; align-items: center; gap: 10px; border: 1px solid var(--borda); border-radius: 9px; padding: 7px 10px; background: #fff; margin-top: 8px; font-size: 12.5px; }
+  .mail-arq .tipo { width: 32px; height: 30px; border-radius: 7px; display: grid; place-items: center; font-size: 9.5px; font-weight: 800; color: #fff; flex: none; background: #7A7A7A; }
+  .mail-arq .nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--titulo); font-weight: 600; }
+  .mail-arq small { color: var(--suave); font-weight: 400; }
+  .mail-arq button { border: 0; background: none; color: var(--suave); cursor: pointer; }
+  .mail-previa { background: var(--fundo); overflow-y: auto; padding: 18px 22px; min-width: 0; }
+  .mail-previa-t { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 12px; color: var(--suave); }
+  .mail-previa-t b { color: var(--titulo); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  .mail-previa-t .dica { margin-left: auto; }
+  .mail-email { background: #fff; border: 1px solid var(--borda); border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.04); max-width: 1120px; margin: 0 auto; }
+  .mail-email-cab { padding: 14px 22px; border-bottom: 1px solid var(--borda); display: grid; grid-template-columns: 54px 1fr; gap: 6px 10px; font-size: 13px; }
+  .mail-email-cab > span { color: var(--suave); }
+  .mail-email-cab .para { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--titulo); }
+  .mail-email-cab .assunto { grid-column: 1 / -1; padding-top: 4px; }
+  .mail-email-cab .assunto input { width: 100%; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; margin-left: -6px; font: inherit; font-size: 16px; font-weight: 700; color: var(--titulo); }
+  .mail-email-cab .assunto input:hover { border-color: var(--borda); } .mail-email-cab .assunto input:focus { outline: none; border-color: var(--laranja); }
+  .mail-email-corpo { padding: 18px 22px 22px; font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #222; line-height: 1.55; display: grid; gap: 12px; }
+  .mail-ed { display: block; width: 100%; border: 0; border-radius: 6px; padding: 4px 6px; margin: -4px -6px; width: calc(100% + 12px); font: inherit; color: inherit; line-height: inherit; resize: none; overflow: hidden; outline: 1px dashed transparent; background: transparent; }
+  .mail-ed:hover { outline-color: #CFCFCB; background: #FCFCFB; }
+  .mail-ed:focus { outline: 2px solid var(--laranja); background: #fff; }
+  .mail-ed.obs { background: #FFF8E1; border-left: 3px solid #F1C232; border-radius: 0 6px 6px 0; padding: 8px 12px; margin: 0; width: 100%; }
+  .mail-resumo { display: flex; gap: 24px; padding: 10px 14px; background: #FAFAF9; border: 1px solid var(--borda); border-radius: 8px; width: fit-content; }
+  .mail-resumo div { font-size: 12px; color: #666; } .mail-resumo b { display: block; font-size: 15px; color: #111; }
+  .mail-ficha { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; font-size: 13px; padding: 10px 14px; border-left: 3px solid #D9D9D9; background: #FAFAF9; width: fit-content; }
+  .mail-ficha span { color: #666; } .mail-ficha .t { grid-column: 1 / -1; font-weight: 700; color: #111; margin-bottom: 2px; }
+  .mail-ficha .falta { grid-column: 1 / -1; color: #B07A2A; }
+  .mail-tab-wrap { overflow-x: auto; }
+  .mail-tab { border-collapse: collapse; font-size: 11.5px; white-space: nowrap; text-align: center; }
+  .mail-tab th, .mail-tab td { padding: 5px 9px; } .mail-tab td { border-bottom: 1px solid #E3E3E3; } .mail-tab td.r { text-align: right; }
+  .mail-aviso { display: block; font-family: Figtree, sans-serif; font-size: 12.5px; padding: 9px 12px; border-radius: 9px; background: var(--aviso-bg); color: var(--marrom); }
+  .mail-aviso.azul { background: var(--azul-bg); color: var(--marinho); }
+  .mail-assin { color: #888; font-size: 12px; font-style: italic; font-family: Figtree, sans-serif; }
+  .mail-pe { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-top: 1px solid var(--borda); background: #fff; }
+  .mail-checks { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; }
+  .mail-ck { display: inline-flex; align-items: center; gap: 6px; color: var(--suave); }
+  .mail-ck i { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #CFCFCB; display: grid; place-items: center; font-style: normal; font-size: 10px; }
+  .mail-ck.ok { color: var(--ok); } .mail-ck.ok i { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .mail-ck.opc i { border-style: dashed; }
+  .mail-msg { flex: 1; font-size: 12.5px; color: var(--suave); text-align: right; } .mail-msg.erro { color: var(--rosa); }
+  @media (max-width: 900px) { .mail-corpo { grid-template-columns: 1fr; } .mail-lado { border-right: 0; border-bottom: 1px solid var(--borda); } }
   .auto-tab tr.det-l td { background: #FAFAF9; font-size: 12.5px; padding: 10px 20px 14px 60px; white-space: normal; }
   .auto-tab .det-l dl { display: grid; grid-template-columns: 130px 1fr; gap: 4px 14px; margin: 0; }
   .auto-tab .det-l dt { color: var(--suave); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
@@ -1043,11 +1097,25 @@
   </div>
   <div class="pe"><span class="msg" id="crModalMsg"></span><button class="btn btn-sec" id="crCancelar" type="button">Cancelar</button><button class="btn btn-perigo" id="crConfirmar" type="button">Reprovar e criar rascunho</button></div>
 </div>
-<div class="veu" id="pgVeu" hidden></div>
-<div class="pg-modal" id="pgModal" role="dialog" aria-modal="true" aria-labelledby="pgTit" hidden>
-  <div class="cab"><div style="flex:1"><h2 id="pgTit">Solicitar pagamento</h2><p id="pgSub">Revise e envie. O e-mail sai da sua conta e fica registrado no log.</p></div><button type="button" class="pg-exp" id="pgExpandir" title="Expandir" aria-label="Expandir" aria-pressed="false"><svg viewBox="0 0 24 24"><path id="pgExpIco" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><button type="button" class="btn btn-fant btn-sm" id="pgFechar">Fechar</button></div>
-  <div class="corpo" id="pgCorpo"></div>
-  <div class="pe"><span class="msg" id="pgMsg" role="status"></span><button type="button" class="btn btn-sec" id="pgCancelar">Cancelar</button><button type="button" class="btn btn-pri" id="pgEnviar">Enviar e-mail</button></div>
+<div class="veu" id="mailVeu" hidden></div>
+<div class="mail-modal" id="mailModal" role="dialog" aria-modal="true" aria-labelledby="mailTit" hidden>
+  <div class="mail-cab">
+    <div class="mail-ico"><svg viewBox="0 0 24 24"><path d="M3 6l9 7 9-7M3 6v12h18V6z"/></svg></div>
+    <div class="mail-tit"><h2><span id="mailTit"></span><span class="mail-op" id="mailOp" hidden><i></i><span></span></span></h2><p id="mailSub"></p></div>
+    <div class="mail-valor" id="mailValorBox"><small id="mailValorRot"></small><b id="mailValor"></b></div>
+    <button type="button" class="mail-ib" id="mailExpandir" title="Expandir" aria-label="Expandir" aria-pressed="false"><svg viewBox="0 0 24 24"><path id="mailExpIco" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+    <button type="button" class="mail-ib" id="mailFechar" title="Fechar" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div class="mail-corpo">
+    <aside class="mail-lado" id="mailLado"></aside>
+    <section class="mail-previa"><div class="mail-previa-t"><b>Prévia do e-mail</b><span>como o destinatário vai ver</span><span class="dica">Passe o mouse no texto para editar</span></div><div class="mail-email" id="mailEmail"></div></section>
+  </div>
+  <div class="mail-pe">
+    <div class="mail-checks" id="mailChecks"></div>
+    <span class="mail-msg" id="mailMsg" role="status"></span>
+    <button type="button" class="btn btn-sec" id="mailCancelar">Cancelar</button>
+    <button type="button" class="btn btn-pri" id="mailEnviar"><svg viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg><span id="mailEnviarTxt">Enviar e-mail</span></button>
+  </div>
 </div>
 <aside class="gaveta" id="gaveta" hidden aria-label="Detalhe do lançamento"></aside>
 <div id="tip" hidden></div>
@@ -2593,21 +2661,157 @@
   var r2 = function (x) { return Math.round(x * 100) / 100; };
   var brlS = function (v) { return (v < -0.004 ? '-' : '') + 'R$ ' + fmt2(Math.abs(v)); };
   var dataISOparaBR = function (iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : 'dd/mm/aaaa'; };
-  function pagEmailOk(e) { return /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(String(e || '')); }
-  /** Mesma leitura do servidor (Pag_lerDestinatarios): "Nome <email>," por linha, vírgula ou ponto e vírgula. */
-  function pagLerLista(texto) {
+
+  // ======================= Modal de e-mail genérico (.mail-*, v0.20.0, esboço v33) =======================
+  // Casca única para os e-mails do sistema (Solicitar pagamento; Envio de contestação reaproveita). Esquerda = etapas que o
+  // usuário preenche; direita = prévia do e-mail como vai sair; rodapé = checks do que falta + Enviar.
+  //   mailAbrir({ titulo, sub, operadora, valorRot, valor, enviarTxt, desenhar: fn, enviar: fn, fechar: fn })
+  //   mailFechar() · mailMsg(texto, erro) · mailChecks([{ rot, ok, opcional }]) → true se pode enviar
+  //   mailSecao(num, titulo, ok, dirEl) → { sec, corpo } · mailCampo(rotulo, inputEl) · mailSwitch(rotulo, sub, marcado, onChange)
+  //   mailDestinatarios({ lista, rotulo, padrao, recolher, onMudou, onSalvarPadrao }) · mailTexto(obj, chave, cls)
+  //   mailAnexos(estado {anexos, lendo}, limiteMb, onMudou) · mailPrevia({ para, assunto, onAssunto }, filhos) · mailLerLista(texto)
+  var mailCfg = null;
+  function mailAbrir(cfg) {
+    mailCfg = cfg;
+    $('mailTit').textContent = cfg.titulo || '';
+    $('mailSub').textContent = cfg.sub || '';
+    var op = $('mailOp'); op.hidden = !cfg.operadora;
+    if (cfg.operadora) { op.style.setProperty('--opc', corOp(cfg.operadora)); op.lastChild.textContent = cfg.operadora; }
+    $('mailValorBox').hidden = cfg.valor === undefined || cfg.valor === null;
+    $('mailValorRot').textContent = cfg.valorRot || ''; $('mailValor').textContent = cfg.valor || '';
+    $('mailEnviarTxt').textContent = cfg.enviarTxt || 'Enviar e-mail';
+    mailMsg('');
+    mailRedesenhar();
+    $('mailVeu').hidden = false; $('mailModal').hidden = false;
+  }
+  function mailRedesenhar() { if (mailCfg && mailCfg.desenhar) mailCfg.desenhar($('mailLado'), $('mailEmail')); }
+  function mailFechar() {
+    var cfg = mailCfg; mailCfg = null;
+    $('mailVeu').hidden = true; $('mailModal').hidden = true;
+    if (cfg && cfg.fechar) cfg.fechar();
+  }
+  $('mailFechar').addEventListener('click', mailFechar);
+  $('mailCancelar').addEventListener('click', mailFechar);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('mailModal').hidden) mailFechar(); });
+  $('mailEnviar').addEventListener('click', function () { if (mailCfg && mailCfg.enviar) mailCfg.enviar(); });
+  $('mailExpandir').addEventListener('click', function () {   // fica como o usuário deixou até recarregar a página
+    var cheia = $('mailModal').classList.toggle('cheia'), b = $('mailExpandir');
+    b.title = cheia ? 'Restaurar tamanho' : 'Expandir'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', cheia ? 'true' : 'false');
+    $('mailExpIco').setAttribute('d', cheia ? 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7' : 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7');
+  });
+  function mailMsg(t, erro) { var m = $('mailMsg'); m.textContent = t || ''; m.classList.toggle('erro', !!erro); }
+  /** Checks do rodapé. Item obrigatório sem ok desativa o Enviar. Devolve true se pode enviar. */
+  function mailChecks(itens, ocupado) {
+    var box = $('mailChecks'); box.textContent = '';
+    itens.forEach(function (x) { box.appendChild(el('span', { class: 'mail-ck' + (x.ok ? ' ok' : '') + (x.opcional && !x.ok ? ' opc' : '') }, [el('i', { text: x.ok ? '✓' : '' }), x.rot])); });
+    var pode = !ocupado && itens.every(function (x) { return x.ok || x.opcional; });
+    $('mailEnviar').disabled = !pode;
+    return pode;
+  }
+  function mailSecao(num, titulo, ok, dir) {
+    var corpo = el('div'), t = el('div', { class: 'mail-sec-t' }, [el('span', { class: 'n' + (ok ? ' ok' : ''), text: ok ? '✓' : String(num) }), titulo]);
+    if (dir) { var d = typeof dir === 'string' ? el('span', { class: 'dir', text: dir }) : dir; if (typeof dir !== 'string') d.style.marginLeft = 'auto'; t.appendChild(d); }
+    return { sec: el('div', { class: 'mail-sec' }, [t, corpo]), corpo: corpo };
+  }
+  function mailCampo(rot, input) { return el('label', { class: 'mail-campo' }, [el('span', { text: rot }), input]); }
+  function mailInput(valor, ph, onInput, tipo) {
+    var i = el('input', { type: tipo || 'text', placeholder: ph || '' }); i.value = valor || '';
+    if (onInput) i.addEventListener(tipo === 'date' ? 'change' : 'input', function () { onInput(i.value); }); else i.readOnly = true;
+    return i;
+  }
+  function mailSwitch(rot, sub, marcado, onChange) {
+    var i = el('input', { type: 'checkbox' }); i.checked = !!marcado;
+    i.addEventListener('change', function () { onChange(i.checked); });
+    return el('label', { class: 'mail-switch' }, [i, el('span', {}, [rot].concat(sub ? [el('small', { text: sub })] : []))]);
+  }
+  function mailEmailOk(e) { return /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(String(e || '')); }
+  /** "Nome <email>," por linha, vírgula ou ponto e vírgula (mesma leitura do servidor, Pag_lerDestinatarios). */
+  function mailLerLista(texto) {
     var out = [];
     String(texto || '').replace(/\r/g, '').split(/[;\n]|,(?=(?:[^"]*"[^"]*")*[^"]*$)/).forEach(function (parte) {
       var p = parte.replace(/^\s*\d+\.\s*/, '').trim(); if (!p) return;
       var m = /^(.*?)<\s*([^<>\s]+@[^<>\s]+)\s*>\s*$/.exec(p), nome = '', email = '';
-      if (m) { nome = m[1].replace(/^[\s"']+|[\s"']+$/g, ''); email = m[2]; } else if (pagEmailOk(p)) email = p; else return;
+      if (m) { nome = m[1].replace(/^[\s"']+|[\s"']+$/g, ''); email = m[2]; } else if (mailEmailOk(p)) email = p; else return;
       email = email.toLowerCase();
-      if (pagEmailOk(email)) out.push({ nome: nome || email, email: email });
+      if (mailEmailOk(email) && !out.some(function (x) { return x.email === email; })) out.push({ nome: nome || email, email: email });
     });
     return out;
   }
-  function pagJunta(lista, novos) { novos.forEach(function (n) { if (!lista.some(function (x) { return x.email === n.email; })) lista.push(n); }); }
+  /** Campo de destinatários com chips; recolhe depois de `recolher` nomes ("+N destinatários"). */
+  function mailDestinatarios(o) {
+    var lista = o.lista, aberto = o._aberto, max = o.recolher || 0;
+    var l = el('div', { class: 'mail-dest-l' }), mostrar = (!max || aberto || lista.length <= max + 1) ? lista : lista.slice(0, max);
+    mostrar.forEach(function (x) {
+      var b = el('button', { type: 'button', 'aria-label': 'Remover ' + x.email, text: '✕' });
+      b.addEventListener('click', function () { lista.splice(lista.indexOf(x), 1); o.onMudou(); });
+      l.appendChild(el('span', { class: 'mail-chip', title: x.email }, [x.nome || x.email, b]));
+    });
+    if (mostrar.length < lista.length) {
+      var mais = el('button', { type: 'button', class: 'mail-chip mais', text: '+' + (lista.length - mostrar.length) + ' destinatários' });
+      mais.addEventListener('click', function () { o._aberto = true; o.onMudou(); });
+      l.appendChild(mais);
+    }
+    var inp = el('input', { type: 'text', placeholder: o.placeholder || 'Adicionar: digite ou cole Nome <email>', 'aria-label': 'Adicionar em ' + (o.rotulo || 'destinatários') });
+    var add = function () { var n = mailLerLista(inp.value); if (!n.length) return; n.forEach(function (x) { if (!lista.some(function (y) { return y.email === x.email; })) lista.push(x); }); o.onMudou(); };
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+    inp.addEventListener('paste', function () { setTimeout(add, 0); });
+    var box = el('div', { class: 'mail-dest' }, [l, inp]);
+    return box;
+  }
+  /** Texto editável que parece texto do e-mail (textarea sem borda que cresce sozinha). */
+  function mailTexto(obj, chave, cls) {
+    var ta = el('textarea', { class: 'mail-ed' + (cls ? ' ' + cls : ''), rows: '1', 'aria-label': 'Texto do e-mail' }); ta.value = obj[chave] || '';
+    var ajustar = function () { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+    ta.addEventListener('input', function () { obj[chave] = ta.value; ajustar(); });
+    setTimeout(ajustar, 0);
+    return ta;
+  }
+  var MAIL_COR_TIPO = { XLS: '#1F7A4D', XLSX: '#1F7A4D', CSV: '#1F7A4D', PDF: '#DA2468', ZIP: '#7A7A7A', DOC: '#2242D4', DOCX: '#2242D4' };
+  /** Anexos do computador (arrastar ou escolher). estado = { anexos:[{nome,tipo,base64,bytes}], lendo }. */
+  function mailAnexos(estado, limiteMb, onMudou) {
+    var file = el('input', { type: 'file', multiple: 'multiple', hidden: 'hidden' });
+    var drop = el('button', { type: 'button', class: 'mail-drop' }, [el('b', { text: 'Arraste arquivos aqui' }), ' ou clique para escolher']);
+    var ler = function (fs) { Array.prototype.forEach.call(fs, function (f) { mailLerArquivo(estado, f, limiteMb, onMudou); }); };
+    drop.addEventListener('click', function () { file.click(); });
+    file.addEventListener('change', function () { ler(file.files); file.value = ''; });
+    drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('sobre'); });
+    drop.addEventListener('dragleave', function () { drop.classList.remove('sobre'); });
+    drop.addEventListener('drop', function (e) { e.preventDefault(); drop.classList.remove('sobre'); if (e.dataTransfer) ler(e.dataTransfer.files); });
+    var filhos = [drop, file];
+    estado.anexos.forEach(function (a, i) {
+      var ext = (/\.([^.]+)$/.exec(a.nome) || ['', 'ARQ'])[1].toUpperCase().substring(0, 4);
+      var x = el('button', { type: 'button', 'aria-label': 'Tirar ' + a.nome, text: '✕' });
+      x.addEventListener('click', function () { estado.anexos.splice(i, 1); onMudou(); });
+      filhos.push(el('div', { class: 'mail-arq' }, [el('span', { class: 'tipo', style: 'background:' + (MAIL_COR_TIPO[ext] || '#7A7A7A'), text: ext }),
+        el('span', { class: 'nome', title: a.nome }, [a.nome, el('br'), el('small', { text: (a.bytes / 1048576 < 0.1 ? Math.max(1, Math.round(a.bytes / 1024)) + ' KB' : (a.bytes / 1048576).toFixed(1).replace('.', ',') + ' MB') })]), x]));
+    });
+    if (estado.lendo) filhos.push(el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px', text: 'Lendo ' + estado.lendo + ' arquivo(s)…' }));
+    return el('div', {}, filhos);
+  }
+  function mailLerArquivo(estado, f, limiteMb, onMudou) {
+    var lim = (limiteMb || 20) * 1048576, total = estado.anexos.reduce(function (s, a) { return s + a.bytes; }, 0);
+    if (total + f.size > lim) { mailMsg('Os anexos passariam de ' + (limiteMb || 20) + ' MB. "' + f.name + '" não entrou.', true); return; }
+    estado.lendo++; onMudou();
+    var rd = new FileReader();
+    rd.onload = function () { estado.lendo--; estado.anexos.push({ nome: f.name, tipo: f.type || 'application/octet-stream', base64: String(rd.result).split(',')[1] || '', bytes: f.size }); onMudou(); };
+    rd.onerror = function () { estado.lendo--; onMudou(); mailMsg('Não consegui ler "' + f.name + '".', true); };
+    rd.readAsDataURL(f);
+  }
+  /** Prévia: cabeçalho De/Para/Assunto + corpo. o = { para:'texto', assunto, onAssunto(valor) }. */
+  function mailPrevia(o, filhos) {
+    var ass = el('input', { type: 'text', 'aria-label': 'Assunto' }); ass.value = o.assunto || '';
+    ass.addEventListener('input', function () { o.onAssunto(ass.value); });
+    var cab = el('div', { class: 'mail-email-cab' }, [el('span', { text: 'De' }), el('div', { text: 'Você (sua conta do Gmail)' }),
+      el('span', { text: 'Para' }), el('div', { class: 'para', text: o.para || '—', title: o.paraTitulo || '' }), el('div', { class: 'assunto' }, [ass])]);
+    return [cab, el('div', { class: 'mail-email-corpo' }, filhos)];
+  }
+  function mailParaTexto(lista) {
+    if (!lista.length) return 'ninguém ainda';
+    var n = lista.map(function (x) { return x.nome || x.email; });
+    return n.length > 3 ? n.slice(0, 3).join(', ') + ' e mais ' + (n.length - 3) : n.join(', ');
+  }
 
+  // ======================= Solicitar pagamento sobre a casca .mail-* =======================
   function abrirPagamento(op, chave) {
     if (!ctDados) return;
     if (!pagDados) {   // cadastro ainda não veio (ou falhou): busca de novo e abre; erro aparece no topo, nunca em silêncio
@@ -2620,59 +2824,32 @@
     }
     var ec = ctDados.encontro, gruposOp = ec.grupos.filter(function (g) { return g.operadora === op; });
     var escolhidos = chave ? gruposOp.filter(function (g) { return g.chave === chave; }) : gruposOp.slice();   // sem chave = líquido
-    var fora = [];
-    var porIdx = {}; ec.linhas.forEach(function (l) { porIdx[l.idx] = l; });
     var idx = {}; escolhidos.forEach(function (g) { g.linhas.forEach(function (i) { idx[i] = 1; }); });
     var linhas = ec.linhas.filter(function (l) { return idx[l.idx]; });
     var banco = (pagDados.bancos || {})[op] || null, dest = pagDados.destinatarios || { para: [], cc: [] };
     var t = {}; Object.keys(pagDados.textos).forEach(function (k) { t[k] = String(pagDados.textos[k]).replace(/\{OPERADORA\}/g, op); });
-    pag = { op: op, chave: chave, chaves: escolhidos.map(function (g) { return g.chave; }), linhas: linhas, fora: fora,
-      valor: r2(escolhidos.reduce(function (s, g) { return s + g.r; }, 0)), venc: '', assuntoEditado: false,
-      para: dest.para.slice(), cc: dest.cc.slice(), textos: t, comObs: false, banco: banco ? { banco: banco.banco, agencia: banco.agencia, conta: banco.conta, cnpj: banco.cnpj } : { banco: '', agencia: '', conta: '', cnpj: '' },
-      bancoInfo: banco, anexos: [], lendo: 0, confirmarDup: false };
-    $('pgTit').textContent = 'Solicitar pagamento · ' + op + (chave ? ' · ' + linhas.map(tipoTxt).join(' + ') : (gruposOp.length > 1 ? ' · líquido de todos os grupos' : ''));
-    desenharPagamento();
-    $('pgVeu').hidden = false; $('pgModal').hidden = false;
+    pag = { op: op, chave: chave, chaves: escolhidos.map(function (g) { return g.chave; }), linhas: linhas, liquido: !chave && gruposOp.length > 1,
+      valor: r2(escolhidos.reduce(function (s, g) { return s + g.r; }, 0)), venc: '', assunto: '', assuntoEditado: false,
+      para: dest.para.slice(), cc: dest.cc.slice(), textos: t, comObs: false, salvarBanco: true,
+      banco: banco ? { banco: banco.banco, agencia: banco.agencia, conta: banco.conta, cnpj: banco.cnpj } : { banco: '', agencia: '', conta: '', cnpj: '' },
+      bancoInfo: banco, anexos: [], lendo: 0, confirmarDup: false, enviando: false, dParaUI: { recolher: 4 } };
+    pag.assunto = pagAssunto();
+    mailAbrir({ titulo: 'Solicitar pagamento', operadora: op,
+      sub: 'Encontro de contas ' + nomeMes(ctDados.periodo) + ' · ' + (pag.liquido ? 'líquido de todos os grupos' : linhas.map(tipoTxt).join(' + ')),
+      valorRot: 'Valor do depósito', valor: brlS(-pag.valor), enviarTxt: 'Enviar e-mail',
+      desenhar: desenharPagamento, enviar: enviarPagamento, fechar: function () { pag = null; } });
   }
-  function fecharPagamento() { $('pgVeu').hidden = true; $('pgModal').hidden = true; pag = null; }
-  $('pgFechar').addEventListener('click', fecharPagamento);
-  // Expandir / restaurar o modal (fica como o usuário deixou até recarregar a página)
-  $('pgExpandir').addEventListener('click', function () {
-    var cheia = $('pgModal').classList.toggle('cheia'), b = $('pgExpandir');
-    b.title = cheia ? 'Restaurar tamanho' : 'Expandir'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', cheia ? 'true' : 'false');
-    $('pgExpIco').setAttribute('d', cheia ? 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7' : 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7');
-  });
-  $('pgCancelar').addEventListener('click', fecharPagamento);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('pgModal').hidden) fecharPagamento(); });
-
+  function fecharPagamento() { if (!$('mailModal').hidden) mailFechar(); pag = null; }
   function pagAssunto() {
     var u = function (a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); };
     var tb = u(pag.linhas.map(function (l) { return l.tipoBrisa; })), tp = u(pag.linhas.map(function (l) { return l.tipoParceiro; }));
     return '[PAGAMENTO] ' + dataISOparaBR(pag.venc) + ' - DETRAF: BRISANET ' + tb.join(' - ') + ' X ' + pag.op + ' ' + tp.join(' - ') + ' - ' + nomeMes(ctDados.periodo);
   }
-  function pagChips(lista, rotulo) {
-    var box = el('div', { class: 'pg-chips' });
-    lista.forEach(function (x, i) {
-      var b = el('button', { type: 'button', 'aria-label': 'Remover ' + x.email, text: '✕' });
-      b.addEventListener('click', function () { lista.splice(i, 1); desenharPagamento(); });
-      box.appendChild(el('span', { class: 'pg-chip', title: x.email }, [x.nome || x.email, b]));
-    });
-    var inp = el('input', { type: 'text', placeholder: 'digite ou cole e-mails (Nome <email>, …) e Enter', 'aria-label': 'Adicionar em ' + rotulo });
-    var add = function () { var n = pagLerLista(inp.value); if (n.length) { pagJunta(lista, n); desenharPagamento(); } };
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } });
-    inp.addEventListener('paste', function () { setTimeout(add, 0); });
-    box.appendChild(inp);
-    return box;
-  }
-  function pagTextarea(chave, linhas) {
-    var ta = el('textarea', { rows: String(linhas || 3) }); ta.value = pag.textos[chave] || '';
-    ta.addEventListener('input', function () { pag.textos[chave] = ta.value; });
-    return ta;
-  }
+  function pagBancoOk() { return !!(String(pag.banco.banco).trim() && String(pag.banco.conta).trim() && String(pag.banco.cnpj).trim()); }
   function pagTabela() {
     var th = function (t, bg, cor, cs) { var e = el('th', { style: 'background:' + bg + ';color:' + cor + ';font-weight:700', text: t }); if (cs) e.setAttribute('colspan', cs); return e; };
     var td = function (t, st, cls) { return el('td', { style: st || '', class: cls || '', text: t }); };
-    var tab = el('table', { class: 'pg-tab' }), r1 = el('tr'), r2h = el('tr');
+    var tab = el('table', { class: 'mail-tab' }), r1 = el('tr'), r2h = el('tr');
     [['Operadora', '#0B316D', '#fff', 4], ['Informação', '#1F4E9E', '#fff', 2], ['Período', '#BDD7EE', '#000', 2], ['Detraf', '#000', '#fff', 2], ['Bill & Keep', '#7A7A7A', '#fff', 2],
      ['Contestação', '#F1C232', '#000', 4], ['Encontro de Contas', '#38761D', '#fff', 2]].forEach(function (x) { r1.appendChild(th(x[0], x[1], x[2], x[3])); });
     [['Owner', '#DDEBF7'], ['Tipo', '#DDEBF7'], ['Relacionada', '#DDEBF7'], ['Tipo', '#DDEBF7'], ['B&K', '#DDEBF7'], ['Data', '#DDEBF7'], ['Tráfego', '#DDEBF7'], ['Mês', '#DDEBF7'],
@@ -2688,109 +2865,96 @@
       if (i === 0) { var c = td(brlS(pag.valor), 'background:#F4CCCC;font-weight:700'); c.setAttribute('rowspan', String(pag.linhas.length)); tr.appendChild(c); }
       tab.appendChild(tr);
     });
-    return el('div', { class: 'pg-tab-wrap' }, [tab]);
+    return el('div', { class: 'mail-tab-wrap' }, [tab]);
   }
-  function desenharPagamento() {
-    var c = $('pgCorpo'); c.textContent = '';
-    if (!pag.chave && ctDados.encontro.grupos.filter(function (g) { return g.operadora === pag.op; }).length > 1)
-      c.appendChild(el('div', { class: 'pg-alerta', text: 'Exceção: este e-mail pede o líquido de todos os grupos da ' + pag.op + ', inclusive os a favor da brisanet. O normal é pedir cada grupo pelo botão da linha "Encontro do grupo".' }));
-    if (pag.fora.length) c.appendChild(el('div', { class: 'pg-alerta', text: 'Fora deste e-mail (saldo a favor da brisanet): ' + pag.fora.map(function (g) { return g.linhas.map(function (i) { var l = ctDados.encontro.linhas.filter(function (x) { return x.idx === i; })[0]; return l ? tipoTxt(l) : ''; }).join(' + ') + ' ' + brlS(g.r); }).join('; ') + '.' }));
-    var ped = pag.chaves.reduce(function (a, k) { return a.concat(pagPedidos(pag.op, k)); }, []);
-    if (ped.length) c.appendChild(el('div', { class: 'pg-alerta azul', text: 'Pagamento já solicitado para este grupo em ' + ped.map(function (x) { return x.data + ' por ' + x.usuario + ' (' + brl(Math.abs(x.valor)) + ')'; }).join('; ') + '. Ao enviar, o sistema pede confirmação.' }));
+  function desenharPagamento(lado, email) {
+    if (!pag) return;
+    var redesenhar = function () { mailRedesenhar(); };
+    lado.textContent = ''; email.textContent = '';
+    // 1. Destinatários
+    var restaurar = el('button', { type: 'button', class: 'mail-link', text: 'Restaurar padrão' });
+    restaurar.addEventListener('click', function () { pag.para = pagDados.destinatarios.para.slice(); pag.cc = pagDados.destinatarios.cc.slice(); redesenhar(); });
+    var s1 = mailSecao(1, 'Destinatários', pag.para.length > 0, pagDados.destinatarios.para.length ? restaurar : null);
+    pag.dParaUI.lista = pag.para; pag.dParaUI.rotulo = 'Para'; pag.dParaUI.onMudou = redesenhar;
+    s1.corpo.appendChild(mailDestinatarios(pag.dParaUI));
+    var salvar = el('button', { type: 'button', class: 'mail-link', text: 'Salvar como padrão', style: 'font-size:12px' });
+    salvar.addEventListener('click', salvarPadraoPag);
+    s1.corpo.appendChild(el('div', { class: 'mail-dest-r' }, [el('span', { text: pag.para.length + ' no Para' + (pagDados.destinatarios.para.length ? '' : ' · ainda sem lista padrão') }), salvar]));
+    s1.corpo.appendChild(el('span', { class: 'mail-rot', text: 'Cc' }));
+    s1.corpo.appendChild(mailDestinatarios({ lista: pag.cc, rotulo: 'Cc', placeholder: 'Opcional', onMudou: redesenhar }));
+    lado.appendChild(s1.sec);
+    // 2. Pagamento
+    var s2 = mailSecao(2, 'Pagamento', !!pag.venc);
+    s2.corpo.appendChild(el('div', { class: 'mail-duas' }, [
+      mailCampo('Vencimento *', mailInput(pag.venc, '', function (v) { pag.venc = v; if (!pag.assuntoEditado) pag.assunto = pagAssunto(); redesenhar(); }, 'date')),
+      mailCampo('Valor do depósito', mailInput(brlS(-pag.valor)))]));
+    s2.corpo.appendChild(mailSwitch('Incluir observação', 'Pagamento sem as nossas notas fiscais (SOVOS)', pag.comObs, function (v) { pag.comObs = v; redesenhar(); }));
+    lado.appendChild(s2.sec);
+    // 3. Dados bancários
+    var s3 = mailSecao(3, 'Dados bancários da ' + pag.op, pagBancoOk()), bi = pag.bancoInfo;
+    s3.corpo.appendChild(el('span', { class: 'mail-selo' + (bi ? '' : ' vazio'), text: bi ? 'Do cadastro · atualizado ' + bi.data : 'Cadastro vazio · preencha uma vez' }));
+    // sem redesenhar enquanto digita (perderia o foco): atualiza só a ficha da prévia, o número da etapa e os checks
+    var n3 = s3.sec.querySelector('.n');
+    var campoB = function (rot, k, ph) { return mailCampo(rot, mailInput(pag.banco[k], ph, function (v) {
+      pag.banco[k] = v; atualizarPreviaBanco(); var ok = pagBancoOk(); n3.className = 'n' + (ok ? ' ok' : ''); n3.textContent = ok ? '✓' : '3'; pagValidar(); })); };
+    s3.corpo.appendChild(campoB('Banco', 'banco', 'Nome do banco'));
+    s3.corpo.appendChild(el('div', { class: 'mail-duas' }, [campoB('Agência', 'agencia', '0000'), campoB('Conta corrente', 'conta', '00000-0')]));
+    s3.corpo.appendChild(campoB('CNPJ', 'cnpj', '00.000.000/0000-00'));
+    s3.corpo.appendChild(mailSwitch('Guardar no cadastro da ' + pag.op, 'Vale para os próximos meses', pag.salvarBanco, function (v) { pag.salvarBanco = v; }));
+    lado.appendChild(s3.sec);
+    // 4. Anexos
+    var s4 = mailSecao(4, 'Anexos', pag.anexos.length > 0, 'opcional · até ' + (pagDados.limiteMb || 20) + ' MB');
+    s4.corpo.appendChild(mailAnexos(pag, pagDados.limiteMb, redesenhar));
+    lado.appendChild(s4.sec);
 
-    var cab = el('div', { class: 'pg-cab' });
-    var acPara = el('div', { class: 'pg-ac' });
-    var bRest = el('button', { type: 'button', text: 'Restaurar padrão' + (pagDados.destinatarios.para.length ? ' (' + pagDados.destinatarios.para.length + ')' : '') });
-    bRest.addEventListener('click', function () { pag.para = pagDados.destinatarios.para.slice(); pag.cc = pagDados.destinatarios.cc.slice(); desenharPagamento(); });
-    var bSalvar = el('button', { type: 'button', text: 'Salvar estes como padrão' });
-    bSalvar.addEventListener('click', salvarPadraoPag);
-    acPara.appendChild(el('span', { text: pag.para.length + ' no Para · ' + pag.cc.length + ' no Cc ·' }));
-    if (pagDados.destinatarios.para.length) acPara.appendChild(bRest);
-    acPara.appendChild(bSalvar);
-    if (!pagDados.destinatarios.para.length) acPara.appendChild(el('span', { text: '(ainda não há lista padrão: cole a lista e salve)' }));
-    var ass = el('input', { type: 'text', 'aria-label': 'Assunto' }); ass.value = pag.assuntoEditado ? pag.assunto : pagAssunto();
-    ass.addEventListener('input', function () { pag.assuntoEditado = true; pag.assunto = ass.value; });
-    [el('span', { text: 'Para' }), el('div', {}, [pagChips(pag.para, 'Para'), acPara]), el('span', { text: 'Cc' }), pagChips(pag.cc, 'Cc'), el('span', { text: 'Assunto' }), ass]
-      .forEach(function (x) { cab.appendChild(x); });
-    c.appendChild(cab);
-
-    var venc = el('input', { type: 'date' }); venc.value = pag.venc;
-    venc.addEventListener('change', function () { pag.venc = venc.value; if (!pag.assuntoEditado) ass.value = pagAssunto(); $('pgVencTxt').textContent = dataISOparaBR(pag.venc); pagValidar(); });
-    var ckObs = el('input', { type: 'checkbox' }); ckObs.checked = pag.comObs;
-    ckObs.addEventListener('change', function () { pag.comObs = ckObs.checked; $('pgObs').hidden = !ckObs.checked; });
-    c.appendChild(el('div', { class: 'pg-linha' }, [
-      el('label', { class: 'campo' }, [el('span', { text: 'Data de vencimento *' }), venc]),
-      el('label', { class: 'campo' }, [el('span', { text: 'Valor do depósito' }), el('input', { type: 'text', readonly: 'readonly', value: brlS(-pag.valor), style: 'background:#FAFAF9;font-weight:700;width:170px' })]),
-      el('label', { style: 'display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--titulo);padding-bottom:8px' }, [ckObs, 'Incluir observação (pagamento sem as nossas notas fiscais)'])]));
-
-    var em = el('div', { class: 'pg-email' });
-    em.appendChild(pagTextarea('abertura', 4));
-    em.appendChild(el('ul', {}, [el('li', {}, [el('b', { text: 'Valor do depósito: ' + brlS(-pag.valor) })]), el('li', {}, [el('b', { text: 'Data de vencimento: ' }), el('span', { id: 'pgVencTxt', text: dataISOparaBR(pag.venc) })])]));
-    em.appendChild(pagTabela());
-    em.appendChild(pagTextarea('aposTabela', 2));
-    var obs = el('div', { id: 'pgObs' }, [pagTextarea('obs', 4)]); obs.hidden = !pag.comObs; em.appendChild(obs);
-    var bi = pag.bancoInfo;
-    em.appendChild(el('div', {}, [el('b', { style: 'background:#D9D9D9', text: 'Dado Bancário:' }), el('span', { class: 'pg-tag', text: bi ? 'do cadastro da ' + pag.op + ' · atualizado ' + bi.data + (bi.usuario ? ' por ' + bi.usuario : '') : 'cadastro da ' + pag.op + ' vazio: preencha uma vez' })]));
-    var bc = el('div', { class: 'pg-banco' });
-    [['Banco', 'banco', 'nome do banco'], ['Agência', 'agencia', '0000'], ['Conta corrente', 'conta', '00000-0'], ['CNPJ', 'cnpj', '00.000.000/0000-00']].forEach(function (x) {
-      var i = el('input', { type: 'text', placeholder: x[2] }); i.value = pag.banco[x[1]] || '';
-      i.addEventListener('input', function () { pag.banco[x[1]] = i.value; pagValidar(); });
-      bc.appendChild(el('label', { class: 'campo' }, [el('span', { text: x[0] }), i]));
-    });
-    em.appendChild(bc);
-    var ckBanco = el('input', { type: 'checkbox', id: 'pgSalvarBanco' }); ckBanco.checked = true;
-    em.appendChild(el('label', { style: 'display:inline-flex;gap:8px;align-items:center;font-family:Figtree,sans-serif;font-size:12.5px' }, [ckBanco, 'Guardar no cadastro da ' + pag.op + ' ao enviar (vale para os próximos meses)']));
-    em.appendChild(pagTextarea('fecho', 2));
-    c.appendChild(em);
-
-    var file = el('input', { type: 'file', multiple: 'multiple', hidden: 'hidden' });
-    var bAnx = el('button', { type: 'button', class: 'btn btn-sec btn-sm', text: '+ Escolher arquivos' });
-    bAnx.addEventListener('click', function () { file.click(); });
-    file.addEventListener('change', function () { Array.prototype.forEach.call(file.files, pagLerAnexo); file.value = ''; });
-    var lista = el('span', { style: 'display:flex;gap:6px;flex-wrap:wrap' });
-    pag.anexos.forEach(function (a, i) {
-      var x = el('button', { type: 'button', 'aria-label': 'Tirar ' + a.nome, text: '✕' });
-      x.addEventListener('click', function () { pag.anexos.splice(i, 1); desenharPagamento(); });
-      lista.appendChild(el('span', { class: 'pg-anx' }, ['📎 ' + a.nome + ' · ' + (a.bytes / 1048576).toFixed(1).replace('.', ',') + ' MB', x]));
-    });
-    c.appendChild(el('div', {}, [el('div', { class: 'muted', style: 'font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px', text: 'Anexos (do seu computador)' }),
-      el('div', { class: 'pg-anexos' }, [bAnx, file, lista, el('span', { class: 'muted', style: 'font-size:12px', text: pag.lendo ? 'lendo ' + pag.lendo + ' arquivo(s)…' : 'Encontro de Contas, NF da operadora… até ' + pagDados.limiteMb + ' MB no total.' })])]));
+    // Prévia
+    var corpo = [];
+    if (pag.liquido) corpo.push(el('div', { class: 'mail-aviso', text: 'Exceção: este e-mail pede o líquido de todos os grupos da ' + pag.op + ', inclusive os a favor da brisanet. O normal é pedir cada grupo pelo botão da linha "Encontro do grupo".' }));
+    var ped = pag.chaves.reduce(function (a, k) { return a.concat(pagPedidos(pag.op, k).filter(function (x) { return a.indexOf(x) === -1; })); }, []);
+    if (ped.length) corpo.push(el('div', { class: 'mail-aviso azul', text: 'Pagamento já solicitado para este grupo em ' + ped.map(function (x) { return x.data + ' por ' + x.usuario + ' (' + brl(Math.abs(x.valor)) + ')'; }).join('; ') + '. Ao enviar, o sistema pede confirmação.' }));
+    corpo.push(mailTexto(pag.textos, 'abertura'));
+    corpo.push(el('div', { class: 'mail-resumo' }, [el('div', {}, ['Valor do depósito', el('b', { text: brlS(-pag.valor) })]), el('div', {}, ['Data de vencimento', el('b', { text: dataISOparaBR(pag.venc) })])]));
+    corpo.push(pagTabela());
+    corpo.push(mailTexto(pag.textos, 'aposTabela'));
+    if (pag.comObs) corpo.push(mailTexto(pag.textos, 'obs', 'obs'));
+    corpo.push(el('div', { class: 'mail-ficha', id: 'pgFichaBanco' }));
+    corpo.push(mailTexto(pag.textos, 'fecho'));
+    corpo.push(el('div', { class: 'mail-assin', text: 'Assinatura: a do seu Gmail' }));
+    mailPrevia({ para: mailParaTexto(pag.para), paraTitulo: pag.para.map(function (x) { return x.email; }).join(', '), assunto: pag.assunto,
+      onAssunto: function (v) { pag.assunto = v; pag.assuntoEditado = true; } }, corpo).forEach(function (x) { email.appendChild(x); });
+    atualizarPreviaBanco();
     pagValidar();
   }
-  function pagLerAnexo(f) {
-    var lim = (pagDados.limiteMb || 20) * 1048576, total = pag.anexos.reduce(function (s, a) { return s + a.bytes; }, 0);
-    if (total + f.size > lim) { pagMsg('Os anexos passariam de ' + pagDados.limiteMb + ' MB. "' + f.name + '" não entrou.', true); return; }
-    pag.lendo++; var p = pag, rd = new FileReader();
-    rd.onload = function () { p.lendo--; p.anexos.push({ nome: f.name, tipo: f.type || 'application/octet-stream', base64: String(rd.result).split(',')[1] || '', bytes: f.size }); if (pag === p) desenharPagamento(); };
-    rd.onerror = function () { p.lendo--; if (pag === p) { desenharPagamento(); pagMsg('Não consegui ler "' + f.name + '".', true); } };
-    rd.readAsDataURL(f);
+  function atualizarPreviaBanco() {
+    var f = $('pgFichaBanco'); if (!f || !pag) return;
+    f.textContent = ''; f.appendChild(el('span', { class: 't', text: 'Dado Bancário' }));
+    if (!pagBancoOk()) { f.appendChild(el('span', { class: 'falta', text: 'preencha os dados bancários ao lado' })); return; }
+    [['Banco', 'banco'], ['Ag.', 'agencia'], ['Conta corrente', 'conta'], ['CNPJ', 'cnpj']].forEach(function (x) { f.appendChild(el('span', { text: x[0] })); f.appendChild(el('b', { text: pag.banco[x[1]] || '' })); });
   }
-  function pagMsg(t, erro) { var m = $('pgMsg'); m.textContent = t; m.classList.toggle('erro', !!erro); }
+  function pagMsg(t, erro) { mailMsg(t, erro); }
   function pagValidar() {
     if (!pag) return;
-    var falta = [];
-    if (!pag.venc) falta.push('data de vencimento');
-    if (!pag.para.length) falta.push('destinatário no Para');
-    if (!String(pag.banco.banco).trim() || !String(pag.banco.conta).trim() || !String(pag.banco.cnpj).trim()) falta.push('dados bancários');
-    $('pgEnviar').disabled = !!falta.length || pag.lendo > 0;
-    $('pgEnviar').textContent = pag.confirmarDup ? 'Enviar mesmo assim' : 'Enviar e-mail';
-    pagMsg(falta.length ? 'Falta: ' + falta.join(', ') + '.' : (pag.anexos.length ? pag.anexos.length + ' anexo(s). ' : 'Sem anexos (dá para enviar assim). ') + 'Pronto para enviar.', false);
+    var pode = mailChecks([{ rot: 'Destinatários', ok: pag.para.length > 0 }, { rot: 'Vencimento', ok: !!pag.venc }, { rot: 'Dados bancários', ok: pagBancoOk() },
+      { rot: 'Anexos (' + pag.anexos.length + ')', ok: pag.anexos.length > 0, opcional: true }], pag.lendo > 0 || pag.enviando);
+    $('mailEnviarTxt').textContent = pag.confirmarDup ? 'Enviar mesmo assim' : 'Enviar e-mail';
+    if (!pag.enviando && !pag.confirmarDup) mailMsg(pode ? (pag.anexos.length ? '' : 'Sem anexos: dá para enviar assim.') : '');
   }
   function salvarPadraoPag() {
     if (!pag.para.length) { pagMsg('Coloque pelo menos um destinatário no Para.', true); return; }
     pagMsg('Salvando lista padrão…');
     google.script.run
-      .withSuccessHandler(function (r) { if (!r.ok) { pagMsg(r.erro, true); return; } pagDados.destinatarios = r.destinatarios; desenharPagamento(); pagMsg('Lista padrão salva: ' + r.destinatarios.para.length + ' no Para, ' + r.destinatarios.cc.length + ' no Cc.'); })
+      .withSuccessHandler(function (r) { if (!r.ok) { pagMsg(r.erro, true); return; } pagDados.destinatarios = r.destinatarios; mailRedesenhar(); pagMsg('Lista padrão salva: ' + r.destinatarios.para.length + ' no Para, ' + r.destinatarios.cc.length + ' no Cc.'); })
       .withFailureHandler(function (e) { pagMsg('Falha ao salvar: ' + e.message, true); })
       .api_pagamentoSalvarDestinatarios(pag.para, pag.cc);
   }
-  $('pgEnviar').addEventListener('click', function () {
+  function enviarPagamento() {
     if (!pag) return;
-    var p = pag, ass = $('pgCorpo').querySelector('.pg-cab input[type=text][aria-label=Assunto]');
-    $('pgEnviar').disabled = true; pagMsg('Enviando…');
+    var p = pag;
+    p.enviando = true; pagValidar(); pagMsg('Enviando…');
+    var fim = function () { p.enviando = false; };
     google.script.run
       .withSuccessHandler(function (r) {
-        if (pag !== p) return;
+        fim(); if (pag !== p) return;
         if (!r.ok && r.duplicado) {
           p.confirmarDup = true; pagValidar();
           pagMsg('Já foi pedido: ' + r.duplicado.map(function (x) { return x.data + ' por ' + x.usuario + ' (' + brl(Math.abs(x.valor)) + ')'; }).join('; ') + '. Clique de novo para enviar mesmo assim.', true);
@@ -2801,11 +2965,11 @@
         $('ctMsg').textContent = 'E-mail de pagamento enviado: ' + r.assunto + ' (' + brl(-r.valor) + ').' + (r.avisos && r.avisos.length ? ' Atenção: ' + r.avisos.join(' ') : '');
         carregarPagDados(ctDados.periodo);
       })
-      .withFailureHandler(function (e) { if (pag === p) { pagValidar(); pagMsg('Falha ao enviar: ' + e.message, true); } })
+      .withFailureHandler(function (e) { fim(); if (pag === p) { pagValidar(); pagMsg('Falha ao enviar: ' + e.message, true); } })
       .api_pagamentoEnviar({ periodo: ctDados.periodo, operadora: p.op, chaves: p.chave ? [p.chave] : [], vencimento: p.venc, para: p.para, cc: p.cc,
-        assunto: ass ? ass.value : '', textos: p.textos, comObs: p.comObs, banco: p.banco, salvarBanco: $('pgSalvarBanco').checked,
+        assunto: p.assunto, textos: p.textos, comObs: p.comObs, banco: p.banco, salvarBanco: p.salvarBanco,
         anexos: p.anexos.map(function (a) { return { nome: a.nome, tipo: a.tipo, base64: a.base64 }; }), confirmarDuplicado: p.confirmarDup, valorTela: p.valor });
-  });
+  }
 
   function abrirFormContest(acao, c) {
     ctAcao = acao; ctId = c ? c.id : '';
