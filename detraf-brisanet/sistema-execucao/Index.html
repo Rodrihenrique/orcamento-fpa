@@ -1067,7 +1067,7 @@
       </fieldset>
       <fieldset><legend>Valor e situação</legend>
         <label class="campo"><span>Valor contestado (R$)</span><input id="cfValor" type="text" placeholder="1.995,79"></label>
-        <label class="campo"><span>Retenção</span><select id="cfRetencao"><option value="Sim">Sim (desconta)</option><option value="Não">Não (só alerta)</option></select></label>
+        <label class="campo"><span>Retenção</span><select id="cfRetencao"><option value="Sim">Sim (desconta)</option><option value="Não">Não (sem retenção)</option></select></label>
         <label class="campo"><span>Situação</span><select id="cfSituacao"><option>EM ESPERA</option><option>VÁLIDA</option><option>CANCELADA</option></select></label>
         <label class="campo inteiro"><span>Observação</span><input id="cfObs" type="text"></label>
         <label class="campo inteiro" id="cfMotivoCampo" hidden><span>Motivo do cancelamento</span><input id="cfMotivo" type="text"></label>
@@ -1499,7 +1499,7 @@
     var ct = b.cont, sim = function (r) { return /^sim$/i.test(r || ''); };
     var desconto = (sim(ct.retBrisa) ? ct.contBrisa : 0) + (sim(ct.retRel) ? ct.contRel : 0);
     var linha = function (rot, v, ret) {
-      return el('div', { class: 'ct-l' }, [el('span', { text: rot }), v ? el('span', { class: 'ret ' + (sim(ret) ? 'sim' : 'nao'), text: sim(ret) ? 'retém' : 'só alerta' }) : el('span', { class: 'ret', text: '' }),
+      return el('div', { class: 'ct-l' }, [el('span', { text: rot }), v ? el('span', { class: 'ret ' + (sim(ret) ? 'sim' : 'nao'), text: sim(ret) ? 'retém' : 'sem retenção' }) : el('span', { class: 'ret', text: '' }),
         el('b', { class: v ? '' : 'muted', text: v ? fmt2(v) : '—' })]);
     };
     var box = el('div', { class: 'bk-ct' }, [el('div', { class: 'ct-tit' }, [el('span', { text: 'Contestação' }),
@@ -2649,8 +2649,8 @@
   function corStatus(st) { return st === 'PENDENTE' ? 'b-aviso' : st === 'ENVIADO E RECEBIDO' ? 'b-ok' : 'b-cinza'; }
   function celContest(l) {
     var itens = [];
-    if (l.m) itens.push(el('div', {}, [el('small', { text: 'brisanet' }), fmt2(l.m) + ' ', badge(ehSim(l.n) ? 'b-ok' : 'b-aviso', ehSim(l.n) ? 'retida' : 'só alerta')]));
-    if (l.o) itens.push(el('div', {}, [el('small', { text: 'relacionada' }), fmt2(l.o) + ' ', badge(ehSim(l.p) ? 'b-ok' : 'b-aviso', ehSim(l.p) ? 'retida' : 'só alerta')]));
+    if (l.m) itens.push(el('div', {}, [el('small', { text: 'brisanet' }), fmt2(l.m) + ' ', badge(ehSim(l.n) ? 'b-ok' : 'b-aviso', ehSim(l.n) ? 'retida' : 'sem retenção')]));
+    if (l.o) itens.push(el('div', {}, [el('small', { text: 'relacionada' }), fmt2(l.o) + ' ', badge(ehSim(l.p) ? 'b-ok' : 'b-aviso', ehSim(l.p) ? 'retida' : 'sem retenção')]));
     return el('td', { class: 'num' }, itens.length ? [el('div', { class: 'ct-cont' }, itens)] : [el('span', { class: 'muted', text: '—' })]);
   }
   function desenharEncontro(ec) {
@@ -3970,7 +3970,7 @@
       }
       if (marcavel || divg) item('Vai gravar', (it.grava || []).join(' · '));
       if (marcavel && it.encontro && it.encontro.depois && it.encontro.depois.length) item('Encontro de contas', it.encontro.depois.map(function (g, j) {
-        var a = (it.encontro.antes || [])[j]; return g.chave + ': ' + (a ? fmt2(a.r) + ' → ' : '') + fmt2(g.r); }).join(' · ') + (it.retencao === 'Não' ? ' (sem retenção não muda o encontro; fica só o alerta)' : ''));
+        var a = (it.encontro.antes || [])[j]; return g.chave + ': ' + (a ? fmt2(a.r) + ' → ' : '') + fmt2(g.r); }).join(' · ') + (it.retencao === 'Não' ? ' (sem retenção: não muda o encontro de contas)' : ''));
       if (!marcavel && !divg && it.status !== 'REPROVADA' && it.motivo) item('Situação', it.motivo);
       var det = el('tr', { class: 'det-l', hidden: 'hidden' }, [el('td', { colspan: '8' }, [dl])]);
       tr.addEventListener('click', function (e) { if (e.target.tagName === 'INPUT' || e.target.tagName === 'LABEL' || e.target.tagName === 'SELECT') return; det.hidden = !det.hidden; tr.classList.toggle('aberto', !det.hidden); });
