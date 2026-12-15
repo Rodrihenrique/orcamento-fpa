@@ -1039,7 +1039,7 @@
   <div class="card mb ct-total" id="ctTotal"></div>
   <div class="card"><div class="card-cab"><h3>Contestações cadastradas no mês</h3><span class="sub" id="ctListaSub"></span></div>
     <div class="tabela-wrap"><table>
-      <thead><tr><th>Protocolo</th><th>Quem contesta</th><th>Linha do Controle</th><th class="num">Valor</th><th>Retenção</th><th>Situação</th><th>Início</th><th></th></tr></thead>
+      <thead><tr><th>Protocolo</th><th>Quem contesta</th><th>Linha do Controle</th><th class="num">Valor</th><th>Retenção</th><th>Situação</th><th>Início</th><th>Envio à operadora</th><th></th></tr></thead>
       <tbody id="ctLista"></tbody></table></div></div>
 </section>
 
@@ -2513,6 +2513,7 @@
         $('ctMsg').textContent = 'Fonte: aba Controle (colunas I a T) e registro de contestações do sistema.' + (r.outrasAbertas ? ' Há ' + r.outrasAbertas + ' contestação(ões) em espera em outros meses.' : '');
         desenharContest();
         carregarPagDados(r.periodo);
+        carregarCeDados(r.periodo);
         if (ctPrefill) abrirFormContest('REGISTRAR', null);
       })
       .withFailureHandler(function (e) { $('ctAtualizar').disabled = false; $('ctMsg').textContent = 'Falha ao ler: ' + e.message; })
@@ -2541,9 +2542,9 @@
       lt.appendChild(el('tr', {}, [el('td', { text: c.protocolo }), el('td', { text: LADO[c.lado] || c.lado }), el('td', { style: 'white-space:nowrap', text: c.operadora + ' ' + c.tipoBrisa + ' → ' + c.tipoParceiro }),
         el('td', { class: 'num', text: fmt2(c.valor) }), el('td', {}, [badge(/^sim$/i.test(c.retencao) ? 'b-ok' : 'b-aviso', c.retencao)]),
         el('td', { title: 'CDR: ' + ([c.cdrSolicitado, c.cdrRecebido, c.cdr].filter(Boolean).join(' / ') || '—') }, [badge(canc ? 'b-cinza' : (/V.LIDA/i.test(c.situacao) ? 'b-ok' : 'b-azul'), c.situacao)]),
-        el('td', { text: c.dataInicio }), el('td', { style: 'white-space:nowrap' }, canc ? [] : [ed, ' ', ca])]));
+        el('td', { text: c.dataInicio }), el('td', { style: 'white-space:nowrap' }, celEnvioContest(c, canc)), el('td', { style: 'white-space:nowrap' }, canc ? [] : [ed, ' ', ca])]));
     });
-    if (!r.contestacoes.length) lt.appendChild(linhaVazia(8, 'Nenhuma contestação cadastrada no sistema para ' + nomeMes(r.periodo) + '. Valores já digitados no Controle continuam valendo.'));
+    if (!r.contestacoes.length) lt.appendChild(linhaVazia(9, 'Nenhuma contestação cadastrada no sistema para ' + nomeMes(r.periodo) + '. Valores já digitados no Controle continuam valendo.'));
     $('ctListaSub').textContent = 'Versão atual de cada protocolo. As alterações anteriores ficam guardadas no histórico.';
   }
   // Encontro de contas agrupado por operadora (sanfona). Grupo = EC_GRUPOS; operadora com mais de um grupo ganha subtotal por grupo.
@@ -2593,7 +2594,7 @@
     if (d.grupos.length > 1) btTudo.title = btTudo.disabled ? 'Líquido da operadora a favor da brisanet: não há o que pagar' : 'Exceção: um e-mail com o líquido de todos os grupos (' + brl(Math.abs(totalOp)) + ')';
     var cabeca = el('div', { class: 'card-cab', role: 'button', tabindex: '0', 'aria-expanded': aberta ? 'true' : 'false' }, [
       el('div', {}, [el('h3', { class: 'op-tit' }, [el('span', { class: 'vo-dot' }), op]), el('span', { class: 'sub', text: d.linhas.length + ' linha(s) no Controle' + (nCont ? ' · ' + nCont + ' contestação(ões)' : ' · sem contestação') + (d.grupos.length > 1 ? ' · ' + d.grupos.length + ' grupos de encontro' : '') })]),
-      el('div', { class: 'dir' }, [btTudo, el('span', { class: 'ct-status' }, selos), el('div', { class: 'bruto' }, ['Encontro de contas', el('b', { text: brl(totalOp) })]), icone('i-seta')])]);
+      el('div', { class: 'dir' }, [botaoEnvioOp(op), btTudo, el('span', { class: 'ct-status' }, selos), el('div', { class: 'bruto' }, ['Encontro de contas', el('b', { text: brl(totalOp) })]), icone('i-seta')])]);
     cabeca.lastChild.lastChild.setAttribute('class', 'seta');
     var c = el('div', { class: 'card mb sanfona op-faixa' + (aberta ? ' aberta' : ''), style: '--opc:' + corOp(op) }, [cabeca]);
     var alternar = function () { ctAbertos[op] = !c.classList.contains('aberta'); c.classList.toggle('aberta', ctAbertos[op]); cabeca.setAttribute('aria-expanded', ctAbertos[op] ? 'true' : 'false'); };
@@ -2969,6 +2970,150 @@
       .api_pagamentoEnviar({ periodo: ctDados.periodo, operadora: p.op, chaves: p.chave ? [p.chave] : [], vencimento: p.venc, para: p.para, cc: p.cc,
         assunto: p.assunto, textos: p.textos, comObs: p.comObs, banco: p.banco, salvarBanco: p.salvarBanco,
         anexos: p.anexos.map(function (a) { return { nome: a.nome, tipo: a.tipo, base64: a.base64 }; }), confirmarDuplicado: p.confirmarDup, valorTela: p.valor });
+  }
+
+  // ======================= Envio das nossas contestações à operadora (casca .mail-*, v0.20.1) =======================
+  // Um e-mail por operadora com os protocolos da brisanet do mês (Rodrigo, 15/12/2026). Servidor: ContestEnvio.gs.
+  var ceDados = null, ceErro = '', ce = null;
+  function carregarCeDados(periodo, depois) {
+    google.script.run
+      .withSuccessHandler(function (r) {
+        if (!r || !r.ok) { ceDados = null; ceErro = r ? r.erro : 'resposta vazia do servidor'; if (depois) depois(false); return; }
+        ceDados = r; ceErro = '';
+        if (ctDados && ctDados.periodo === periodo) { desenharContest(); }
+        if (depois) depois(true);
+      })
+      .withFailureHandler(function (e) { ceDados = null; ceErro = e.message; if (depois) depois(false); })
+      .api_contestEnvioDados(periodo);
+  }
+  function ceElegivel(c) { return c.lado === 'BRISANET' && !/^CANCELAD/i.test(c.situacao); }
+  function ceEnvios(c) { return ((ceDados && ceDados.enviados) || {})[c.id] || []; }
+  function cePendentes(op) { return ((ctDados && ctDados.contestacoes) || []).filter(function (c) { return ceElegivel(c) && c.operadora === op && !ceEnvios(c).length; }); }
+  function celEnvioContest(c, canc) {
+    if (canc || !ceElegivel(c)) return [el('span', { class: 'muted', text: '—' })];
+    var env = ceEnvios(c);
+    if (env.length) {
+      var u = env[env.length - 1], selo = el('button', { type: 'button', class: 'mail-link', title: env.map(function (x) { return x.data + ' · ' + x.usuario; }).join('\n') + '\nClique para reenviar', text: '✓ Enviada ' + String(u.data).substring(0, 5) });
+      selo.style.color = 'var(--ok)';
+      selo.addEventListener('click', function () { abrirEnvioContest(c.operadora, [c.id]); });
+      return [selo];
+    }
+    return [botaoPag('Enviar à operadora', false, function () { abrirEnvioContest(c.operadora, [c.id]); })];
+  }
+  function botaoEnvioOp(op) {
+    var todas = ((ctDados && ctDados.contestacoes) || []).filter(function (c) { return ceElegivel(c) && c.operadora === op; });
+    if (!todas.length) return '';
+    var n = cePendentes(op).length, b = botaoPag(n ? 'Enviar contestações (' + n + ')' : 'Contestações enviadas', !n, function () { abrirEnvioContest(op, null); });
+    b.title = n ? 'Um e-mail para a ' + op + ' com as ' + n + ' contestação(ões) da brisanet ainda não enviadas neste mês' : 'Todas já foram enviadas. Para reenviar, use o selo da contestação na lista do mês.';
+    return b;
+  }
+  function abrirEnvioContest(op, ids) {
+    if (!ctDados) return;
+    if (!ceDados) {
+      $('ctMsg').textContent = 'Carregando os dados de envio…';
+      carregarCeDados(ctDados.periodo, function (ok) {
+        if (ok) { $('ctMsg').textContent = ''; abrirEnvioContest(op, ids); }
+        else $('ctMsg').textContent = 'Não consegui abrir o envio da contestação: ' + ceErro;
+      });
+      return;
+    }
+    var itens = ids ? ctDados.contestacoes.filter(function (c) { return ids.indexOf(c.id) !== -1 && ceElegivel(c); }) : cePendentes(op);
+    if (!itens.length) { $('ctMsg').textContent = 'Nenhuma contestação da brisanet pendente de envio para a ' + op + '.'; return; }
+    var dest = (ceDados.destinatarios || {})[op] || { para: [], cc: [] };
+    var per = ctDados.periodo, troca = function (x) { return String(x || '').replace(/\{OPERADORA\}/g, op).replace(/\{MES\}/g, per.substring(4, 6)).replace(/\{ANO\}/g, per.substring(0, 4)).replace(/\{PERIODO\}/g, per.substring(4, 6) + '/' + per.substring(0, 4)); };
+    var t = {}; Object.keys(ceDados.textos).forEach(function (k) { t[k] = troca(ceDados.textos[k]); });
+    var assunto = t.assunto; delete t.assunto;
+    ce = { op: op, ids: ids, itens: itens, total: r2(itens.reduce(function (s, c) { return s + Math.abs(Number(c.valor) || 0); }, 0)),
+      para: dest.para.slice(), cc: dest.cc.slice(), temPadrao: dest.para.length > 0, salvarDest: true, assunto: assunto, textos: t,
+      anexos: [], lendo: 0, confirmar: false, enviando: false, dParaUI: { recolher: 4 } };
+    mailAbrir({ titulo: 'Enviar contestação', operadora: op,
+      sub: nomeMes(per) + ' · ' + itens.length + ' protocolo' + (itens.length > 1 ? 's' : '') + ' · ' + itens.map(function (c) { return c.protocolo; }).join(', '),
+      valorRot: 'Total contestado', valor: brlS(ce.total), enviarTxt: 'Enviar e-mail',
+      desenhar: desenharEnvioContest, enviar: enviarContest, fechar: function () { ce = null; } });
+  }
+  function ceTabela() {
+    var tab = el('table', { class: 'mail-tab' }), h = el('tr');
+    ['Protocolo', 'Brisanet', 'Relacionada', 'Período', 'Valor contestado', 'Retenção', 'Observação'].forEach(function (x) { h.appendChild(el('th', { style: 'background:#0B316D;color:#fff;font-weight:700', text: x })); });
+    tab.appendChild(h);
+    ce.itens.forEach(function (c) {
+      var p = String(c.periodo);
+      tab.appendChild(el('tr', {}, [el('td', { text: c.protocolo }), el('td', { text: c.tipoBrisa }), el('td', { text: c.operadora + ' ' + c.tipoParceiro }),
+        el('td', { text: p.substring(4, 6) + '/' + p.substring(0, 4) }), el('td', { class: 'r', text: brlS(Math.abs(Number(c.valor) || 0)) }),
+        el('td', { text: ehSim(c.retencao) ? 'Sim' : 'Não' }), el('td', { text: c.obs || '' })]));
+    });
+    tab.appendChild(el('tr', {}, [el('td', { colspan: '4', style: 'font-weight:700;background:#F3F3F3', text: 'Total contestado' }), el('td', { class: 'r', style: 'font-weight:700;background:#F3F3F3', text: brlS(ce.total) }), el('td', { colspan: '2', style: 'background:#F3F3F3' })]));
+    return el('div', { class: 'mail-tab-wrap' }, [tab]);
+  }
+  function desenharEnvioContest(lado, email) {
+    if (!ce) return;
+    var redesenhar = function () { mailRedesenhar(); };
+    lado.textContent = ''; email.textContent = '';
+    // 1. Destinatários da operadora
+    var padrao = (ceDados.destinatarios || {})[ce.op];
+    var restaurar = el('button', { type: 'button', class: 'mail-link', text: 'Restaurar padrão' });
+    restaurar.addEventListener('click', function () { ce.para = padrao.para.slice(); ce.cc = padrao.cc.slice(); redesenhar(); });
+    var s1 = mailSecao(1, 'Destinatários da ' + ce.op, ce.para.length > 0, padrao ? restaurar : null);
+    ce.dParaUI.lista = ce.para; ce.dParaUI.rotulo = 'Para'; ce.dParaUI.onMudou = redesenhar;
+    s1.corpo.appendChild(mailDestinatarios(ce.dParaUI));
+    s1.corpo.appendChild(el('div', { class: 'mail-dest-r' }, [el('span', { text: ce.para.length + ' no Para' + (padrao ? '' : ' · a ' + ce.op + ' ainda não tem lista salva') })]));
+    s1.corpo.appendChild(el('span', { class: 'mail-rot', text: 'Cc' }));
+    s1.corpo.appendChild(mailDestinatarios({ lista: ce.cc, rotulo: 'Cc', placeholder: 'Opcional', onMudou: redesenhar }));
+    s1.corpo.appendChild(mailSwitch('Salvar como padrão da ' + ce.op, 'Ao enviar, guarda esta lista para os próximos envios', ce.salvarDest, function (v) { ce.salvarDest = v; }));
+    lado.appendChild(s1.sec);
+    // 2. Protocolos
+    var s2 = mailSecao(2, 'Protocolos no e-mail', true, ce.itens.length + ' · ' + brlS(ce.total));
+    ce.itens.forEach(function (c) {
+      var env = ceEnvios(c);
+      s2.corpo.appendChild(el('div', { class: 'mail-dest-r' }, [el('span', { text: c.protocolo + ' · ' + c.tipoBrisa + ' → ' + c.tipoParceiro + (env.length ? ' · já enviada ' + env[env.length - 1].data : '') }), el('b', { text: brlS(Math.abs(Number(c.valor) || 0)) })]));
+    });
+    lado.appendChild(s2.sec);
+    // 3. Anexos
+    var s3 = mailSecao(3, 'Anexos (CDRs ou planilhas)', ce.anexos.length > 0, 'até ' + (ceDados.limiteMb || 20) + ' MB');
+    s3.corpo.appendChild(mailAnexos(ce, ceDados.limiteMb, redesenhar));
+    lado.appendChild(s3.sec);
+
+    // Prévia
+    var corpo = [], ja = ce.itens.filter(function (c) { return ceEnvios(c).length; });
+    if (ja.length) corpo.push(el('div', { class: 'mail-aviso azul', text: 'Já enviada: ' + ja.map(function (c) { var e = ceEnvios(c); return c.protocolo + ' em ' + e[e.length - 1].data + ' por ' + e[e.length - 1].usuario; }).join('; ') + '. Ao enviar, o sistema pede confirmação.' }));
+    corpo.push(el('div', { class: 'mail-aviso', text: 'Texto provisório: o modelo oficial do e-mail entra assim que chegar. Dá para editar os blocos abaixo antes de enviar.' }));
+    corpo.push(mailTexto(ce.textos, 'abertura'));
+    corpo.push(ceTabela());
+    corpo.push(mailTexto(ce.textos, 'aposTabela'));
+    corpo.push(mailTexto(ce.textos, 'fecho'));
+    corpo.push(el('div', { class: 'mail-assin', text: 'Assinatura: a do seu Gmail' }));
+    mailPrevia({ para: mailParaTexto(ce.para), paraTitulo: ce.para.map(function (x) { return x.email; }).join(', '), assunto: ce.assunto,
+      onAssunto: function (v) { ce.assunto = v; } }, corpo).forEach(function (x) { email.appendChild(x); });
+    ceValidar();
+  }
+  function ceValidar() {
+    if (!ce) return;
+    var pode = mailChecks([{ rot: 'Destinatários', ok: ce.para.length > 0 }, { rot: 'Protocolos (' + ce.itens.length + ')', ok: ce.itens.length > 0 },
+      { rot: 'Anexos (' + ce.anexos.length + ')', ok: ce.anexos.length > 0, opcional: true }], ce.lendo > 0 || ce.enviando);
+    $('mailEnviarTxt').textContent = ce.confirmar ? 'Reenviar mesmo assim' : 'Enviar e-mail';
+    if (!ce.enviando && !ce.confirmar) mailMsg(pode ? (ce.anexos.length ? '' : 'Sem CDR ou planilha anexada: dá para enviar assim.') : '');
+  }
+  function enviarContest() {
+    if (!ce) return;
+    var p = ce;
+    p.enviando = true; ceValidar(); mailMsg('Enviando…');
+    var fim = function () { p.enviando = false; };
+    google.script.run
+      .withSuccessHandler(function (r) {
+        fim(); if (ce !== p) return;
+        if (!r.ok && r.jaEnviados) {
+          p.confirmar = true; ceValidar();
+          mailMsg('Já enviada: ' + r.jaEnviados.map(function (x) { return x.protocolo + ' em ' + x.data + ' por ' + x.usuario; }).join('; ') + '. Clique de novo para reenviar.', true);
+          return;
+        }
+        if (!r.ok) { ceValidar(); mailMsg(r.erro, true); return; }
+        mailFechar();
+        $('ctMsg').textContent = 'Contestação enviada à ' + p.op + ': ' + r.protocolos.join(', ') + ' (' + brl(r.total) + ').' + (r.avisos && r.avisos.length ? ' Atenção: ' + r.avisos.join(' ') : '');
+        carregarCeDados(ctDados.periodo);
+      })
+      .withFailureHandler(function (e) { fim(); if (ce === p) { ceValidar(); mailMsg('Falha ao enviar: ' + e.message, true); } })
+      .api_contestEnviar({ periodo: ctDados.periodo, operadora: p.op, ids: p.ids || p.itens.map(function (c) { return c.id; }), para: p.para, cc: p.cc,
+        assunto: p.assunto, textos: p.textos, salvarDestinatarios: p.salvarDest, confirmarReenvio: p.confirmar, totalTela: p.total,
+        anexos: p.anexos.map(function (a) { return { nome: a.nome, tipo: a.tipo, base64: a.base64 }; }) });
   }
 
   function abrirFormContest(acao, c) {

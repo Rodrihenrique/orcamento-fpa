@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.20.0)
+# Sistema de execução DETRAF (v0.20.1)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,12 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.20.1 — Envio das nossas contestações à operadora
+- Página Contestações: botão "Enviar contestações (n)" no card de cada operadora (um e-mail com os protocolos da brisanet do mês ainda não enviados) e coluna "Envio à operadora" na lista (botão por protocolo; depois do envio vira o selo "✓ Enviada dd/mm", que reabre para reenvio com confirmação).
+- Modal na casca .mail-*: destinatários POR OPERADORA (salvar como padrão da operadora), protocolos do e-mail, anexos (CDRs/planilhas), prévia com tabela protocolo/linha/período/valor/retenção/observação e total.
+- Servidor `ContestEnvio.gs`: relê o cadastro na hora de enviar, envia pelo Gmail de quem usa, registra em `ContestEnvios`, destinatários em `ContestDestinatarios` (versionados por operadora), Log `CONTESTACAO_ENVIADA` e grava a data na coluna N ("ENVIADO À OPERADORA") da aba BAs de Contestação.
+- Texto e assunto do e-mail ainda PROVISÓRIOS (`CE_TEXTOS_PADRAO`): trocar pelo modelo oficial.
 
 ## v0.20.0 — Modal de e-mail novo (esboço v33), casca genérica .mail-*
 - Duas colunas: à esquerda as etapas numeradas (Destinatários, Pagamento, Dados bancários, Anexos) com ✓ quando completas; à direita a prévia do e-mail como sai (De/Para, assunto editável, textos editáveis no próprio corpo). Destinatários recolhidos ("+N"), anexos por arrastar ou escolher, valor em destaque no cabeçalho, checks no rodapé.
