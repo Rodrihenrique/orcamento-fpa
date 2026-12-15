@@ -47,11 +47,25 @@ t('tudo enviado: sem pendentes vira erro; contestação da relacionada ou de out
   assert.strictEqual(J(`CE_escolher(ATIVAS, [], '202611', 'VIVO', [])`).erros.length, 1);
 });
 
-t('marcadores do modelo e tabela do e-mail', () => {
-  assert.strictEqual(run(`CE_preencher(CE_TEXTOS_PADRAO.assunto, 'OI', '202611')`), '[CONTESTAÇÃO] DETRAF: BRISANET X OI - 11/2026');
-  const h = run(`CE_tabelaHtml(CE_escolher(ATIVAS, [], '202611', 'OI', []).itens, 1559.45)`);
-  assert.ok(h.includes('SIS-202611-0001') && h.includes('R$ 1.240,55') && h.includes('R$ 1.559,45') && h.includes('tráfego fora do período'));
-  assert.ok(!h.includes('CT-TIM-88123'));
+t('valor por extenso (modelo: R$ 2.174,70)', () => {
+  const x = v => run(`CE_extenso(${v})`);
+  assert.strictEqual(x(2174.70), 'dois mil cento e setenta e quatro reais e setenta centavos');
+  assert.strictEqual(x(2000), 'dois mil reais'); assert.strictEqual(x(1001.01), 'mil e um reais e um centavo');
+  assert.strictEqual(x(100), 'cem reais'); assert.strictEqual(x(0.5), 'cinquenta centavos'); assert.strictEqual(x(1), 'um real');
+  assert.strictEqual(x(1000000), 'um milhão de reais'); assert.strictEqual(x(2500), 'dois mil e quinhentos reais');
+  assert.strictEqual(x(15303.28), 'quinze mil trezentos e três reais e vinte e oito centavos');
+});
+
+t('modelo CLARO: assunto, abertura, quadro com/sem retenção e só CLARO por e-mail', () => {
+  ctx.CL = [C('k1', 'CT/BRISANET/0812/2026', 'BRISANET', 'CLARO', 'SMP', 'STFC', '202611', 2174.70, 'Sim', 'EM ESPERA', '')];
+  assert.strictEqual(run(`CE_assunto('CLARO', CL, '202611', CE_TEXTOS_PADRAO.motivo)`), 'Contestação – CLARO STFC x BRISANET SMP – NOVEMBRO 2026 - PIS, COFINS e ICMS');
+  const ab = run(`CE_preencher(CE_TEXTOS_PADRAO.abertura, 'CLARO', '202611', 2174.70)`);
+  assert.ok(ab.endsWith('contestação de R$ 2.174,70 (dois mil cento e setenta e quatro reais e setenta centavos).'));
+  const h = run(`CE_corpoHtml({abertura: ${JSON.stringify(ab)}, aposTabela: CE_TEXTOS_PADRAO.aposTabela, fecho: 'Atenciosamente,'}, CL, 2174.70)`);
+  assert.ok(h.includes('<b>R$ 2.174,70 (dois mil cento e setenta e quatro reais e setenta centavos)</b>'));
+  assert.ok(h.includes('Valor sem Retenção') && h.includes('R$ 0,00') && h.includes('PARECER SEI'));
+  assert.deepStrictEqual(J(`CE_totais(ATIVAS.filter(c => c.operadora === 'OI' && c.lado === 'BRISANET' && c.situacao !== 'CANCELADA' && c.periodo === '202611'))`), { total: 1559.45, com: 1240.55, sem: 318.9 });
+  assert.strictEqual(run(`CE_operadoraPorEmail('claro')`), true); assert.strictEqual(run(`CE_operadoraPorEmail('OI')`), false);
 });
 
 console.log('\n' + ok + ' testes ok');

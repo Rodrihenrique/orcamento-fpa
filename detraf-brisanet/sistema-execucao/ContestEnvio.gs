@@ -8,7 +8,9 @@
 //  - Anexos = CDRs ou planilhas, escolhidos no computador na hora (upload no modal).
 //  - Envio direto pelo Gmail de quem usa o sistema. Registro na aba de envios, Log e selo "Enviada"; reenvio pede confirmação.
 //  - Depois do envio, a data entra na aba "BAs de Contestação" do Controle (coluna configurável BAS_COL_ENVIO).
-//  - Texto do e-mail e assunto: virão do modelo que o Rodrigo vai mandar. Até lá, CE_TEXTOS_PADRAO tem só marcadores.
+//  - Só a CLARO recebe por e-mail (Rodrigo, 15/12/2026: as outras operadoras recebem a contestação pelo GFX) → CE_OPERADORAS.
+//  - Texto e assunto = modelo oficial (e-mail de 08/12/2026, "Contestação – CLARO STFC x BRISANET SMP – NOVEMBRO 2026 - PIS, COFINS e ICMS"):
+//    abertura com o valor por extenso, quadro Valor contestado / com retenção / sem retenção, justificativa, "Atenciosamente,".
 //
 // Reaproveita de Pagamento.gs: Pag_lerDestinatarios, Pag_emailValido, Pag_esc, Pag_par, Pag_brl, Pag_r2, Pag_dataBR.
 // O servidor relê o cadastro de contestações na hora de enviar: protocolos e valores não vêm da tela.
@@ -17,12 +19,65 @@
 var CE_CAB = ['id', 'data', 'usuario', 'periodo', 'operadora', 'protocolos', 'ids', 'valor', 'para', 'cc', 'assunto', 'anexos', 'resultado', 'detalhe'];
 var CE_DEST_CAB = ['versao', 'operadora', 'campo', 'nome', 'email', 'usuario', 'data'];
 
-var CE_TEXTOS_PADRAO = {   // provisório: substituir pelo modelo do Rodrigo
-  assunto: '[CONTESTAÇÃO] DETRAF: BRISANET X {OPERADORA} - {MES}/{ANO}',
-  abertura: 'Prezados,\n\n[texto de abertura do modelo]',
-  aposTabela: '[texto depois da tabela: anexos, prazo de resposta]',
-  fecho: '[fecho do modelo]'
+var CE_TEXTOS_PADRAO = {   // modelo oficial (e-mail de 08/12/2026). Marcadores: {VALOR}, {VALOR_EXTENSO}, {OPERADORA}, {MES}, {ANO}, {PERIODO}
+  motivo: 'PIS, COFINS e ICMS',
+  abertura: 'Prezado(a),\n\nIdentificamos divergências nos cálculos tributários o qual nos levam a apresentar a contestação de {VALOR} ({VALOR_EXTENSO}).',
+  aposTabela: 'Para que possamos dar início ao processo da validação e apuração dos montantes, solicitamos que a parte contestada reveja e corrija a cobrança referente ao PIS e COFINS, seguindo as normas tributárias vigentes no país.\n\n' +
+    'PARECER SEI Nº 14483/2021/ME\nRecurso Extraordinário nº 574.706/PR. Julgamento do Tema nº 69 de Repercussão Geral, com fixação da tese: "O ICMS não compõe a base de cálculo para fins de incidência do PIS e da COFINS".\n\n' +
+    'INTEGRAÇÃO NO ATO COTEPE nº 79/22 nos estados do Ceará (CE) e Rio grande do Norte (RN).',
+  fecho: 'Atenciosamente,'
 };
+var CE_OPERADORAS = ['CLARO'];   // só estas recebem a nossa contestação por e-mail; as demais vão pelo GFX
+
+/** Operadora que recebe por e-mail (as outras recebem pelo GFX). */
+function CE_operadoraPorEmail(op) { return CE_OPERADORAS.indexOf(Controle_norm(op)) !== -1; }
+
+/** Valor por extenso em reais: 2174.70 → "dois mil cento e setenta e quatro reais e setenta centavos". */
+function CE_extenso(v) {
+  var U = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
+  var D = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
+  var C = ['', 'cento', 'duzentos', 'trezentos', 'quatrocentos', 'quinhentos', 'seiscentos', 'setecentos', 'oitocentos', 'novecentos'];
+  var ate999 = function (n) {
+    if (n === 100) return 'cem';
+    var c = Math.floor(n / 100), r = n % 100, p = [];
+    if (c) p.push(C[c]);
+    if (r) p.push(r < 20 ? U[r] : D[Math.floor(r / 10)] + (r % 10 ? ' e ' + U[r % 10] : ''));
+    return p.join(' e ');
+  };
+  var inteiro = function (n) {
+    if (!n) return '';
+    var grupos = [], nomes = [['', ''], ['mil', 'mil'], ['milhão', 'milhões'], ['bilhão', 'bilhões']], i = 0;
+    while (n > 0) { grupos.push(n % 1000); n = Math.floor(n / 1000); }
+    var partes = [];
+    for (i = grupos.length - 1; i >= 0; i--) {
+      var g = grupos[i]; if (!g) continue;
+      var t = (i === 1 && g === 1) ? 'mil' : ate999(g) + (i ? ' ' + nomes[i][g === 1 ? 0 : 1] : '');
+      partes.push(t);
+    }
+    var ult = grupos[0];   // "dois mil e quinhentos" / "dois mil cento e ..." (regra usual: "e" antes da última centena redonda ou < 100)
+    if (partes.length > 1 && ult && (ult < 100 || ult % 100 === 0)) return partes.slice(0, -1).join(' ') + ' e ' + partes[partes.length - 1];
+    return partes.join(' ');
+  };
+  var cent = Math.round(Math.abs(Number(v) || 0) * 100), r = Math.floor(cent / 100), c = cent % 100, out = [];
+  if (r) out.push(inteiro(r) + (r >= 1000000 && r % 1000000 === 0 ? ' de' : '') + (r === 1 ? ' real' : ' reais'));
+  if (c) out.push(ate999(c) + (c === 1 ? ' centavo' : ' centavos'));
+  return out.length ? out.join(' e ') : 'zero reais';
+}
+
+/** Assunto do modelo: "Contestação – CLARO STFC x BRISANET SMP – NOVEMBRO 2026 - PIS, COFINS e ICMS". */
+function CE_assunto(operadora, itens, periodo, motivo) {
+  var u = function (a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); };
+  var tp = u(itens.map(function (c) { return c.tipoParceiro; })).join(' - '), tb = u(itens.map(function (c) { return c.tipoBrisa; })).join(' - ');
+  return 'Contestação – ' + operadora + ' ' + tp + ' x BRISANET ' + tb + ' – ' + Persist_nomeMes(periodo) + ' ' + String(periodo).substring(0, 4) +
+    (String(motivo || '').trim() ? ' - ' + String(motivo).trim() : '');
+}
+
+/** Totais do quadro: contestado, com retenção, sem retenção. */
+function CE_totais(itens) {
+  var com = 0, sem = 0;
+  itens.forEach(function (c) { var v = Math.abs(Number(c.valor) || 0); if (Controle_norm(c.retencao) === 'SIM') com += v; else sem += v; });
+  return { total: Pag_r2(com + sem), com: Pag_r2(com), sem: Pag_r2(sem) };
+}
 
 // ---- Regras puras (testadas em tests/contestEnvio.cjs) ------------------------------------------------------
 
@@ -67,36 +122,36 @@ function CE_escolher(ativas, envios, periodo, operadora, ids) {
   return { erros: erros, itens: itens, total: total, jaEnviados: ja };
 }
 
-/** Troca {OPERADORA}, {MES}, {ANO}, {PERIODO} nos textos do modelo. */
-function CE_preencher(txt, operadora, periodo) {
+/** Troca {OPERADORA}, {MES}, {ANO}, {PERIODO}, {VALOR}, {VALOR_EXTENSO} nos textos do modelo. */
+function CE_preencher(txt, operadora, periodo, total) {
   var p = String(periodo);
-  return String(txt || '').replace(/\{OPERADORA\}/g, operadora).replace(/\{MES\}/g, p.substring(4, 6)).replace(/\{ANO\}/g, p.substring(0, 4))
+  return String(txt || '').replace(/\{VALOR\}/g, Pag_brl(total || 0)).replace(/\{VALOR_EXTENSO\}/g, CE_extenso(total || 0)).replace(/\{OPERADORA\}/g, operadora).replace(/\{MES\}/g, p.substring(4, 6)).replace(/\{ANO\}/g, p.substring(0, 4))
     .replace(/\{PERIODO\}/g, p.substring(4, 6) + '/' + p.substring(0, 4));
 }
 
-/** Tabela do e-mail: protocolo, linha, período, valor, retenção, observação + total. */
-function CE_tabelaHtml(itens, total) {
-  var th = function (t, al) { return '<th style="background:#0B316D;color:#fff;padding:6px 10px;font-weight:bold;text-align:' + (al || 'left') + '">' + t + '</th>'; };
-  var td = function (t, al) { return '<td style="padding:6px 10px;border-bottom:1px solid #e0e0e0;text-align:' + (al || 'left') + '">' + t + '</td>'; };
-  var h = '<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:12px">' +
-    '<tr>' + th('Protocolo') + th('Brisanet') + th('Relacionada') + th('Período') + th('Valor contestado', 'right') + th('Retenção') + th('Observação') + '</tr>';
-  itens.forEach(function (c) {
-    var p = String(c.periodo);
-    h += '<tr>' + td(Pag_esc(c.protocolo)) + td(Pag_esc(c.tipoBrisa)) + td(Pag_esc(c.operadora + ' ' + c.tipoParceiro)) + td(p.substring(4, 6) + '/' + p.substring(0, 4)) +
-      td(Pag_brl(Math.abs(Number(c.valor) || 0)), 'right') + td(Controle_norm(c.retencao) === 'SIM' ? 'Sim' : 'Não') + td(Pag_esc(c.obs)) + '</tr>';
-  });
-  return h + '<tr><td colspan="4" style="padding:6px 10px;font-weight:bold;background:#f3f3f3">Total contestado</td>' +
-    '<td style="padding:6px 10px;font-weight:bold;background:#f3f3f3;text-align:right">' + Pag_brl(total) + '</td><td colspan="2" style="background:#f3f3f3"></td></tr></table>';
+/** Quadro do modelo: Valor Contestado | Valor com Retenção | Valor sem Retenção. */
+function CE_tabelaHtml(itens) {
+  var t = CE_totais(itens), cel = 'border:1px solid #000;padding:4px 12px;text-align:center;width:180px';
+  return '<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px;margin:6px 0 14px">' +
+    '<tr><td style="' + cel + '">Valor Contestado</td><td style="' + cel + '">Valor com Retenção</td><td style="' + cel + '">Valor sem Retenção</td></tr>' +
+    '<tr><td style="' + cel + '">' + Pag_brl(t.total) + '</td><td style="' + cel + '">' + Pag_brl(t.com) + '</td><td style="' + cel + '">' + Pag_brl(t.sem) + '</td></tr></table>';
+}
+
+/** Parágrafos com o valor em negrito, como no modelo ("R$ 2.174,70 (dois mil ... centavos)"). */
+function CE_parValor(txt, total) {
+  var h = Pag_par(txt), alvo = Pag_esc(Pag_brl(total) + ' (' + CE_extenso(total) + ')');
+  return h.indexOf(alvo) !== -1 ? h.replace(alvo, '<b>' + alvo + '</b>') : h;
 }
 
 function CE_corpoHtml(textos, itens, total) {
-  return '<div style="font-family:Arial,sans-serif;font-size:13px;color:#222">' + Pag_par(textos.abertura) + CE_tabelaHtml(itens, total) +
-    '<div style="height:10px"></div>' + Pag_par(textos.aposTabela) + Pag_par(textos.fecho) + '</div>';   // assinatura = a do Gmail de quem envia
+  return '<div style="font-family:Arial,sans-serif;font-size:13px;color:#222">' + CE_parValor(textos.abertura, total) + CE_tabelaHtml(itens) +
+    Pag_par(textos.aposTabela) + Pag_par(textos.fecho) + '</div>';   // assinatura = a do Gmail de quem envia
 }
 
 function CE_corpoTexto(textos, itens, total) {
-  return [textos.abertura, itens.map(function (c) { return c.protocolo + ' · ' + c.tipoBrisa + ' x ' + c.operadora + ' ' + c.tipoParceiro + ': ' + Pag_brl(Math.abs(Number(c.valor) || 0)); }).join('\n') +
-    '\nTotal contestado: ' + Pag_brl(total), textos.aposTabela, textos.fecho].filter(Boolean).join('\n\n');
+  var t = CE_totais(itens);
+  return [textos.abertura, 'Valor Contestado: ' + Pag_brl(t.total) + ' · Valor com Retenção: ' + Pag_brl(t.com) + ' · Valor sem Retenção: ' + Pag_brl(t.sem),
+    textos.aposTabela, textos.fecho].filter(Boolean).join('\n\n');
 }
 
 // ---- Leitura e gravação (planilha do sistema) ----------------------------------------------------------------
@@ -164,7 +219,7 @@ function api_contestEnvioDados(periodo) {
     Api_exigirAutorizado();
     var env = CE_lerEnvios().filter(function (e) { return e.periodo === String(periodo || ''); });
     var t = {}; Object.keys(CE_TEXTOS_PADRAO).forEach(function (k) { t[k] = CE_TEXTOS_PADRAO[k]; });
-    return { ok: true, destinatarios: CE_lerDestinatarios(), envios: env, enviados: CE_enviados(env, periodo), textos: t,
+    return { ok: true, destinatarios: CE_lerDestinatarios(), envios: env, enviados: CE_enviados(env, periodo), textos: t, operadoras: CE_OPERADORAS.slice(),
              limiteMb: Number(Config_obter('PAG_LIMITE_ANEXOS_MB')) || 20 };
   } catch (e) {
     return { ok: false, erro: e.message };
@@ -185,6 +240,7 @@ function api_contestEnviar(p) {
     var periodo = String(p.periodo || ''), op = Controle_norm(p.operadora);
     base = { periodo: periodo, operadora: op };
     if (!/^\d{6}$/.test(periodo) || !op) return { ok: false, erro: 'Mês ou operadora inválidos.' };
+    if (!CE_operadoraPorEmail(op)) return { ok: false, erro: 'A contestação da ' + op + ' é enviada pelo GFX, não por e-mail.' };
     var para = (p.para || []).filter(function (x) { return x && Pag_emailValido(x.email); }), cc = (p.cc || []).filter(function (x) { return x && Pag_emailValido(x.email); });
     if (!para.length) return { ok: false, erro: 'Inclua pelo menos um destinatário da ' + op + ' no Para.' };
     var invalidos = (p.para || []).concat(p.cc || []).filter(function (x) { return !x || !Pag_emailValido(x.email); });
@@ -203,8 +259,8 @@ function api_contestEnviar(p) {
       return { ok: false, erro: 'As contestações mudaram desde que a página foi aberta (tela ' + Pag_brl(p.totalTela) + ', agora ' + Pag_brl(esc.total) + '). Atualize e confira.' };
 
     var t = p.textos || {}, textos = {};
-    Object.keys(CE_TEXTOS_PADRAO).forEach(function (k) { textos[k] = CE_preencher(t[k] !== undefined ? t[k] : CE_TEXTOS_PADRAO[k], op, periodo); });
-    var assunto = CE_preencher(String(p.assunto || '').trim() || CE_TEXTOS_PADRAO.assunto, op, periodo);
+    Object.keys(CE_TEXTOS_PADRAO).forEach(function (k) { textos[k] = CE_preencher(t[k] !== undefined ? t[k] : CE_TEXTOS_PADRAO[k], op, periodo, esc.total); });
+    var assunto = CE_preencher(String(p.assunto || '').trim(), op, periodo, esc.total) || CE_assunto(op, esc.itens, periodo, textos.motivo);
     var fmt = function (l) { return l.map(function (x) { return x.nome && x.nome !== x.email ? '"' + x.nome.replace(/"/g, '') + '" <' + x.email + '>' : x.email; }).join(','); };
     var opcoes = { htmlBody: CE_corpoHtml(textos, esc.itens, esc.total) };
     if (cc.length) opcoes.cc = fmt(cc);

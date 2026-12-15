@@ -1,4 +1,4 @@
-# Sistema de execução DETRAF (v0.20.1)
+# Sistema de execução DETRAF (v0.20.2)
 
 Núcleo em camadas que evolui o Auditor (`../auditor-web-app/`) sem alterá-lo.
 Regras de padronização, mapa de EOT, agrupamento e direção foram portadas do `Codigo.gs` do Auditor.
@@ -56,6 +56,11 @@ Três planilhas + Drive. O sistema **se adapta ao modelo das originais** (sem id
 - Pendências: mês mais recente do Controle. Um DETRAF (A receber = I, A pagar = J, B&K = K/L nas linhas SMP → SMP de VIVO/TIM/CLARO) é esperado se tinha valor no mês anterior e fica concluído quando a célula do mês tem valor. Respeita os filtros.
 - Bill & Keep: cada operadora mostra a contestação das colunas M–P da linha SMP → SMP e o saldo após contestação (retenção "Sim" entra, como na coluna Q). "Registrar" abre o formulário de Contestações já no mês e na linha.
 - Relatórios › Histórico do Devedor: tarifa(s) aplicável(is) no cabeçalho de cada bloco.
+
+## v0.20.2 — Contestação por e-mail: modelo oficial e só CLARO
+- Só a CLARO recebe a nossa contestação por e-mail (`CE_OPERADORAS`); as outras operadoras aparecem como "via GFX" e não têm botão.
+- Texto = modelo oficial (e-mail de 08/12/2026): abertura com o valor e o valor por extenso em negrito, quadro Valor Contestado / com Retenção / sem Retenção, justificativa (PIS/COFINS, Parecer SEI 14483/2021/ME, Ato COTEPE 79/22), "Atenciosamente,".
+- Assunto: "Contestação – CLARO STFC x BRISANET SMP – NOVEMBRO 2026 - PIS, COFINS e ICMS"; o motivo do fim é um campo do modal.
 
 ## v0.20.1 — Envio das nossas contestações à operadora
 - Página Contestações: botão "Enviar contestações (n)" no card de cada operadora (um e-mail com os protocolos da brisanet do mês ainda não enviados) e coluna "Envio à operadora" na lista (botão por protocolo; depois do envio vira o selo "✓ Enviada dd/mm", que reabre para reenvio com confirmação).
