@@ -63,7 +63,7 @@ var CONFIG_PADRAO = {
   BAS_COL_ENVIO: '14',                               // coluna da aba BAs de Contestação que recebe a data do envio (14 = N; '0' desliga)
   BAS_CAB_ENVIO: 'ENVIADO À OPERADORA',              // cabeçalho escrito na linha 2 se a coluna estiver sem título
   // Versão registrada no log
-  VERSAO_SISTEMA: '0.21.0'
+  VERSAO_SISTEMA: '0.21.1'
 };
 
 var CONFIG_OBRIGATORIAS = [

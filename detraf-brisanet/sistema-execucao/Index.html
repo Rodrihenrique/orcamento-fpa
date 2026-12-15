@@ -554,6 +554,33 @@
   .auto-tab .sit-motivo { font-size: 12px; color: var(--suave); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px; }
   /* ---------- telas sem janela: largura toda ---------- */
   .filtros.solto { padding: 0 0 12px; border-bottom: 0; }
+  /* ---------- Tabelas longas com paginação (Relatórios e Log, v0.21.1) ---------- */
+  .tab-card { background: #fff; border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); }
+  .tab-card .tb { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; padding: 14px 18px; border-bottom: 1px solid var(--borda); }
+  .tab-card .tb .campo select, .tab-card .tb .campo input { min-width: 0; }
+  .tab-card .tb .esp { flex: 1; }
+  .tab-card .tb-resumo { display: flex; gap: 22px; flex-wrap: wrap; align-items: baseline; padding: 10px 18px; background: #FAFAF9; border-bottom: 1px solid var(--borda); font-size: 12.5px; color: var(--suave); }
+  .tab-card .tb-resumo b { color: var(--titulo); font-size: 14px; font-variant-numeric: tabular-nums; margin-right: 4px; }
+  .tab-card .tb-resumo .er b { color: var(--rosa); }
+  .tab-card .tb-resumo .aviso { margin-left: auto; color: var(--laranja-esc); }
+  .tab-card table thead th:first-child, .tab-card table tbody td:first-child { padding-left: 18px; }
+  .tab-card table thead th:last-child, .tab-card table tbody td:last-child { padding-right: 18px; }
+  .tab-card table tbody tr.clic td { padding-top: 10px; padding-bottom: 10px; }
+  .tab-card table tbody tr:last-child td { border-bottom: 0; }
+  .cel-data b { display: block; font-weight: 600; color: var(--titulo); } .cel-data small { color: var(--suave); font-size: 11.5px; }
+  .cel-user { display: inline-flex; align-items: center; gap: 8px; }
+  .cel-user i { width: 24px; height: 24px; border-radius: 50%; background: var(--laranja-bg); color: var(--laranja); font-style: normal; font-weight: 800; font-size: 11px; display: grid; place-items: center; flex: none; }
+  .pag { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 18px; border-top: 1px solid var(--borda); font-size: 12.5px; color: var(--suave); background: #FCFCFB; border-radius: 0 0 var(--raio) var(--raio); }
+  .pag b { color: var(--titulo); font-variant-numeric: tabular-nums; }
+  .pag .esp { flex: 1; }
+  .pag label { display: inline-flex; align-items: center; gap: 8px; }
+  .pag select { width: auto; min-width: 64px; font: inherit; font-size: 12.5px; border: 1px solid #D4D4D2; border-radius: 7px; padding: 4px 8px; background: #fff; color: var(--titulo); }
+  .pag-btns { display: inline-flex; gap: 4px; }
+  .pag-btns button { min-width: 32px; height: 32px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--borda); background: #fff; color: var(--texto); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; }
+  .pag-btns button:hover:not(:disabled) { border-color: var(--laranja); color: var(--laranja); }
+  .pag-btns button.ativo { background: var(--laranja); border-color: var(--laranja); color: #fff; }
+  .pag-btns button:disabled { opacity: .4; cursor: default; }
+  .pag-btns .ret { min-width: 20px; display: grid; place-items: center; }
   .plano { background: #fff; border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); }
   .plano table thead th:first-child, .plano table tbody td:first-child { padding-left: 18px; }
   .plano table thead th:last-child, .plano table tbody td:last-child { padding-right: 18px; }
@@ -952,20 +979,24 @@
     <button type="button" class="ativo" data-rel="sist" role="tab">Lançamentos do sistema</button>
     <button type="button" data-rel="dev" role="tab">Histórico do Devedor</button>
   </div>
-  <div id="relSist">
-  <div class="filtros solto">
+  <div id="relSist" class="tab-card">
+  <div class="tb">
       <label class="campo"><span>Período</span><select id="fPeriodo"></select></label>
       <label class="campo"><span>Operadora</span><select id="fOperadora"></select></label>
       <label class="campo"><span>Tipo</span><select id="fTipo"></select></label>
       <label class="campo"><span>Direção</span><select id="fDirecao"><option value="">Todas</option><option value="EMISSAO">Emissão</option><option value="RECEBIMENTO">Recebimento</option></select></label>
       <label class="campo"><span>Situação</span><select id="fStatus"><option value="ATIVO">Vigentes</option><option value="">Todas</option><option value="SUBSTITUIDO">Substituídas</option><option value="ESTORNADO">Estornadas</option></select></label>
       <label class="campo busca"><span>Busca</span><input id="fBusca" type="text" placeholder="lote, arquivo ou usuário"><svg><use href="#i-busca"/></svg></label>
-      <span id="consMsg" class="contador" role="status"></span>
+      <span class="esp"></span>
+      <button type="button" class="btn btn-fant btn-sm" id="fLimpar" style="align-self:flex-end">Limpar filtros</button>
   </div>
-  <div class="plano tabela-wrap"><table>
+  <div class="tb-resumo" id="consResumo"></div>
+  <div class="tabela-wrap"><table>
       <thead><tr><th>Período</th><th>Operadora</th><th>Tipo</th><th>Direção</th><th class="num">Chamadas</th><th class="num">Minutos</th><th class="num">Valor (R$)</th><th class="num">Versão</th><th>Situação</th><th>Lote</th><th>Data</th><th class="num">GFX</th></tr></thead>
       <tbody id="consLinhas"></tbody>
   </table></div>
+  <div class="pag" id="consPag"></div>
+  <span id="consMsg" class="nota" role="status" style="display:block;padding:0 18px 10px"></span>
   </div>
   <div id="relDev" hidden>
     <div class="filtros solto">
@@ -1090,16 +1121,22 @@
     <div><h1>Log de auditoria</h1><p>Registro de tudo o que foi feito no sistema: quem fez, quando, com qual arquivo e qual foi o resultado. Somente leitura.</p></div>
     <div class="acoes"><button type="button" id="logAtualizar" class="btn btn-sec"><svg><use href="#i-refresh"/></svg>Atualizar</button></div>
   </div>
-  <div class="filtros solto">
+  <div class="tab-card">
+  <div class="tb">
       <label class="campo"><span>Ação</span><select id="lAcao"><option value="">Todas</option></select></label>
       <label class="campo"><span>Resultado</span><select id="lResultado"><option value="">Todos</option></select></label>
       <label class="campo busca"><span>Busca</span><input id="lBusca" type="text" placeholder="lote, arquivo, usuário ou hash"><svg><use href="#i-busca"/></svg></label>
-      <span id="logMsg" class="contador" role="status"></span>
+      <span class="esp"></span>
+      <button type="button" class="btn btn-fant btn-sm" id="lLimpar" style="align-self:flex-end">Limpar filtros</button>
   </div>
-  <div class="plano tabela-wrap"><table>
+  <div class="tb-resumo" id="logResumo"></div>
+  <div class="tabela-wrap"><table>
       <thead><tr><th>Data</th><th>Usuário</th><th>Ação</th><th>Lote</th><th>Arquivo(s)</th><th>Resultado</th><th>Detalhe</th><th>Versão</th></tr></thead>
       <tbody id="logLinhas"></tbody>
   </table></div>
+  <div class="pag" id="logPag"></div>
+  <span id="logMsg" class="nota" role="status" style="display:block;padding:0 18px 10px"></span>
+  </div>
   <p class="nota" style="margin-top:10px">Clique numa linha para ver todos os arquivos, os hashes e o detalhe completo.</p>
 </section>
 
@@ -2346,9 +2383,36 @@
   }
 
   // ======================= Relatórios (consulta) =======================
-  var cons = [], filtradas = [], LIMITE_TELA = 500;
-  ['fPeriodo', 'fOperadora', 'fTipo', 'fDirecao', 'fStatus'].forEach(function (id) { $(id).addEventListener('change', filtrarConsulta); });
-  $('fBusca').addEventListener('input', filtrarConsulta);
+  // ---- Paginação (Relatórios e Log): estado por tabela; a escolha de itens por página fica salva no navegador.
+  var PAG_OPCOES = [10, 25, 50, 100];
+  function pagEstado(chave) {
+    var por = 25; try { por = Number(localStorage.getItem('detraf.pag.' + chave)) || 25; } catch (e) {}
+    return { pag: 1, por: PAG_OPCOES.indexOf(por) !== -1 ? por : 25, chave: chave };
+  }
+  function pagFatia(st, lista) { var max = Math.max(1, Math.ceil(lista.length / st.por)); if (st.pag > max) st.pag = max; return lista.slice((st.pag - 1) * st.por, st.pag * st.por); }
+  function desenharPag(box, st, total, rotulo, redesenhar) {
+    box.textContent = ''; box.hidden = !total; if (!total) return;
+    var max = Math.ceil(total / st.por), ini = (st.pag - 1) * st.por + 1, fim = Math.min(total, st.pag * st.por);
+    box.appendChild(el('span', {}, ['Mostrando ', el('b', { text: ini.toLocaleString('pt-BR') + '–' + fim.toLocaleString('pt-BR') }), ' de ', el('b', { text: total.toLocaleString('pt-BR') }), ' ' + rotulo]));
+    var sel = el('select', { 'aria-label': 'Itens por página' }, PAG_OPCOES.map(function (n) { return el('option', { value: String(n), text: String(n) }); }));
+    sel.value = String(st.por);
+    sel.addEventListener('change', function () { st.por = Number(sel.value); st.pag = 1; try { localStorage.setItem('detraf.pag.' + st.chave, sel.value); } catch (e) {} redesenhar(); });
+    box.appendChild(el('span', { class: 'esp' })); box.appendChild(el('label', {}, ['Por página', sel]));
+    var btns = el('div', { class: 'pag-btns', role: 'navigation', 'aria-label': 'Páginas' });
+    var ir = function (n) { st.pag = n; redesenhar(); };
+    var bt = function (txt, n, dis, ativo, tit) { var b = el('button', { type: 'button', text: txt, title: tit || ('Página ' + n), class: ativo ? 'ativo' : '' }); b.disabled = !!dis; if (ativo) b.setAttribute('aria-current', 'page'); b.addEventListener('click', function () { ir(n); }); return b; };
+    btns.appendChild(bt('‹', st.pag - 1, st.pag === 1, false, 'Página anterior'));
+    var paginas = [], add = function (n) { if (n >= 1 && n <= max && paginas.indexOf(n) === -1) paginas.push(n); };
+    add(1); for (var k = st.pag - 1; k <= st.pag + 1; k++) add(k); add(max); paginas.sort(function (a, b) { return a - b; });
+    paginas.forEach(function (n, i) { if (i && n - paginas[i - 1] > 1) btns.appendChild(el('span', { class: 'ret', text: '…' })); btns.appendChild(bt(String(n), n, false, n === st.pag)); });
+    btns.appendChild(bt('›', st.pag + 1, st.pag === max, false, 'Próxima página'));
+    box.appendChild(btns);
+  }
+
+  var cons = [], filtradas = [], pagCons = pagEstado('cons'), consCortado = 0;
+  ['fPeriodo', 'fOperadora', 'fTipo', 'fDirecao', 'fStatus'].forEach(function (id) { $(id).addEventListener('change', function () { filtrarConsulta(); }); });
+  $('fBusca').addEventListener('input', function () { filtrarConsulta(); });
+  $('fLimpar').addEventListener('click', function () { ['fPeriodo', 'fOperadora', 'fTipo', 'fDirecao'].forEach(function (id) { $(id).value = ''; }); $('fStatus').value = 'ATIVO'; $('fBusca').value = ''; filtrarConsulta(); });
   $('consAtualizar').addEventListener('click', carregarConsulta);
   $('consCsv').addEventListener('click', baixarCsv);
 
@@ -2367,14 +2431,15 @@
         };
         var unicos = function (campo) { var m = {}; cons.forEach(function (l) { m[l[campo]] = 1; }); return Object.keys(m).sort(); };
         opcoes('fPeriodo', 'Todos', unicos('periodo').reverse()); opcoes('fOperadora', 'Todas', unicos('operadora')); opcoes('fTipo', 'Todos', unicos('tipoBrisa'));
+        consCortado = r.cortado ? r.total : 0;
         filtrarConsulta();
-        if (r.cortado) $('consMsg').textContent += ' (o servidor devolveu só os ' + cons.length + ' mais recentes de ' + r.total + ')';
       })
       .withFailureHandler(function (e) { $('consAtualizar').disabled = false; $('consMsg').textContent = 'Falha ao ler: ' + e.message; })
       .api_consulta();
   }
 
-  function filtrarConsulta() {
+  function filtrarConsulta(manterPagina) {
+    if (!manterPagina) pagCons.pag = 1;
     var f = { periodo: $('fPeriodo').value, operadora: $('fOperadora').value, tipoBrisa: $('fTipo').value, direcao: $('fDirecao').value, status: $('fStatus').value };
     var busca = $('fBusca').value.trim().toLowerCase();
     filtradas = cons.filter(function (l) {
@@ -2382,7 +2447,7 @@
       return !busca || (l.lote + ' ' + l.arquivos + ' ' + l.usuario).toLowerCase().indexOf(busca) !== -1;
     });
     var tb = $('consLinhas'); tb.textContent = '';
-    filtradas.slice(0, LIMITE_TELA).forEach(function (l) {
+    pagFatia(pagCons, filtradas).forEach(function (l) {
       var tr = el('tr', { class: 'clic', tabindex: '0' }, [
         el('td', { text: nomeMes(l.periodo) }), el('td', {}, [celOp(l.operadora)]),
         el('td', {}, [tagTipo(l.tipoBrisa + ' → ' + l.tipoParceiro)]), el('td', {}, [celDirecao(l.direcao)]),
@@ -2395,7 +2460,14 @@
       tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') abrir(); });
       tb.appendChild(tr);
     });
-    $('consMsg').textContent = filtradas.length + ' de ' + cons.length + ' lançamento(s)' + (filtradas.length > LIMITE_TELA ? ' · mostrando os ' + LIMITE_TELA + ' mais recentes, refine os filtros' : '');
+    $('consMsg').textContent = '';
+    var emi = 0, rec = 0; filtradas.forEach(function (l) { if (l.direcao === 'EMISSAO') emi += l.valor; else rec += l.valor; });
+    var rs = $('consResumo'); rs.textContent = '';
+    rs.appendChild(el('span', {}, [el('b', { text: filtradas.length.toLocaleString('pt-BR') }), filtradas.length === 1 ? 'lançamento' : 'lançamentos', filtradas.length !== cons.length ? ' de ' + cons.length.toLocaleString('pt-BR') : '']));
+    rs.appendChild(el('span', {}, [el('b', { text: brl(emi) }), 'emissão (a receber)']));
+    rs.appendChild(el('span', {}, [el('b', { text: brl(rec) }), 'recebimento (a pagar)']));
+    if (consCortado) rs.appendChild(el('span', { class: 'aviso', text: 'O servidor mandou só os ' + cons.length.toLocaleString('pt-BR') + ' mais recentes de ' + consCortado.toLocaleString('pt-BR') + '.' }));
+    desenharPag($('consPag'), pagCons, filtradas.length, filtradas.length === 1 ? 'lançamento' : 'lançamentos', function () { filtrarConsulta(true); });
     if (!filtradas.length) tb.appendChild(linhaVazia(12, cons.length ? 'Nada com esses filtros.' : 'Ainda não há lotes aprovados.'));
   }
 
@@ -3605,8 +3677,9 @@
   // ======================= Log =======================
   var logLinhas = [];
   $('logAtualizar').addEventListener('click', carregarLog);
-  ['lAcao', 'lResultado'].forEach(function (id) { $(id).addEventListener('change', filtrarLog); });
-  $('lBusca').addEventListener('input', filtrarLog);
+  ['lAcao', 'lResultado'].forEach(function (id) { $(id).addEventListener('change', function () { filtrarLog(); }); });
+  $('lBusca').addEventListener('input', function () { filtrarLog(); });
+  $('lLimpar').addEventListener('click', function () { $('lAcao').value = ''; $('lResultado').value = ''; $('lBusca').value = ''; filtrarLog(); });
   var COR_ACAO = { CONFERIR: 't-stfc', APROVAR: 't-smp', ESTORNAR: 't-sms', GFX: 't-roam' };
   function corResultado(r) { return /^(OK|GRAVADO|ESTORNADO)$/.test(r) ? 'b-ok' : /ERRO/.test(r) ? 'b-erro' : 'b-aviso'; }
   function carregarLog() {
@@ -3623,14 +3696,16 @@
           sel.value = m[atual] ? atual : '';
         };
         opcoes('lAcao', 'acao'); opcoes('lResultado', 'resultado');
+        logCortado = r.cortado ? r.total : 0;
         filtrarLog();
-        if (r.cortado) $('logMsg').textContent += ' (últimas ' + r.linhas.length + ' de ' + r.total + ')';
         desenharEstornos();
       })
       .withFailureHandler(function (e) { $('logAtualizar').disabled = false; $('logMsg').textContent = 'Falha ao ler: ' + e.message; })
       .api_log();
   }
-  function filtrarLog() {
+  var pagLog = pagEstado('log'), logCortado = 0;
+  function filtrarLog(manterPagina) {
+    if (!manterPagina) pagLog.pag = 1;
     var a = $('lAcao').value, res = $('lResultado').value, busca = $('lBusca').value.trim().toLowerCase();
     var lista = logLinhas.filter(function (l) {
       if (a && l.acao !== a) return false;
@@ -3638,11 +3713,13 @@
       return !busca || (l.lote + ' ' + l.arquivos + ' ' + l.usuario + ' ' + l.hashes + ' ' + l.detalhe).toLowerCase().indexOf(busca) !== -1;
     });
     var tb = $('logLinhas'); tb.textContent = '';
-    lista.forEach(function (l) {
+    pagFatia(pagLog, lista).forEach(function (l) {
       var arqs = l.arquivos ? l.arquivos.split(' | ') : [];
       var celArq = el('td', { class: 'cortar', title: arqs.join('\n') }, [arqs[0] || '—']);
       if (arqs.length > 1) celArq.appendChild(el('span', { class: 'mais', text: '+' + (arqs.length - 1) }));
-      var tr = el('tr', { class: 'clic', tabindex: '0' }, [el('td', { text: dataBR(l.data) }), el('td', { text: l.usuario.split('@')[0], title: l.usuario }),
+      var dt = String(dataBR(l.data)).split(' '), nomeU = String(l.usuario || '').split('@')[0];
+      var tr = el('tr', { class: 'clic', tabindex: '0' }, [el('td', { class: 'cel-data' }, [el('b', { text: dt[0] || '—' }), el('small', { text: dt[1] || '' })]),
+        el('td', { title: l.usuario }, [el('span', { class: 'cel-user' }, [el('i', { text: (nomeU || '·').charAt(0).toUpperCase() }), nomeU || '—'])]),
         el('td', {}, [el('span', { class: 'tag ' + (COR_ACAO[l.acao] || 't-roam'), text: l.acao })]), el('td', { text: l.lote || '—' }),
         celArq, el('td', {}, [badge(corResultado(l.resultado), l.resultado || '—')]),
         el('td', { class: 'cortar muted', text: l.detalhe || '—', title: l.detalhe }), el('td', { class: 'muted', text: l.versao })]);
@@ -3657,7 +3734,14 @@
       tb.appendChild(tr); tb.appendChild(det);
     });
     if (!lista.length) tb.appendChild(linhaVazia(8, logLinhas.length ? 'Nada com esses filtros.' : 'O Log ainda está vazio.'));
-    $('logMsg').textContent = lista.length + ' de ' + logLinhas.length + ' registro(s)';
+    $('logMsg').textContent = '';
+    var erros = lista.filter(function (l) { return /ERRO|FALHA/.test(String(l.resultado || '')); }).length;
+    var rs = $('logResumo'); rs.textContent = '';
+    rs.appendChild(el('span', {}, [el('b', { text: lista.length.toLocaleString('pt-BR') }), lista.length === 1 ? 'registro' : 'registros', lista.length !== logLinhas.length ? ' de ' + logLinhas.length.toLocaleString('pt-BR') : '']));
+    rs.appendChild(el('span', { class: erros ? 'er' : '' }, [el('b', { text: String(erros) }), 'com erro']));
+    if (lista.length) rs.appendChild(el('span', {}, ['mais recente: ', el('b', { text: dataBR(lista[0].data) })]));
+    if (logCortado) rs.appendChild(el('span', { class: 'aviso', text: 'Mostrando os ' + logLinhas.length.toLocaleString('pt-BR') + ' registros mais recentes de ' + logCortado.toLocaleString('pt-BR') + '.' }));
+    desenharPag($('logPag'), pagLog, lista.length, lista.length === 1 ? 'registro' : 'registros', function () { filtrarLog(true); });
   }
   function desenharEstornos() {
     var tb = $('ultEstornos'); tb.textContent = '';
